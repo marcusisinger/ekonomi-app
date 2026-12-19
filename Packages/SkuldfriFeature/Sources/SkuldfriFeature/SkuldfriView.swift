@@ -55,7 +55,7 @@ public struct SkuldfriView: View {
     /// Publishes the current monthly payment and remaining debt to the shared store.
     private func publishLoanTotals() {
         let cost = loanData.getCost()
-        let payment = Int(cost.getMonthlyTotal(0).rounded())
+        let payment = cost.getMonthlyTotal(0)
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil
             $0.remainingDebt = cost.remainingDebt()

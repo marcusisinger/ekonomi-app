@@ -313,6 +313,8 @@ struct FkassaView: View {
                 self.netto = settings.salary - skatt
                 self.dagslön = dagslönRate
                 self.isCalculated = true
+                // Share the computed monthly parental benefit with the other tabs.
+                EconomyStore.shared.update { $0.parentalLeaveMonthly = self.mönsterPerMånad }
             } catch {
                 self.errorMessage = "Kunde inte nå Skatteverket eller SCB. Kontrollera din uppkoppling och försök igen."
                 self.showError = true
@@ -327,6 +329,7 @@ struct FkassaView: View {
         dagslön = 0
         isCalculated = false
         plannedDays = ""
+        EconomyStore.shared.update { $0.parentalLeaveMonthly = nil }
     }
     
     private func kr(_ amount: Int) -> String {

@@ -153,6 +153,17 @@ struct SalaryInput2 : View {
         guard let kolumner = skattekolumner, settings.salary > 0 else { return 0 }
         return skatteverket.getSkatt(lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner)
     }
+
+    /// Publishes the monthly net salary to the shared store (nil when unknown),
+    /// so Budget and Skuldfri can reference it. Does not change this view's behavior.
+    private func publishNetSalary() {
+        guard skattekolumner != nil, settings.salary > 0 else {
+            EconomyStore.shared.update { $0.netSalaryMonthly = nil }
+            return
+        }
+        let net = roundedSalary - skatt
+        EconomyStore.shared.update { $0.netSalaryMonthly = net }
+    }
     
     // Slidern har ett minimum (10 000) men lönen kan vara 0 (okompilerad)
     private var salaryBinding: Binding<Double> {
@@ -220,6 +231,9 @@ struct SalaryInput2 : View {
                 LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black, Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
                               ))
             .padding(10)
+            .onAppear { publishNetSalary() }
+            .onChange(of: roundedSalary) { _ in publishNetSalary() }
+            .onChange(of: skatt) { _ in publishNetSalary() }
             
             // "Spara" tog bort – lönen delas (och sparas automatiskt) med de andra flikarna
         }
