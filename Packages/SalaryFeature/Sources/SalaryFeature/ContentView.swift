@@ -3,7 +3,6 @@ import SwiftUI
 import EconomyKit
 import Combine
 import Foundation
-import SwiftUIKit
 import Charts
 
 var animation: Animation {
