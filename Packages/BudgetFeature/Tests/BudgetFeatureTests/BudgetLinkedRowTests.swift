@@ -50,9 +50,14 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testOldSavedDataWithoutSourceDecodesAsNil() throws {
-        // Simulate a category saved before the `source` field existed.
-        let json = #"[{"id":"\(UUID().uuidString)","symbol":"house.fill","color":{"r":1,"g":1,"b":1,"a":1},"title":"Hem","subcategories":[{"id":"\(UUID().uuidString)","name":"El","value":1500}],"categoryType":"Utgift"}]"#
-        let decoded = try JSONDecoder().decode([Category].self, from: Data(json.utf8))
-        XCTAssertNil(decoded.first?.source)
+        // Simulate a category saved before the `source` field existed:
+        // encode one, strip the "source" key, then decode.
+        let data = try JSONEncoder().encode(Category(title: "Hem"))
+        var obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        obj.removeValue(forKey: "source")
+        let stripped = try JSONSerialization.data(withJSONObject: obj)
+        let decoded = try JSONDecoder().decode(Category.self, from: stripped)
+        XCTAssertEqual(decoded.title, "Hem")
+        XCTAssertNil(decoded.source)
     }
 }
