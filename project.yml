@@ -22,6 +22,9 @@ targets:
     type: application
     platform: iOS
     bundleId: com.isinger.Riksdaler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
     sources: [App]
     dependencies:
       - package: EconomyKit
