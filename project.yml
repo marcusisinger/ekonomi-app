@@ -1,0 +1,43 @@
+name: Ekonomi
+options:
+  bundleIdPrefix: com.isinger
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  EconomyKit:
+    path: Packages/EconomyKit
+  SalaryFeature:
+    path: Packages/SalaryFeature
+  BudgetFeature:
+    path: Packages/BudgetFeature
+  SkuldfriFeature:
+    path: Packages/SkuldfriFeature
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Ekonomi:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: SalaryFeature
+      - package: BudgetFeature
+      - package: SkuldfriFeature
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Ekonomi
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  Ekonomi:
+    build:
+      targets:
+        Ekonomi: all
+    run:
+      config: Debug
