@@ -9,11 +9,11 @@ struct AnnuitetTip: Tip {
     static var alreadyDiscovered: Bool = false
     
     var title: Text {
-        Text(isSwedish ? "Annuitetslån?" : "Fixed-rate?")
+        Text(EconomyLocale.isSwedish ? "Annuitetslån?" : "Fixed-rate?")
     }
     
     var message: Text? {
-        Text(isSwedish ? "Ett annuitetslån ger dig samma kostnad varje månad till en högre total kostnad." : "A fixed-rate mortgage gives you the convenience of having the same monthly cost at the price of a larger total cost.")
+        Text(EconomyLocale.isSwedish ? "Ett annuitetslån ger dig samma kostnad varje månad till en högre total kostnad." : "A fixed-rate mortgage gives you the convenience of having the same monthly cost at the price of a larger total cost.")
     }
     
     var rules: [Rule] {
@@ -49,11 +49,11 @@ struct StepperTip: Tip {
     static var alreadyDiscovered: Bool = false
     
     var title: Text {
-        Text(isSwedish ? "Tips" : "Hint")
+        Text(EconomyLocale.isSwedish ? "Tips" : "Hint")
     }
     
     var message: Text? {
-        Text(isSwedish ? "Håll inne +-knapparna för att ändra snabbare." : "Hold +-buttons for faster input.")
+        Text(EconomyLocale.isSwedish ? "Håll inne +-knapparna för att ändra snabbare." : "Hold +-buttons for faster input.")
     }
     
     var rules: [Rule] {
