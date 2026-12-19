@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests (Linux, pure calculation cores)
         run: |
-          for p in SalaryFeature BudgetFeature SkuldfriFeature; do
+          for p in EconomyKit SalaryFeature BudgetFeature SkuldfriFeature; do
             echo "== $p"
             cd Packages/$p && swift test && cd ../..
           done
