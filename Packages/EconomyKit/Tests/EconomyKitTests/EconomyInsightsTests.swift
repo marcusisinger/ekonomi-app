@@ -19,7 +19,7 @@ final class EconomyInsightsTests: XCTestCase {
         XCTAssertEqual(linkedAmount(for: .parentalLeave, in: values), 22_000)
     }
 
-    func testLinkedAmountNilWhen unpublished() {
+    func testLinkedAmountNilWhenUnpublished() {
         let values = EconomyValues()
         XCTAssertNil(linkedAmount(for: .salary, in: values))
         XCTAssertNil(linkedAmount(for: .loan, in: values))

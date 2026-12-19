@@ -72,7 +72,7 @@ public struct SurplusBanner: View {
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.12)))
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, right: 16))
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
     }
 }
 #endif
