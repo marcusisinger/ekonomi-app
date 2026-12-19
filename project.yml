@@ -21,6 +21,7 @@ targets:
   Ekonomi:
     type: application
     platform: iOS
+    bundleId: com.isinger.Riksdaler
     sources: [App]
     dependencies:
       - package: SalaryFeature
@@ -29,7 +30,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Ekonomi
+        CFBundleDisplayName: Riksdaler
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
