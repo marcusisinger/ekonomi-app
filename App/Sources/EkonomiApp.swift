@@ -27,6 +27,7 @@ struct RootTabView: View {
                 $0.netSalaryMonthly = 32_000
                 $0.loanPaymentMonthly = 14_500
                 $0.remainingDebt = 950_000
+                $0.budgetBalance = 31_700
             }
             EconomyStore.shared.markDemoSeeded()
         }

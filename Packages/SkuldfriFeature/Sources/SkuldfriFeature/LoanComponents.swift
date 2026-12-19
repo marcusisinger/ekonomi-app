@@ -42,8 +42,10 @@ struct CostRow: View {
                         Text(EconomyLocale.isSwedish ? "/ mån" : " / month").font(.footnote).bold()
                         Text(EconomyLocale.isSwedish ? "i amortering" : "mortgage").font(.footnote)
                     }
-                    if let netSalary = netSalaryMonthly, netSalary > 0 {
-                        // Share of the monthly cost relative to the shared net salary.
+                    if let netSalary = netSalaryMonthly, netSalary > 0,
+                       cost.getMonthlyTotal(Int(round(year))) > 0 {
+                        // Share of the monthly cost relative to the shared net salary;
+                        // hidden when there is no loan payment to compare.
                         let percent = Int((cost.getMonthlyTotal(Int(round(year))) / Double(netSalary) * 100).rounded())
                         HStack(spacing: 4) {
                             Text("\(percent) %")

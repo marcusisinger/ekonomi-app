@@ -166,9 +166,10 @@ struct LoanList: View {
           ))
             .padding(10)
             .onAppear {
-                // Default the ruler to the last used year (shared with SalaryFeature), else 0.
-                if let savedYear = UserDefaults.standard.object(forKey: "year") as? Double {
-                    year = savedYear
+                // Align the schedule with SalaryFeature's income year (shared key "year",
+                // stored there as a calendar year). The ruler is an offset from loanReferenceYear.
+                if let saved = UserDefaults.standard.object(forKey: "year") as? Int, saved > 1900 {
+                    year = Double(max(minYear, min(maxYear, saved - loanReferenceYear)))
                 } else {
                     year = 0.0
                 }
