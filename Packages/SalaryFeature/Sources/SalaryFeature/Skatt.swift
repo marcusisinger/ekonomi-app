@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // URLSession/HTTPURLResponse live here on Linux
+#endif
 
 // Network layer for Skatteverket tax tables. Pure lookup math lives in SalaryTax.swift.
 
