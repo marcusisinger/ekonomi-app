@@ -29,10 +29,11 @@ final class EconomyStoreTests: XCTestCase {
     func testRemovedObserverStopsReceiving() {
         let store = EconomyStore()
         var count = 0
-        let token = store.observe { _, _ in count += 1 }
+        let token = store.observe { _, _ in count += 1 } // runs once immediately
+        XCTAssertEqual(count, 1)
         store.removeObserver(token)
         store.update { $0.netSalaryMonthly = 1 }
-        XCTAssertEqual(count, 0)
+        XCTAssertEqual(count, 1) // no further notifications after removal
     }
 
     func testTabRequestAndConsume() {
