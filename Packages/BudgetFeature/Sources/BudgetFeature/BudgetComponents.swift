@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import EconomyKit
 
 // MARK: - Shared label style (ported from budget-app's CustomLabelStyle)
 
