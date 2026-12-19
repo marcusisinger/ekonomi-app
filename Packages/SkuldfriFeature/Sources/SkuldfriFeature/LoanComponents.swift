@@ -220,12 +220,7 @@ struct ColorOptions: Codable {
     }
 }
 
-struct RGBAColor: Codable, Hashable {
-    var r: CGFloat
-    var g: CGFloat
-    var b: CGFloat
-    var a: CGFloat
-}
+// RGBAColor lives in LoanMath.swift (core), shared with the model.
 
 extension Color {
     var r: CGFloat { UIColor(self).colorComponents.red }

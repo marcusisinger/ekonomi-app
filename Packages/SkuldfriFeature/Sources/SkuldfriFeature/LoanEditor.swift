@@ -5,11 +5,6 @@ import TipKit
 import Combine
 import SlidingRuler
 
-let loanReferenceYear: Int = 
-Calendar(identifier: .gregorian)
-    .dateComponents([.year], from: .now)
-    .year!
-
 struct PercentSlidingRuler: View {
     @Binding var value: Double
     
