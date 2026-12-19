@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 
@@ -17,3 +18,5 @@ public struct SkuldfriView: View {
         .padding()
     }
 }
+
+#endif

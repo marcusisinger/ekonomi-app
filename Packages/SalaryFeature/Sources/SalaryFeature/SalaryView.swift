@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 
@@ -19,3 +20,5 @@ public struct SalaryView: View {
         .padding()
     }
 }
+
+#endif

@@ -11,6 +11,7 @@ let package = Package(
         .package(path: "../EconomyKit")
     ],
     targets: [
-        .target(name: "SalaryFeature", dependencies: ["EconomyKit"])
+        .target(name: "SalaryFeature", dependencies: ["EconomyKit"]),
+        .testTarget(name: "SalaryFeatureTests", dependencies: ["SalaryFeature"])
     ]
 )
