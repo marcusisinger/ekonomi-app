@@ -1,69 +1,147 @@
 #if canImport(SwiftUI)
 import SwiftUI
-import EconomyKit
 
-/// Budget module — household budget editor on top of BudgetMath.
+/// What the detail pane shows, mirroring budget-app's Selection enum.
+enum Selection: Hashable {
+    case category(id: Category.ID)
+    case balance(id: Balance.ID)
+}
+
+/// Budget module — port of budget-app's CategoryList (Hushållsbudget).
 public struct BudgetView: View {
-    @State private var income = [Subcategory(name: "Lön", value: 28000)]
-    @State private var expenses = [Subcategory(name: "Hem", value: 15000),
-                                   Subcategory(name: "El", value: 1500)]
+    @StateObject private var categoryData = CategoryData()
 
     public init() {}
 
-    private var incomeCategory: Category {
-        Category(title: "Inkomst", subcategories: income, categoryType: .income)
-    }
-    private var expenseCategory: Category {
-        Category(title: "Utgift", subcategories: expenses, categoryType: .expense)
-    }
-    private var balance: Balance {
-        Balance(income: incomeCategory.sum, expenses: expenseCategory.sum)
-    }
-
     public var body: some View {
-        NavigationStack {
-            Form {
-                Section("Kvar i månaden") {
-                    LabeledContent("Balance", value: "\(balance.absolute.formatted()) kr")
-                    LabeledContent("Andel av inkomst",
-                                   value: String(format: "%.0f %%", balance.fraction * 100))
-                }
-
-                editorSection(title: "Inkomst", rows: $income, type: .income)
-                editorSection(title: "Utgift", rows: $expenses, type: .expense)
+        CategoryListView(categoryData: categoryData)
+            .task {
+                categoryData.load()
             }
-            .navigationTitle("Budget")
-        }
-    }
-
-    @ViewBuilder
-    private func editorSection(title: String, rows: Binding<[Subcategory]>, type: CategoryType) -> some View {
-        Section {
-            ForEach(rows.wrappedValue.indices, id: \.self) { i in
-                HStack {
-                    TextField("Post", text: rows[i].name)
-                    TextField("kr", value: rows[i].value, format: .number)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 90)
-                }
+            .onChange(of: categoryData.categories) {
+                categoryData.save()
             }
-            .onDelete { indices in rows.wrappedValue.remove(atOffsets: indices) }
-
-            Button {
-                rows.wrappedValue.append(Subcategory(name: "", value: 0))
-            } label: {
-                Label("Lägg till", systemImage: "plus")
-            }
-        } header: {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(Category(title: title, subcategories: rows.wrappedValue, categoryType: type).sum.formatted()) kr")
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 }
 
+struct CategoryList: View {
+    @State private var columnVisibility =
+    NavigationSplitViewVisibility.all
+    @ObservedObject var categoryData: CategoryData
+    @State private var isEditingSettings = false
+    @State private var isAddingNewCategory = false
+    @State private var newCategory = Category()
+
+    @State private var selection: Category?
+    @State var newSelection: Selection?
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            List(selection: $newSelection) {
+                Section(content: {
+                    BalanceRow(balance: categoryData.getBalance())
+                        .tag(Selection.balance(id: categoryData.getBalance().id))
+                }, header: {
+                    Text("Balans").font(.callout)
+                        .foregroundColor(.secondary)
+                        .fontWeight(.bold)
+                })
+
+                ForEach(CategoryType.allCases) { typ in
+                    Section(content: {
+                        ForEach(categoryData.sortedCategories(categoryType: typ)) { $category in
+                            CategoryRow(category: category)
+                                .tag(Selection.category(id: category.id))
+                                .swipeActions {
+                                    Button(role: .destructive) {
+                                        selection = nil
+                                        categoryData.remove(category)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
+                        }
+                    }, header: {
+                        Text(typ.name)
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .fontWeight(.bold)
+                    })
+                }
+            }
+            .navigationTitle("Hushållsbudget")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        isEditingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        newCategory = Category(color: ColorOptions.random().rgbaColor)
+                        isAddingNewCategory = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $isAddingNewCategory) {
+                NavigationStack {
+                    CategoryEditor(category: $newCategory)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Avbryt") {
+                                    isAddingNewCategory = false
+                                }
+                            }
+                            ToolbarItem {
+                                Button {
+                                    categoryData.add(newCategory)
+                                    isAddingNewCategory = false
+                                } label: {
+                                    Text("Lägg till")
+                                }
+                                .disabled(newCategory.title.isEmpty)
+                            }
+                        }
+                }
+            }
+            .sheet(isPresented: $isEditingSettings) {
+                NavigationStack {
+                    Form {
+                        HStack {
+                            Toggle(isOn: $isEditingSettings) {
+                                Text("Example")
+                            }
+                        }
+                    }
+                    .navigationTitle("Inställningar")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Klar") {
+                                isEditingSettings = false
+                            }
+                        }
+                    }
+                }
+            }
+            // Detta bestämmer vad som händer vid en selection av en cell
+        } detail: {
+            switch (newSelection) {
+            case .balance:
+                BalanceView(category: nil, categories: categoryData.categories.filter { $0.categoryType == .expense })
+            case .category(let id):
+                if let category = categoryData.categories.first(where: { $0.id == id }) {
+                    if let categoryBinding = categoryData.getBindingToCategory(category) {
+                        CategoryEditor(category: categoryBinding)
+                    }
+                }
+            default:
+                Text("Välj en kategori")
+            }
+        }.navigationSplitViewStyle(.balanced)
+    }
+}
 #endif

@@ -1,4 +1,5 @@
 import XCTest
+import EconomyKit
 @testable import BudgetFeature
 
 final class BudgetMathTests: XCTestCase {
@@ -30,5 +31,45 @@ final class BudgetMathTests: XCTestCase {
         let balance = Balance(income: 0, expenses: -100)
         XCTAssertEqual(balance.absolute, -100)
         XCTAssertEqual(balance.fraction, 0)
+    }
+
+    // MARK: - Fields added for the UI port (id / symbol / color)
+
+    func testCategoryDefaultsHaveRandomSymbolFromSharedList() {
+        let category = Category(title: "Test")
+        XCTAssertTrue(CategorySymbols.symbolNames.contains(category.symbol),
+                      "Default symbol should come from the shared symbol list")
+    }
+
+    func testSubcategoryIdentityIsStableAndUnique() {
+        let a = Subcategory(name: "El", value: 100)
+        let b = Subcategory(name: "El", value: 100)
+        XCTAssertNotEqual(a.id, b.id)
+        XCTAssertEqual(a, a)
+    }
+
+    func testRGBAColorCodableRoundTrip() throws {
+        let color = RGBAColor(r: 0.2, g: 0.4, b: 0.6, a: 1.0)
+        let data = try JSONEncoder().encode(color)
+        let decoded = try JSONDecoder().decode(RGBAColor.self, from: data)
+        XCTAssertEqual(decoded, color)
+    }
+
+    func testCategoryCodableRoundTripKeepsSymbolAndColor() throws {
+        let category = Category(symbol: "house.fill",
+                                color: RGBAColor(r: 0, g: 0, b: 1, a: 1),
+                                title: "Hem",
+                                subcategories: [Subcategory(name: "El", value: 1500)])
+        let data = try JSONEncoder().encode(category)
+        let decoded = try JSONDecoder().decode(Category.self, from: data)
+        XCTAssertEqual(decoded.symbol, "house.fill")
+        XCTAssertEqual(decoded.color, RGBAColor(r: 0, g: 0, b: 1, a: 1))
+        XCTAssertEqual(decoded.sum, -1500)
+    }
+
+    func testCategoryTypeDisplayNames() {
+        XCTAssertEqual(CategoryType.income.name, "Inkomst")
+        XCTAssertEqual(CategoryType.expense.name, "Utgift")
+        XCTAssertEqual(CategoryType.allCases.count, 2)
     }
 }

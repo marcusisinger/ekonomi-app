@@ -1,29 +1,62 @@
 import Foundation
+import EconomyKit
 
 // Pure budget models, ported from budget-app. Presentation (symbols, colors) lives in the UI layer.
 
-public enum CategoryType: String, Codable, Sendable {
-    case expense
-    case income
+public enum CategoryType: String, CaseIterable, Codable, Identifiable, Sendable {
+    case income = "Inkomst"
+    case expense = "Utgift"
+
+    public var id: String { rawValue }
+    /// Display name as shown in the original app ("Inkomst" / "Utgift").
+    public var name: String { rawValue }
 }
 
-public struct Subcategory: Hashable, Codable, Sendable {
+/// Stored color of a category (ported from budget-app's RGBAColor).
+public struct RGBAColor: Codable, Hashable, Sendable {
+    public var r: CGFloat
+    public var g: CGFloat
+    public var b: CGFloat
+    public var a: CGFloat
+
+    public init(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
+        self.r = r
+        self.g = g
+        self.b = b
+        self.a = a
+    }
+}
+
+public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
+    public var id = UUID()
     public var name: String
     public var value: Int
 
-    public init(name: String, value: Int) {
+    public init(id: UUID = UUID(), name: String, value: Int) {
+        self.id = id
         self.name = name
         self.value = value
     }
 }
 
-public struct Category: Hashable, Codable, Sendable {
+public struct Category: Hashable, Codable, Sendable, Identifiable {
+    public var id = UUID()
+    /// SF Symbol name; random from the shared symbol list when not given.
+    public var symbol: String
+    public var color: RGBAColor
     public var title: String = ""
     public var subcategories: [Subcategory] = [Subcategory(name: "", value: 0)]
     public var categoryType: CategoryType = .expense
 
-    public init(title: String = "", subcategories: [Subcategory] = [Subcategory(name: "", value: 0)],
+    public init(id: UUID = UUID(),
+                symbol: String = CategorySymbols.randomName(),
+                color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1),
+                title: String = "",
+                subcategories: [Subcategory] = [Subcategory(name: "", value: 0)],
                 categoryType: CategoryType = .expense) {
+        self.id = id
+        self.symbol = symbol
+        self.color = color
         self.title = title
         self.subcategories = subcategories
         self.categoryType = categoryType
@@ -40,11 +73,13 @@ public struct Category: Hashable, Codable, Sendable {
     }
 }
 
-public struct Balance: Hashable, Codable, Sendable {
-    public var income: Int
-    public var expenses: Int   // negative by convention
+public struct Balance: Hashable, Codable, Sendable, Identifiable {
+    public var id = UUID()
+    public let income: Int
+    public let expenses: Int   // negative by convention
 
-    public init(income: Int, expenses: Int) {
+    public init(id: UUID = UUID(), income: Int, expenses: Int) {
+        self.id = id
         self.income = income
         self.expenses = expenses
     }
