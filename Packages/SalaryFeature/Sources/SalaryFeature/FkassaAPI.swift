@@ -69,6 +69,7 @@ class Fkassa: ObservableObject {
         guard let httpResponse = response as? HTTPURLResponse,
               httpResponse.statusCode == 200 else {
             print("network error")
+            ApiStatus.record(ApiStatus.scb, ok: false)
             return 0
         }
         
@@ -76,9 +77,11 @@ class Fkassa: ObservableObject {
             let scb = try JSONDecoder().decode(Pbb.self, from: data) 
             let prisbasbelopp = Int(scb.data[0].values[0])!
             print("pbb: \(prisbasbelopp)")
+            ApiStatus.record(ApiStatus.scb, ok: true)
             return prisbasbelopp
         } catch let jsonError as NSError {
             print("JSON decode failed: \(jsonError)")
+            ApiStatus.record(ApiStatus.scb, ok: false)
             return -1
         }
     }

@@ -111,7 +111,7 @@ struct CategoryList: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        isEditingSettings = true
+                        SettingsRequester.shared.request()
                     } label: {
                         Image(systemName: "gearshape")
                     }
@@ -173,25 +173,8 @@ struct CategoryList: View {
                         }
                 }
             }
-            .sheet(isPresented: $isEditingSettings) {
-                NavigationStack {
-                    Form {
-                        HStack {
-                            Toggle(isOn: $isEditingSettings) {
-                                Text("Example")
-                            }
-                        }
-                    }
-                    .navigationTitle("Inställningar")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Klar") {
-                                isEditingSettings = false
-                            }
-                        }
-                    }
-                }
-            }
+            // (The old placeholder settings sheet was replaced by the global
+            // Settings screen; the gearshape button above now opens it.)
             // Detta bestämmer vad som händer vid en selection av en cell
         } detail: {
             switch (newSelection) {

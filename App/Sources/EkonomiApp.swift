@@ -18,6 +18,7 @@ struct EkonomiApp: App {
 struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var settingsRequester = SettingsRequester.shared
 
     init() {
         // `-EkSeed` fills the store with plausible values so simulator screenshots show
@@ -55,6 +56,9 @@ struct RootTabView: View {
             SkuldfriView()
                 .tabItem { Label("Skuldfri", systemImage: "checkmark.seal") }
                 .tag(2)
+        }
+        .sheet(isPresented: settingsRequester.binding) {
+            NavigationStack { SettingsView() }
         }
         .onChange(of: economy.tabRequest) { tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.

@@ -96,10 +96,12 @@ struct LoanList: View {
                     let interestRate = try? JSONDecoder().decode(InterestRate.self, from: data)
                     if let rate = interestRate {
                         refRate = rate
+                        ApiStatus.record(ApiStatus.riksbank, ok: true)
                         print(refRate.value)
                     }
                 } catch {
                     // Something went wrong; clear the news
+                    ApiStatus.record(ApiStatus.riksbank, ok: false)
                     print(error)
                 }
             }
@@ -114,10 +116,17 @@ struct LoanList: View {
                         Image(systemName: "plus")
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        SettingsRequester.shared.request()
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Menu {
-                        Text("Styrränta: \(refRate.value, specifier: "%.1f") %")
-                        Divider()
+                        // Styrränta display removed on user request; the fetch
+                        // stays because it feeds the API status in Settings.
                         Picker(selection: /*@START_MENU_TOKEN@*/.constant(1)/*@END_MENU_TOKEN@*/, label: Text("Värdet på linjal:")) {
                             Text("År").tag(1)
                             Text("Ränta").tag(2)

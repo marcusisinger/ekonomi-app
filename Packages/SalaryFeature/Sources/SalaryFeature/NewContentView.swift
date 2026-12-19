@@ -13,13 +13,23 @@ struct NewContentView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Section", selection: $section) {
-                Image(systemName: "scroll").tag(1)
-                Image(systemName: "banknote").tag(2)
-                Image(systemName: "stroller").tag(3)
+            // Fixed at the top of the screen (safe-area aware): the picker row
+            // plus a gearshape button that opens the global Settings screen.
+            HStack(spacing: 12) {
+                Picker("Section", selection: $section) {
+                    Image(systemName: "scroll").tag(1)
+                    Image(systemName: "banknote").tag(2)
+                    Image(systemName: "stroller").tag(3)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                Button {
+                    SettingsRequester.shared.request()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .padding(.horizontal)
             .padding(.vertical, 8)
 
@@ -32,6 +42,9 @@ struct NewContentView: View {
                 SalaryInput2(settings: settings, skattekolumner: skattekolumner)
             }
         }
+        // Without this the content-sized VStack floats vertically centered
+        // inside the TabView frame (no NavigationStack on this tab).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }    
     
 }

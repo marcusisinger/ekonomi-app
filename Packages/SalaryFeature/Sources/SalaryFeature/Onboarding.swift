@@ -17,15 +17,15 @@ struct OnboardingViewModel {
         case .start:
             // Assign values here
 
-            title = "Välkommen"
+            title = "Välkommen till Riksdaler"
             items = [
                 OnboardingItem(
                     image: "fireworks", 
-                    text: "Kul att du hittat hit!", 
+                    text: "Kul att du hittat hit! Riksdaler samlar huskunnets ekonomi i en app.", 
                     accentColor: Color.blue),
                 OnboardingItem(
                     image: "lightbulb.max", 
-                    text: "Jag skapade den här appen då jag saknade en app för att räkna på min egen föräldrapenning. Tanken med den är att ge en snabb överblick av hushållets inkomst vid olika upplägg och det är lätt att ändra på parametrarna för att se förändringen direkt.", 
+                    text: "Appen har tre delar: Lön (räkna ut lön efter skatt och föräldrapenning), Budget (hushållsbudget med kategorier) och Skuldfri (räkna på lån och se när ni blir skuldfria). Ändra på parametrarna för att se förändringen direkt.", 
                     accentColor: Color.yellow),
                 OnboardingItem(
                     image: "exclamationmark.triangle", 
@@ -38,10 +38,10 @@ struct OnboardingViewModel {
             // Same
             title = "Funktioner"
             items = [
-                OnboardingItem(image: "banknote", text: "Räkna ut lön efter skatt", accentColor: Color.green), 
-                OnboardingItem(image: "stroller", text: "Se hur stor föräldrapenningen blir", accentColor: Color.blue),
-                OnboardingItem(image: "calendar", text: "Ser hur länge föräldradagarna räcker", accentColor: Color.yellow),
-                OnboardingItem(image: "dial.max", text: "Maximera föräldraledigheten", accentColor: Color.pink)
+                OnboardingItem(image: "banknote", text: "Lön — räkna ut lön efter skatt och föräldrapenning", accentColor: Color.green), 
+                OnboardingItem(image: "chart.pie", text: "Budget — hushållsbudget med kategorier och länkade inkomster", accentColor: Color.blue),
+                OnboardingItem(image: "checkmark.seal", text: "Skuldfri — amortera lån och se när skulden är borta", accentColor: Color.yellow),
+                OnboardingItem(image: "gearshape", text: "Inställningar — kommun, kyrkoavgift och anslutningar", accentColor: Color.pink)
             ]
             extraText = "Appen gör anrop till skatteverkets och SCB:s API:er och behöver därför internetanslutning för att fungera korrekt."
             buttonLabel = "Fortsätt"

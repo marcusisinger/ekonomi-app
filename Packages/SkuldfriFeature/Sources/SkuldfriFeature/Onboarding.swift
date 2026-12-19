@@ -17,8 +17,8 @@ struct OnboardingViewModel {
         switch type {
         case .start:
             // Same
-            title = "Välkommen"
-            topText = "Detta är en app för att hjälpa dig räkna på befintliga och nya lån för att se de faktiska kostnaderna."
+            title = "Välkommen till Riksdaler"
+            topText = "Riksdalers lånedel hjälper dig räkna på befintliga och nya lån för att se de faktiska kostnaderna."
             items = [
                 OnboardingItem(image: "house", text: "Räkna på bolån med handpenning och skatteavdrag", accentColor: Color.blue), 
                 OnboardingItem(image: "car", text: "Räkna på billån med annuitet och restskuld", accentColor: Color.yellow),

@@ -9,7 +9,7 @@ import EconomyKit
 public struct SalaryView: View {
     @AppStorage("hasShownOnboarding") var hasShownOnboarding = false
     @State private var showSecondOnboarding = false
-    @State private var settings = CalcSettings()
+    @State private var settings = CalcSettings.shared
 
     public init() {}
 

@@ -83,10 +83,12 @@ https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36
         guard let httpResponse = response as? HTTPURLResponse,
               httpResponse.statusCode == 200 else {
             print("network error 1")
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
             return SkattekolumnRow(next: "", resultCount: 0, offset: 0, limit: 0, queryTime: 0, results: [KolumnResultRow(kolumn2: "", kolumn3: "", kolumn4: "", kolumn5: "", kolumn6: "", kolumn7: "", tabellnr: "", antalDgr: "", inkomstTOM: "", år: "", inkomstFrOM: "", kolumn1: "")])
         }
         
         let skattekolumner = try JSONDecoder().decode(SkattekolumnRow.self, from: data)
+        ApiStatus.record(ApiStatus.skatteverket, ok: true)
      
         return skattekolumner
     }
@@ -214,10 +216,12 @@ https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9
               httpResponse.statusCode == 200 else {
                print("network error")
             print(response)
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
             return (0, 0.0, 0.0, 0.0, 0.0)
         }
         
         let skattetabell = try JSONDecoder().decode(Skattetabell.self, from: data)
+        ApiStatus.record(ApiStatus.skatteverket, ok: true)
         
         // Församling spelar ingen roll så ta första bästa
         let skattesats = Double(Float(skattetabell.results.first!.summaInklKyrkoavgift)!)
