@@ -53,6 +53,8 @@ public final class EconomyStore {
     public private(set) var values = EconomyValues()
     /// Set by a feature that wants another tab shown; consumed by RootTabView.
     public private(set) var pendingTabRequest: EconomyTab?
+    /// In-memory flag set by the `-EkSeed` launch arg (screenshot/UI-test hook).
+    public private(set) var demoSeeded = false
 
     private var observers: [UUID: (EconomyValues, EconomyTab?) -> Void] = [:]
 
@@ -79,6 +81,12 @@ public final class EconomyStore {
         guard newValues != values else { return }
         values = newValues
         notify()
+    }
+
+    /// Marks the store as demo-seeded; Budget uses this to auto-add linked rows
+    /// so simulator screenshots show a fully integrated state.
+    public func markDemoSeeded() {
+        demoSeeded = true
     }
 
     /// Ask RootTabView to switch to `tab` (e.g. "see the budget" from Skuldfri).

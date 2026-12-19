@@ -131,9 +131,16 @@ struct CategoryRow: View {
                     Text(category.title)
                         .fontWeight(.bold)
 
-                    Text(category.subcategories.reduce("") { $0 + ($0.isEmpty ? "" : ", ") + $1.name })
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if let source = category.source {
+                        // Linked row: name the source instead of listing subcategories.
+                        Text(source.sourceLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(category.subcategories.reduce("") { $0 + ($0.isEmpty ? "" : ", ") + $1.name })
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } icon: {
                 Image(systemName: category.symbol)

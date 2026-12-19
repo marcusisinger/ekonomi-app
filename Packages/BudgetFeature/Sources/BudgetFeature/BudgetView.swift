@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import EconomyKit
 
 /// What the detail pane shows, mirroring budget-app's Selection enum.
 enum Selection: Hashable {
@@ -10,17 +11,46 @@ enum Selection: Hashable {
 /// Budget module — port of budget-app's CategoryList (Hushållsbudget).
 public struct BudgetView: View {
     @StateObject private var categoryData = CategoryData()
+    @StateObject private var economy = EconomyStoreModel()
+    @State private var didAddDemoRows = false
 
     public init() {}
 
     public var body: some View {
-        CategoryList(categoryData: categoryData)
+        CategoryList(categoryData: categoryData, economy: economy)
             .task {
                 categoryData.load()
+                addDemoRowsIfNeeded()
+                publishBalance()
             }
             .onChange(of: categoryData.categories) {
                 categoryData.save()
+                publishBalance()
             }
+            // Keep linked rows in sync with the shared store.
+            .onChange(of: economy.values) { values in
+                let updated = applyingLinkedValues(categoryData.categories, to: values)
+                if updated != categoryData.categories {
+                    categoryData.categories = updated
+                }
+            }
+    }
+
+    private func publishBalance() {
+        EconomyStore.shared.update { $0.budgetBalance = categoryData.getBalance().absolute }
+    }
+
+    /// Screenshot/UI-test hook (`-EkSeed`): add one linked income and one linked
+    /// expense row so the integrated state is visible without manual tapping.
+    private func addDemoRowsIfNeeded() {
+        guard !didAddDemoRows,
+              EconomyStore.shared.demoSeeded,
+              economy.values.netSalaryMonthly != nil else { return }
+        didAddDemoRows = true
+        for source in [BudgetRowSource.salary, .loan] {
+            guard !categoryData.categories.contains(where: { $0.source == source }) else { continue }
+            categoryData.add(linkedCategory(for: source, values: economy.values))
+        }
     }
 }
 
@@ -28,6 +58,7 @@ struct CategoryList: View {
     @State private var columnVisibility =
     NavigationSplitViewVisibility.all
     @ObservedObject var categoryData: CategoryData
+    @ObservedObject var economy: EconomyStoreModel
     @State private var isEditingSettings = false
     @State private var isAddingNewCategory = false
     @State private var newCategory = Category()
@@ -41,6 +72,13 @@ struct CategoryList: View {
                 Section(content: {
                     BalanceRow(balance: categoryData.getBalance())
                         .tag(Selection.balance(id: categoryData.getBalance().id))
+
+                    if let suggestion = surplusSuggestion(
+                        balance: categoryData.getBalance().absolute,
+                        loanPaymentMonthly: economy.values.loanPaymentMonthly
+                    ) {
+                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: "Skuldfri")
+                    }
                 }, header: {
                     Text("Balans").font(.callout)
                         .foregroundColor(.secondary)
@@ -79,9 +117,36 @@ struct CategoryList: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        newCategory = Category(color: ColorOptions.random().rgbaColor)
-                        isAddingNewCategory = true
+                    Menu {
+                        Button {
+                            newCategory = Category(color: ColorOptions.random().rgbaColor)
+                            isAddingNewCategory = true
+                        } label: {
+                            Label("Ny kategori", systemImage: "plus")
+                        }
+
+                        Section("Lägg till") {
+                            Button {
+                                categoryData.add(linkedCategory(for: .salary, values: economy.values))
+                            } label: {
+                                Label("Nettolön", systemImage: "banknote")
+                            }
+                            .disabled(economy.values.netSalaryMonthly == nil)
+
+                            Button {
+                                categoryData.add(linkedCategory(for: .loan, values: economy.values))
+                            } label: {
+                                Label("Lånebelopp", systemImage: "house.fill")
+                            }
+                            .disabled(economy.values.loanPaymentMonthly == nil)
+
+                            Button {
+                                categoryData.add(linkedCategory(for: .parentalLeave, values: economy.values))
+                            } label: {
+                                Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
+                            }
+                            .disabled(economy.values.parentalLeaveMonthly == nil)
+                        }
                     } label: {
                         Image(systemName: "plus")
                     }

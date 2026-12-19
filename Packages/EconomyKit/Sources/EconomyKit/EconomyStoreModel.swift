@@ -34,4 +34,45 @@ public final class EconomyStoreModel: ObservableObject {
         self.tabRequest = tab
     }
 }
+
+/// Cross-tab suggestion banner: "surplus — consider extra amortization".
+/// Shown on Budget and Skuldfri when the pure `surplusSuggestion` fires.
+public struct SurplusBanner: View {
+    let suggestion: SurplusSuggestion
+    /// Tab the button switches to.
+    let targetTab: EconomyTab
+    let targetTitle: String
+
+    public init(suggestion: SurplusSuggestion, targetTab: EconomyTab, targetTitle: String) {
+        self.suggestion = suggestion
+        self.targetTab = targetTab
+        self.targetTitle = targetTitle
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "lightbulb.max.fill")
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Överskott \(suggestion.amount) kr")
+                    .font(.subheadline.weight(.semibold))
+                Text("Tänk på extra amortering")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                EconomyStore.shared.requestTab(targetTab)
+            } label: {
+                Text(targetTitle)
+                    .font(.footnote.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.12)))
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, right: 16))
+    }
+}
 #endif
