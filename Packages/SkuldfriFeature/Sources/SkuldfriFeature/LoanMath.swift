@@ -1,4 +1,5 @@
 import Foundation
+import EconomyKit
 
 // Pure loan/amortization math, ported from loan-app. No SwiftUI, no colors/symbols —
 // the UI layer adds presentation on top of these models.
@@ -9,8 +10,21 @@ func ** (radix: Double, power: Int) -> Double {
     return pow(radix, Double(power))
 }
 
+/// Stored color of a loan (ported from loan-app's RGBAColor).
+public struct RGBAColor: Codable, Hashable, Sendable {
+    public var r: CGFloat
+    public var g: CGFloat
+    public var b: CGFloat
+    public var a: CGFloat
+
+    public init(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
+        self.r = r; self.g = g; self.b = b; self.a = a
+    }
+}
+
 /// One year of a payback schedule.
 public struct Bill: Hashable, Codable, Sendable {
+    public var id = UUID()
     public var owed: Double        // remaining debt after the year
     public var due: Double         // amount paid during the year
     public var year: Int
@@ -28,6 +42,7 @@ public struct Bill: Hashable, Codable, Sendable {
 
 /// Aggregates bills per year (e.g. several loans sharing a cost view).
 public struct Cost: Hashable, Codable, Sendable {
+    public var id = UUID()
     public var bills: [Bill]
 
     public init(bills: [Bill]) { self.bills = bills }
@@ -47,6 +62,14 @@ public struct Cost: Hashable, Codable, Sendable {
     public func minYear() -> Int { bills.map(\.year).min() ?? 1 }
     public func maxYear() -> Int { bills.map(\.year).max() ?? 50 }
 
+    // Original loan-app names, kept so the ported views read like the source.
+    public func getMonthlyInterest(_ year: Int = 1) -> Double { monthlyInterest(year) }
+    public func getMonthlyMortgage(_ year: Int = 1) -> Double { monthlyMortgage(year) }
+    public func getMonthlyTotal(_ year: Int = 1) -> Double { monthlyTotal(year) }
+    public func getMinYear() -> Int { minYear() }
+    public func getMaxYear() -> Int { maxYear() }
+    public func getTotalBill() -> [Bill] { totalBills() }
+
     /// One summed bill per year between min and max year.
     public func totalBills() -> [Bill] {
         let years = minYear()...maxYear()
@@ -62,24 +85,118 @@ public struct Cost: Hashable, Codable, Sendable {
     }
 }
 
+/// A single point on the yearly cost chart.
+public struct PlotPoint: Identifiable, Hashable, Sendable {
+    public var id = UUID()
+    public let x: Int
+    public let y: Double
+
+    public init(x: Int, y: Double) {
+        self.x = x
+        self.y = y
+    }
+}
+
+public extension Cost {
+    /// Interest and mortgage per year, labelled for the chart.
+    func getPlotPoints() -> [(String, [PlotPoint])] {
+        let sortedBills = bills.sorted { $0.year < $1.year }
+        let minYear = sortedBills.first?.year ?? 0
+        let maxYear = sortedBills.last?.year ?? 50
+        var pointsInterest: [PlotPoint] = []
+        var pointsMortgage: [PlotPoint] = []
+        for year in minYear...maxYear {
+            pointsInterest.append(PlotPoint(x: year, y: monthlyInterest(year)))
+            pointsMortgage.append(PlotPoint(x: year, y: monthlyMortgage(year)))
+        }
+        return [(type: EconomyLocale.isSwedish ? "ränta" : "interest", data: pointsInterest),
+                (type: EconomyLocale.isSwedish ? "amortering" : "mortgage", data: pointsMortgage)]
+    }
+}
+
 /// Reference year used to turn an absolute start year into a schedule offset.
 /// Tests (and the app at launch) can set this; defaults to the current year.
 public var loanReferenceYear: Int = Calendar(identifier: .gregorian).dateComponents([.year], from: .now).year ?? 2024
 
 public struct Loan: Hashable, Codable, Sendable {
+    public var id = UUID()
+    public var symbol: String = CategorySymbols.randomName()
+    public var color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1)
     public var title: String = ""
     public var annuitet: Bool = false
-    public var size: Int? = 600_000
+    public var size: Int? = 600_000 {
+        didSet {
+            // Swedish minimum-term rules from the original app.
+            if EconomyLocale.isSwedish {
+                if let size = size {
+                    if size == 0 { years = 1 }
+                    if size >= 100_000, years < 3 { years = 3 }
+                    if size >= 500_000, years < 10 { years = 10 }
+                    if size >= 1_000_000, years < 40 {
+                        years = 40
+                        includeDownPayment = true
+                        downPayment = 15
+                    }
+                    if size >= 2_000_000, years < 50 { years = 50 }
+                } else {
+                    years = 1
+                }
+            }
+        }
+    }
     public var interest: Double = 2.0          // percent per year
     public var years: Int = 25
     public var deductible: Bool = false        // räntavdrag (interest tax deduction)
+    public var showSchema: Bool = false
     public var includeDownPayment: Bool = false
     public var downPayment: Int = 0            // percent
     public var includeRest: Bool = false       // restskuld / ballong
     public var restPercent: Int = 0
     public var startYear: Int = loanReferenceYear
 
-    public init() {}
+    public init(id: UUID = UUID(),
+                symbol: String = CategorySymbols.randomName(),
+                color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1),
+                title: String = "",
+                annuitet: Bool = false,
+                size: Int? = 600_000,
+                interest: Double = 2.0,
+                years: Int = 25,
+                deductible: Bool = false,
+                showSchema: Bool = false,
+                includeDownPayment: Bool = false,
+                downPayment: Int = 0,
+                includeRest: Bool = false,
+                restPercent: Int = 0,
+                startYear: Int = loanReferenceYear) {
+        self.id = id
+        self.symbol = symbol
+        self.color = color
+        self.title = title
+        self.annuitet = annuitet
+        self.size = size
+        self.interest = interest
+        self.years = years
+        self.deductible = deductible
+        self.showSchema = showSchema
+        self.includeDownPayment = includeDownPayment
+        self.downPayment = downPayment
+        self.includeRest = includeRest
+        self.restPercent = restPercent
+        self.startYear = startYear
+    }
+
+    /// Placeholder loan used by bindings when a loan was removed.
+    public static let delete = Loan(symbol: "trash")
+
+    /// Example loan used in previews and the symbol picker preview.
+    public static var example = Loan(
+        symbol: "house.fill",
+        title: "Hem",
+        size: 3_600_000,
+        interest: 1.19,
+        years: 50
+    )
 
     /// Offset from the reference year (0 = starts this year).
     public var start: Int { startYear - loanReferenceYear }

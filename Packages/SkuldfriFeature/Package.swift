@@ -8,10 +8,11 @@ let package = Package(
         .library(name: "SkuldfriFeature", targets: ["SkuldfriFeature"])
     ],
     dependencies: [
-        .package(path: "../EconomyKit")
+        .package(path: "../EconomyKit"),
+        .package(path: "../SlidingRuler")
     ],
     targets: [
-        .target(name: "SkuldfriFeature", dependencies: ["EconomyKit"]),
+        .target(name: "SkuldfriFeature", dependencies: ["EconomyKit", "SlidingRuler"]),
         .testTarget(name: "SkuldfriFeatureTests", dependencies: ["SkuldfriFeature"])
     ]
 )
