@@ -6,24 +6,31 @@ import EconomyKit
 struct NewContentView: View {    
     var settings: CalcSettings
     @State var skattekolumner: SkattekolumnRow? = nil
+    // The original fkassa app used its own bottom TabView for these three
+    // sections. Inside the consolidated app that would stack a second tab bar
+    // on top of the main one, so they are shown as a segmented picker instead.
+    @State private var section: Int = 2
     
     var body: some View {
-        TabView() {
-            SkatteView(settings: settings, skattekolumner: $skattekolumner)
-                .tabItem { 
-                Image(systemName: "scroll")
-                Text("Skatt") 
-            }.tag(1)
-            VStack{
+        VStack(spacing: 0) {
+            Picker("Section", selection: $section) {
+                Image(systemName: "scroll").tag(1)
+                Image(systemName: "banknote").tag(2)
+                Image(systemName: "stroller").tag(3)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            switch section {
+            case 1:
+                SkatteView(settings: settings, skattekolumner: $skattekolumner)
+            case 3:
+                FkassaView(settings: settings)
+            default:
                 SalaryInput2(settings: settings, skattekolumner: skattekolumner)
-            }.tabItem {
-                Image(systemName: "banknote")
-                Text("Lön") 
-            }.tag(2)
-            FkassaView(settings: settings).tabItem { 
-                Image(systemName: "stroller")
-                Text("Föräldrapenning") 
-            }.tag(3)
+            }
         }
     }    
     
