@@ -23,7 +23,7 @@ public struct RGBAColor: Codable, Hashable, Sendable {
 }
 
 /// One year of a payback schedule.
-public struct Bill: Hashable, Codable, Sendable {
+public struct Bill: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var owed: Double        // remaining debt after the year
     public var due: Double         // amount paid during the year
@@ -38,6 +38,8 @@ public struct Bill: Hashable, Codable, Sendable {
         self.monthlyInterest = monthlyInterest
         self.monthlyMortgage = monthlyMortgage
     }
+
+    public static var example = Bill(owed: 10_000, due: 1000, year: 1, monthlyInterest: 100, monthlyMortgage: 200)
 }
 
 /// Aggregates bills per year (e.g. several loans sharing a cost view).

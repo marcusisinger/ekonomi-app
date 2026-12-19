@@ -22,11 +22,11 @@ struct CostRow: View {
                         Spacer()
                         if EconomyLocale.isSwedish {
                             //Text("\(round(year), specifier: "%.0f")\([1,2,21,22,31,32,41,42].contains(Int(round(year))) ? ":a" : ":e") året").bold()
-                            Text("år \(String(Int(round(year)) + cur_year))").bold()
+                            Text("år \(String(Int(round(year)) + loanReferenceYear))").bold()
                         }
                         else {
                             //Text("\(round(year), specifier: "%.0f")\([1,21,31,41].contains(Int(round(year))) ? ":st" : [2,22,32,42].contains(Int(round(year))) ? ":nd" : [3,23,33,43].contains(Int(round(year))) ? ":rd" : ":th") year").bold()
-                            Text("year \(String(Int(round(year)) + cur_year))").bold()
+                            Text("year \(String(Int(round(year)) + loanReferenceYear))").bold()
                         }
                     }
                     Divider()
@@ -79,7 +79,7 @@ struct BillRow: View {
         VStack {
             HStack {
                 Text(EconomyLocale.isSwedish ? "År:" : "Year:").frame(maxWidth: .infinity, alignment: .leading)
-                Text(String(bill.year + cur_year)).bold()
+                Text(String(bill.year + loanReferenceYear)).bold()
             }
             HStack {
                 Text(EconomyLocale.isSwedish ? "Skuld:" : "Owed:").frame(maxWidth: .infinity, alignment: .leading)

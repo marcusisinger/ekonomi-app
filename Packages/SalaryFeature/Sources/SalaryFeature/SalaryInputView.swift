@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SlidingRuler
 import CircularProgress
 
 struct SalaryInput: View {
