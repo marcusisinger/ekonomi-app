@@ -72,6 +72,13 @@ public struct Cost: Hashable, Codable, Sendable, Identifiable {
     public func getMaxYear() -> Int { maxYear() }
     public func getTotalBill() -> [Bill] { totalBills() }
 
+    /// Total remaining debt across all loans, taken from the first scheduled year.
+    public func remainingDebt() -> Int {
+        let firstYear = bills.map(\.year).min()
+        guard let firstYear else { return 0 }
+        return Int(bills.filter { $0.year == firstYear }.reduce(0) { $0 + $1.owed })
+    }
+
     /// One summed bill per year between min and max year.
     public func totalBills() -> [Bill] {
         let years = minYear()...maxYear()

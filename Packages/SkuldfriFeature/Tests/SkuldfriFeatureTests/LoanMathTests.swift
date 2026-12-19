@@ -84,3 +84,16 @@ final class LoanMathTests: XCTestCase {
         }
     }
 }
+extension LoanMathTests {
+    func testRemainingDebtUsesFirstScheduledYear() {
+        let cost = Cost(bills: [
+            Bill(owed: 900_000, due: 100_000, year: 0, monthlyInterest: 3_000, monthlyMortgage: 8_000),
+            Bill(owed: 800_000, due: 100_000, year: 1, monthlyInterest: 2_500, monthlyMortgage: 8_000)
+        ])
+        XCTAssertEqual(cost.remainingDebt(), 900_000)
+    }
+
+    func testRemainingDebtEmptyCost() {
+        XCTAssertEqual(Cost(bills: []).remainingDebt(), 0)
+    }
+}

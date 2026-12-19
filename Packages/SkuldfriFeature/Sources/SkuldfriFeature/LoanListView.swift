@@ -29,6 +29,8 @@ struct LoanList: View {
     NavigationSplitViewVisibility.all
     //@ObservedObject var categoryData: CategoryData
     @ObservedObject var loanData: LoanData
+    /// Shared economy store (net salary for the % line, surplus banner).
+    @ObservedObject var economy: EconomyStoreModel
     @State private var isAddingNewLoan = false
     @State private var newLoan = Loan()
     
@@ -47,8 +49,15 @@ struct LoanList: View {
             
             List(selection: $newSelection) {
                 Section(content: {
-                    CostRow(cost: loanData.getCost(), year: $year)
+                    CostRow(cost: loanData.getCost(), year: $year, netSalaryMonthly: economy.values.netSalaryMonthly)
                         .tag(Selection.cost(id: loanData.getCost().id))
+
+                    if let suggestion = surplusSuggestion(
+                        balance: economy.values.budgetBalance,
+                        loanPaymentMonthly: economy.values.loanPaymentMonthly
+                    ) {
+                        SurplusBanner(suggestion: suggestion, targetTab: .budget, targetTitle: "Budget")
+                    }
                 }, header: {
                     Text(EconomyLocale.isSwedish ? "Kostnad" : "Cost").font(.callout)
                         .foregroundColor(.secondary)
@@ -157,7 +166,12 @@ struct LoanList: View {
           ))
             .padding(10)
             .onAppear {
-                year = 0.0
+                // Default the ruler to the last used year (shared with SalaryFeature), else 0.
+                if let savedYear = UserDefaults.standard.object(forKey: "year") as? Double {
+                    year = savedYear
+                } else {
+                    year = 0.0
+                }
             }
             // Detta bestämmer vad som händer vid en selection av en cell
         } detail: {
@@ -182,7 +196,7 @@ struct LoanList: View {
 
 struct LoanList_Previews: PreviewProvider {
     static var previews: some View {
-        LoanList(loanData: LoanData())
+        LoanList(loanData: LoanData(), economy: EconomyStoreModel())
     }
 }
 

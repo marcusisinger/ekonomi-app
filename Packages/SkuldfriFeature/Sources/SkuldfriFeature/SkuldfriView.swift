@@ -9,6 +9,7 @@ public struct SkuldfriView: View {
     @AppStorage("hasShownOnboarding") var hasShownOnboarding = false
 
     @StateObject private var loanData = LoanData()
+    @StateObject private var economy = EconomyStoreModel()
 
     public init() {}
 
@@ -30,13 +31,14 @@ public struct SkuldfriView: View {
             }
         )
 
-        LoanList(loanData: loanData)
+        LoanList(loanData: loanData, economy: economy)
             .task {
                 try? Tips.configure([
                     .displayFrequency(.hourly),
                     .datastoreLocation(.applicationDefault)
                 ])
                 loanData.load()
+                publishLoanTotals()
             }
             .sheet(isPresented: displayFirstSheetBinding) {
                 OnboardingView(model: OnboardingViewModel(type: .start), dismissal: displayFirstSheetBinding)
@@ -46,7 +48,18 @@ public struct SkuldfriView: View {
             }
             .onChange(of: loanData.loans) {
                 loanData.save()
+                publishLoanTotals()
             }
+    }
+
+    /// Publishes the current monthly payment and remaining debt to the shared store.
+    private func publishLoanTotals() {
+        let cost = loanData.getCost()
+        let payment = Int(cost.getMonthlyTotal(0).rounded())
+        EconomyStore.shared.update {
+            $0.loanPaymentMonthly = payment > 0 ? payment : nil
+            $0.remainingDebt = cost.remainingDebt()
+        }
     }
 }
 #endif

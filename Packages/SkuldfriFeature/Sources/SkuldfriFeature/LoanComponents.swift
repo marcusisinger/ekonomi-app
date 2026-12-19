@@ -8,6 +8,8 @@ struct CostRow: View {
     @ScaledMetric var imageWidth: CGFloat = 40
     let cost: Cost
     @Binding var year: Double
+    /// Shared net salary (monthly, after tax) for the "% of net salary" line; nil hides it.
+    var netSalaryMonthly: Int? = nil
     
     private let deductTip = DeductTip()
     
@@ -39,6 +41,17 @@ struct CostRow: View {
                         Text(cost.getMonthlyMortgage(Int(round(year))), format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold()
                         Text(EconomyLocale.isSwedish ? "/ mån" : " / month").font(.footnote).bold()
                         Text(EconomyLocale.isSwedish ? "i amortering" : "mortgage").font(.footnote)
+                    }
+                    if let netSalary = netSalaryMonthly, netSalary > 0 {
+                        // Share of the monthly cost relative to the shared net salary.
+                        let percent = Int((cost.getMonthlyTotal(Int(round(year))) / Double(netSalary) * 100).rounded())
+                        HStack(spacing: 4) {
+                            Text("\(percent) %")
+                                .font(.footnote).bold()
+                            Text(EconomyLocale.isSwedish ? "av nettolön" : "of net salary")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     if EconomyLocale.isSwedish { // Look up Deductible for US
                         Divider()
