@@ -14,7 +14,7 @@ public struct BudgetView: View {
     public init() {}
 
     public var body: some View {
-        CategoryListView(categoryData: categoryData)
+        CategoryList(categoryData: categoryData)
             .task {
                 categoryData.load()
             }
