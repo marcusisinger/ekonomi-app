@@ -32,6 +32,10 @@ struct RootTabView: View {
             }
             EconomyStore.shared.markDemoSeeded()
         }
+        // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
+        if CommandLine.arguments.contains("-EkSkipOnboarding") {
+            UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
+        }
         // `-EkSettings` opens the Settings sheet shortly after launch
         // (screenshots/UI tests); harmless in normal use.
         if CommandLine.arguments.contains("-EkSettings") {
