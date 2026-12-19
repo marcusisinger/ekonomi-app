@@ -32,6 +32,13 @@ struct RootTabView: View {
             }
             EconomyStore.shared.markDemoSeeded()
         }
+        // `-EkSettings` opens the Settings sheet shortly after launch
+        // (screenshots/UI tests); harmless in normal use.
+        if CommandLine.arguments.contains("-EkSettings") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                SettingsRequester.shared.request()
+            }
+        }
     }
 
     /// Launch argument `-EkTab N` preselects a tab (0=Lön, 1=Budget, 2=Skuldfri).
