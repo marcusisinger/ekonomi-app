@@ -8,10 +8,13 @@ let package = Package(
         .library(name: "SalaryFeature", targets: ["SalaryFeature"])
     ],
     dependencies: [
-        .package(path: "../EconomyKit")
+        .package(path: "../EconomyKit"),
+        .package(path: "../SlidingRuler")
     ],
     targets: [
-        .target(name: "SalaryFeature", dependencies: ["EconomyKit"]),
+        .target(name: "SalaryFeature", dependencies: ["EconomyKit", "SlidingRuler"], resources: [
+            .process("Resources")
+        ]),
         .testTarget(name: "SalaryFeatureTests", dependencies: ["SalaryFeature"])
     ]
 )

@@ -1,0 +1,244 @@
+#if canImport(SwiftUI)
+import SwiftUI
+import EconomyKit
+import CircularProgress
+
+struct SalaryInput: View {
+    @Binding var salary: Int
+    @FocusState var lönIsFocused: Bool
+    @Binding var kyrka: Bool
+    @Binding var fack: Bool
+    @Binding var showFkassa: Bool
+    @Binding var dagarPerVecka: Int
+    @Binding var omfattning: Int
+    var secondPerson: Bool
+    
+    private let krkatip = KyrkaTip()
+    private let facktip = FackTip()
+    
+    var body: some View {
+        VStack {
+            HStack {
+                HStack {
+                    Image(systemName: secondPerson ? "person.2.fill" : "person.fill")
+                 .imageScale(.medium)
+                        .foregroundColor(.primary)
+                  //      .frame(width: 25, height: 20, alignment: .leading)
+                    TextField("Månadslön", value: self.$salary, formatter: formatter)
+                        .bold()
+                        .font(.system(size:20))
+                        .multilineTextAlignment(TextAlignment.center)
+                        .focused($lönIsFocused)
+                        .keyboardType(.numberPad)
+                        .onTapGesture {
+                            lönIsFocused = false
+                        }
+                        
+                    Text("kr").bold()
+                }   
+                .padding(10)
+                .frame(width: 215)
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.gray.opacity(0.3), lineWidth: 2))
+                
+                HStack {
+                    Toggle(isOn: $kyrka) {
+                        if (self.kyrka)
+                        {
+                            Image(systemName: "book.closed.fill")
+                            .imageScale(.large)
+                                .foregroundColor(.primary)
+                                //.frame(width: 20, height: 20, alignment: .leading)
+                        }
+                        else
+                        {
+                            Image(systemName: "book.closed")
+                            .imageScale(.large)
+                                .foregroundColor(.primary)
+                                //.frame(width: 20, height: 20, alignment: .leading)
+                        }
+                    }
+                    .toggleStyle(.button)
+                    .popoverTip(krkatip)
+                    
+                    if showFkassa {
+                        Toggle(isOn: $fack) {
+                            if (self.fack)
+                            {
+                                Image(systemName: "person.badge.shield.checkmark.fill")
+                                .imageScale(.large)
+                                    .foregroundColor(.primary)
+                                    //.frame(width: 20, height: 20, alignment: .leading)
+                            }
+                            else
+                            {
+                                Image(systemName: "person.badge.shield.checkmark")
+                                .imageScale(.large)
+                                    .foregroundColor(.primary)
+                                    //.frame(width: 20, height: 20, alignment: .leading)
+                            }
+                        }
+                        .toggleStyle(.button)
+                        .popoverTip(facktip)
+                    }
+                    else {
+                        Spacer()
+                    }
+                }
+            }//.frame(height:75)
+            .frame(width:310)           
+            //.padding(8).overlay(RoundedRectangle(cornerRadius: 8)
+            //.stroke(Color.gray.opacity(0.3), lineWidth: 2))
+            
+            if showFkassa {
+                VStack
+                {
+                    HStack {
+                        Text("Föräldrapenning ")
+                            .offset(x:-20)
+                            .font(.footnote)
+                            .padding(.leading, 8)
+                            .padding(.top, 5)
+                            .bold()
+                        Spacer()
+                    }
+                    HStack {
+                        Picker(selection: $dagarPerVecka, label: Text("Dagar/v")) {
+                            Text("7").tag(7)
+                            Text("6").tag(6)
+                            Text("5").tag(5)
+                            Text("4").tag(4)
+                            Text("3").tag(3)
+                            Text("2").tag(2)
+                            Text("1").tag(1)
+                        }.pickerStyle(.segmented).padding(5)
+                        Text("dagar/vecka").bold().font(.footnote)
+                    }
+                    HStack{
+                        Picker(selection: $omfattning, label: Text("Uttag")) {
+                            Text("8h").tag(100)
+                            Text("6h").tag(75)
+                            Text("4h").tag(50)
+                            Text("2h").tag(25)
+                            Text("1h").tag(12)
+                        }.pickerStyle(.segmented).padding(5)
+                        Text("per dag").bold().font(.footnote)
+                    }
+                }.fixedSize().frame(width:310)           
+                    .padding(8)
+                    //.overlay(RoundedRectangle(cornerRadius: 8)
+                    //.stroke(Color.gray.opacity(0.3), lineWidth: 2))
+            }
+        }
+    }
+}
+
+struct SalaryInput2 : View {
+    private var skatteverket = Skatt()
+    let settings: CalcSettings
+    var skattekolumner: SkattekolumnRow?
+    
+    init(settings: CalcSettings, skattekolumner: SkattekolumnRow? = nil) {
+        self.settings = settings
+        self.skattekolumner = skattekolumner
+    }
+    
+    // Lön avrundad till närmaste 100 kr, som i övriga appen
+    private var roundedSalary: Int {
+        100 * Int(Double(settings.salary) / 100)
+    }
+    
+    private var skatt: Int {
+        guard let kolumner = skattekolumner, settings.salary > 0 else { return 0 }
+        return skatteverket.getSkatt(lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner)
+    }
+    
+    // Slidern har ett minimum (10 000) men lönen kan vara 0 (okompilerad)
+    private var salaryBinding: Binding<Double> {
+        Binding(
+            get: { Double(settings.salary == 0 ? 10_000 : settings.salary) },
+            set: { settings.salary = Int($0) }
+        )
+    }
+    
+    var body: some View {
+        @Bindable var settings = settings
+        
+        VStack {
+            
+            HStack {
+                if let kolumner = skattekolumner {
+                    let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
+                    Text("\(settings.kommun), tabell \(tabellnrText)").bold()
+                }
+                else {
+                    Text("Välj kommun i fliken Skatt")
+                }
+                Spacer()
+                Toggle(isOn: $settings.kyrka) {
+                    Label("Kyrka", systemImage: "book.closed")
+                }
+                .toggleStyle(.button)
+                .popoverTip(KyrkaTip())
+            }
+            .padding(.horizontal)
+            
+            if skattekolumner != nil {
+                
+                CircularProgressView(
+                    count: skatt, 
+                    total: roundedSalary, 
+                    progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0, 
+                    fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing), 
+                    lineWidth: 7, 
+                    showText: false).frame(width:40, height:40)
+            }
+
+            HStack {
+                VStack {
+                    Text("Månadslön")
+                    Text("\(roundedSalary) kr ").bold().font(.title).frame(width: 150)
+                }.padding(.trailing, 10)
+                
+                if let _ = skattekolumner {
+                    
+                    VStack {
+                        Text("Efter skatt")
+                        Text("\(roundedSalary - skatt) kr ").bold().font(.title).frame(width:150)
+                    }.padding(.leading, 10)
+                }
+            }
+            .frame(minHeight: 60)
+            SlidingRuler(value: salaryBinding,
+                         in: 10_000...250_000,
+                         step: 5000,
+                         snap: .none,
+                         tick: .fraction,
+                         formatter: NumberFormatter())
+            .mask(
+                LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black, Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
+                              ))
+            .padding(10)
+            
+            // "Spara" tog bort – lönen delas (och sparas automatiskt) med de andra flikarna
+        }
+    }
+}
+
+struct SalaryInput_Previews: PreviewProvider {
+    static var previews: some View {
+        VStack {
+            SalaryInput(salary: .constant(10000), lönIsFocused: .init(), kyrka: .constant(true), fack: .constant(true), showFkassa: .constant(true), dagarPerVecka: .constant(7), omfattning: .constant(100), secondPerson: true)
+        }
+    }
+}
+
+struct SalaryInput_Previews2: PreviewProvider {
+    static var previews: some View {
+        VStack {
+            SalaryInput2(settings: CalcSettings())
+        }
+    }
+}
+
+#endif

@@ -1,0 +1,375 @@
+#if canImport(SwiftUI)
+import SwiftUI
+import EconomyKit
+
+struct PlanningCalendar: View {
+    @AppStorage("plannedDays") private var plannedDays = ""
+    private let calendar = Calendar(identifier: .iso8601)
+    
+    /// Helt dagsbelopp (100 %) från senaste beräkningen (nil = inte beräknad)
+    var dagslön: Int? = nil
+    
+    @State private var selectedDate: Date = Date()
+    @State private var weekdayPattern: Set<Int> = [] // kalender-veckodagar: 1=sön ... 7=lör
+    @State private var blockedTaps = 0 // ökar när budgeten stoppar ett tryck (haptisk feedback)
+    
+    private let budget = 195
+    
+    var body: some View {
+        let byDate = planByDate
+        VStack(spacing: 16) {
+            calendarHeader
+            calendarGrid(byDate: byDate)
+            quickFill
+            summary(byDate: byDate)
+            legend
+        }
+        .sensoryFeedback(.error, trigger: blockedTaps)
+    }
+    
+    // MARK: - Header
+    
+    private var calendarHeader: some View {
+        HStack {
+            Text(monthYearString)
+                .font(.title3)
+                .bold()
+            
+            Spacer()
+            
+            Button(action: {
+                if let newDate = calendar.date(byAdding: .month, value: -1, to: selectedDate) {
+                    withAnimation {
+                        selectedDate = newDate
+                    }
+                }
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.headline)
+                    .padding(8)
+            }
+            
+            Button(action: {
+                if let newDate = calendar.date(byAdding: .month, value: 1, to: selectedDate) {
+                    withAnimation {
+                        selectedDate = newDate
+                    }
+                }
+            }) {
+                Image(systemName: "chevron.right")
+                    .font(.headline)
+                    .padding(8)
+            }
+        }
+    }
+    
+    // MARK: - Grid
+    
+    private func calendarGrid(byDate: [Date: Int]) -> some View {
+        VStack(spacing: 6) {
+            // Weekday headers
+            HStack(spacing: 6) {
+                // Index som ID – tecknen har dubletter (T och S) och får ej användas som ID
+                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol)
+                        .font(.caption)
+                        .bold()
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            
+            // Days – en rad per vecka
+            ForEach(calendarWeeks.indices, id: \.self) { weekIndex in
+                HStack(spacing: 6) {
+                    ForEach(calendarWeeks[weekIndex].indices, id: \.self) { dayIndex in
+                        dayCell(for: calendarWeeks[weekIndex][dayIndex], byDate: byDate)
+                    }
+                }
+            }
+        }
+    }
+    
+    private func dayCell(for day: Int?, byDate: [Date: Int]) -> some View {
+        Group {
+            if let day = day {
+                let date = dayDate(day: day) ?? Date()
+                let coverage = byDate[date]
+                
+                Button(action: {
+                    cycleDay(date: date)
+                }) {
+                    Text("\(day)")
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(coverage == nil
+                                      ? Color(.systemGray5)
+                                      : Color.green.opacity(Double(coverage!) / 100))
+                        )
+                        .foregroundStyle(coverage == nil || coverage! < 50 ? Color.primary : Color.white)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+    }
+    
+    // MARK: - Snabbfyll
+    
+    private struct WeekdayChip: Identifiable {
+        let weekday: Int
+        let label: String
+        var id: Int { weekday }
+    }
+    
+    private var quickFill: some View {
+        VStack(spacing: 8) {
+            // Välj vilka veckodagar som ska fyllas
+            HStack(spacing: 6) {
+                ForEach(weekdayChips) { chip in
+                    let isOn = weekdayPattern.contains(chip.weekday)
+                    Button(action: {
+                        if isOn {
+                            weekdayPattern.remove(chip.weekday)
+                        } else {
+                            weekdayPattern.insert(chip.weekday)
+                        }
+                    }) {
+                        Text(chip.label)
+                            .font(.caption)
+                            .bold()
+                            .frame(width: 42, height: 28)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(isOn ? Color.accentColor : Color(.systemGray5))
+                            )
+                            .foregroundStyle(isOn ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            
+            HStack(spacing: 8) {
+                Menu {
+                    Button("Vardagar (mån–fre)") { weekdayPattern = [2, 3, 4, 5, 6] }
+                    Button("Hela veckan (7 dagar)") { weekdayPattern = [1, 2, 3, 4, 5, 6, 7] }
+                    Button("Bara helger (lör–sön)") { weekdayPattern = [1, 7] }
+                } label: {
+                    Label("Mönster", systemImage: "calendar.badge.clock")
+                        .font(.footnote)
+                }
+                
+                Button(action: fillMonth) {
+                    Text("Fyll månad")
+                        .font(.footnote)
+                        .bold()
+                }
+                .buttonStyle(.bordered)
+                .disabled(weekdayPattern.isEmpty)
+                
+                Button(action: clearMonth) {
+                    Text("Rensa")
+                        .font(.footnote)
+                        .bold()
+                        .foregroundStyle(.pink)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+    
+    // MARK: - Sammanfattning
+    
+    private func summary(byDate: [Date: Int]) -> some View {
+        let monthDays = byDate.filter { calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+        // Viktade dagar: uttag i procent (en dag på 50 % = 0,5 dagar)
+        let monthDagar = Double(monthDays.values.reduce(0, +)) / 100
+        let totalDagar = Double(byDate.values.reduce(0, +)) / 100
+        let full = totalDagar >= Double(budget)
+        
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Planerade dagar")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(daysText(monthDagar)) denna månad · \(daysText(totalDagar)) totalt")
+                    .font(.footnote)
+                    .bold()
+            }
+            
+            ProgressView(value: min(totalDagar, Double(budget)), total: Double(budget))
+                .tint(full ? .red : .accentColor)
+            
+            HStack {
+                Text("\(daysText(Double(budget) - totalDagar)) dagar kvar av \(budget)")
+                    .font(.caption)
+                    .foregroundStyle(full ? .red : .secondary)
+                Spacer()
+                if let dagslön = dagslön, dagslön > 0, !monthDays.isEmpty {
+                    Text("≈ \(kr(projectedMonth(dagslön: dagslön, monthDays: monthDays))) kr denna månad")
+                        .font(.caption)
+                        .bold()
+                }
+            }
+            
+            if dagslön == nil {
+                Text("Tryck \"Beräkna\" för att se uppskattad utbetalning")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding()
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemGroupedBackground)))
+    }
+    
+    /// 142 → "142", 142,5 → "142,5"
+    private func daysText(_ d: Double) -> String {
+        d == d.rounded() ? String(Int(d)) : String(format: "%.1f", d).replacingOccurrences(of: ".", with: ",")
+    }
+    
+    private func projectedMonth(dagslön: Int, monthDays: [Date: Int]) -> Int {
+        monthDays.values.reduce(0) { sum, coverage in
+            sum + Int(Double(dagslön) * Double(coverage) / 100)
+        }
+    }
+    
+    // MARK: - Legend
+    
+    private var legend: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                ForEach(DayPlans.levels.reversed(), id: \.self) { level in
+                    HStack(spacing: 3) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color.green.opacity(Double(level) / 100))
+                            .frame(width: 12, height: 12)
+                        Text(DayPlans.hoursForLevel[level] ?? "")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Text("Mörkare = mer uttag · tryck flera gånger på en dag för att ändra")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+    
+    // MARK: - Data & åtgärder
+    
+    /// Mån–sön, ISO-ordning (måndag först, som i griden)
+    private var weekdaySymbols: [String] {
+        ["M", "T", "O", "T", "F", "L", "S"]
+    }
+    
+    /// Mån–sön, med kalender-veckodagsnummer (1 = söndag)
+    private var weekdayChips: [WeekdayChip] {
+        [WeekdayChip(weekday: 2, label: "Mån"),
+         WeekdayChip(weekday: 3, label: "Tis"),
+         WeekdayChip(weekday: 4, label: "Ons"),
+         WeekdayChip(weekday: 5, label: "Tor"),
+         WeekdayChip(weekday: 6, label: "Fre"),
+         WeekdayChip(weekday: 7, label: "Lör"),
+         WeekdayChip(weekday: 1, label: "Sön")]
+    }
+    
+    private var displayedMonth: Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: selectedDate)) ?? Date()
+    }
+    
+    private var monthYearString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM yyyy"
+        formatter.locale = Locale(identifier: "sv_SE")
+        return formatter.string(from: displayedMonth)
+    }
+    
+    private var daysInCurrentMonth: [Int?] {
+        guard let range = calendar.range(of: .day, in: .month, for: displayedMonth) else { return [] }
+        let firstWeekday = calendar.component(.weekday, from: displayedMonth)
+        let offset = (firstWeekday - 2 + 7) % 7 // ISO: måndag = 1
+        return Array(repeating: nil, count: offset) + Array(range)
+    }
+    
+    /// Månadens dagar uppdelade i veckor (7 kolumner per rad)
+    private var calendarWeeks: [[Int?]] {
+        var days = daysInCurrentMonth
+        while days.count % 7 != 0 {
+            days.append(nil)
+        }
+        return stride(from: 0, to: days.count, by: 7).map { i in
+            Array(days[i ..< i + 7])
+        }
+    }
+    
+    private var planByDate: [Date: Int] {
+        var result: [Date: Int] = [:]
+        for plan in DayPlans.load(from: plannedDays, calendar: calendar) {
+            result[plan.date] = plan.coverage
+        }
+        return result
+    }
+    
+    /// Tryck: tom → 100 % → 75 % → 50 % → 25 % → tom
+    /// Ökning förbjuds om det skulle ta slut på tilldelade dagar (budgeten).
+    private func cycleDay(date: Date) {
+        var byDate = planByDate
+        let current = byDate[date] ?? 0
+        let next: Int? = current == 0 ? 100 : (current == 25 ? nil : current - 25)
+        
+        if current == 0, totalPct(byDate) + 100 > budget * 100 {
+            blockedTaps += 1
+            return
+        }
+        byDate[date] = next
+        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+    }
+    
+    /// Totalt uttag i procentenheter (en dag på 100 % = 100, på 50 % = 50)
+    private func totalPct(_ byDate: [Date: Int]) -> Int {
+        byDate.values.reduce(0, +)
+    }
+    
+    /// Fyller månadens tomma dagar enligt mönstret, utan att överskrida budgeten.
+    /// Dagar som inte ryms helt fylls med det högsta uttag som finns kvar.
+    private func fillMonth() {
+        guard !weekdayPattern.isEmpty,
+              let days = calendar.range(of: .day, in: .month, for: displayedMonth) else { return }
+        var byDate = planByDate
+        var total = totalPct(byDate)
+        for day in days {
+            guard let date = calendar.date(byAdding: .day, value: day - 1, to: displayedMonth) else { continue }
+            guard weekdayPattern.contains(calendar.component(.weekday, from: date)), byDate[date] == nil else { continue }
+            guard let level = DayPlans.levels.last(where: { total + $0 <= budget * 100 }) else { return }
+            byDate[date] = level
+            total += level
+        }
+        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+    }
+    
+    private func clearMonth() {
+        var byDate = planByDate
+        byDate = byDate.filter { !calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+    }
+    
+    private func dayDate(day: Int) -> Date? {
+        calendar.date(byAdding: .day, value: day - 1, to: displayedMonth)
+    }
+    
+    private func kr(_ amount: Int) -> String {
+        formatter.string(from: NSNumber(value: amount)) ?? "0"
+    }
+}
+
+struct PlanningCalendar_Previews: PreviewProvider {
+    static var previews: some View {
+        PlanningCalendar()
+    }
+}
+
+#endif
