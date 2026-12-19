@@ -2,6 +2,7 @@ import SwiftUI
 import SalaryFeature
 import BudgetFeature
 import SkuldfriFeature
+import EconomyKit
 
 @main
 struct EkonomiApp: App {
@@ -15,6 +16,22 @@ struct EkonomiApp: App {
 /// Three modules of the consolidated household-economy app:
 /// Lön (salary/parental-benefit calculator), Budget, Skuldfri (debt payoff).
 struct RootTabView: View {
+    /// Shared economy state; also receives cross-tab requests from the surplus banners.
+    @StateObject private var economy = EconomyStoreModel()
+
+    init() {
+        // `-EkSeed` fills the store with plausible values so simulator screenshots show
+        // the fully integrated state (linked rows, % line, surplus banner) without data entry.
+        if CommandLine.arguments.contains("-EkSeed"), !EconomyStore.shared.demoSeeded {
+            EconomyStore.shared.update {
+                $0.netSalaryMonthly = 32_000
+                $0.loanPaymentMonthly = 14_500
+                $0.remainingDebt = 950_000
+            }
+            EconomyStore.shared.markDemoSeeded()
+        }
+    }
+
     /// Launch argument `-EkTab N` preselects a tab (0=Lön, 1=Budget, 2=Skuldfri).
     /// Used for screenshots/UI tests; harmless in normal use.
     @State private var selection: Int = {
@@ -37,6 +54,12 @@ struct RootTabView: View {
             SkuldfriView()
                 .tabItem { Label("Skuldfri", systemImage: "checkmark.seal") }
                 .tag(2)
+        }
+        .onChange(of: economy.tabRequest) { tab in
+            // A feature (e.g. the surplus banner) asked to switch tabs.
+            guard let tab else { return }
+            selection = tab.rawValue
+            _ = EconomyStore.shared.consumeTabRequest()
         }
     }
 }

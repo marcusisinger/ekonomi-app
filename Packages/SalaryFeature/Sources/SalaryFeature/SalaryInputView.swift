@@ -158,6 +158,8 @@ struct SalaryInput2 : View {
     /// so Budget and Skuldfri can reference it. Does not change this view's behavior.
     private func publishNetSalary() {
         guard skattekolumner != nil, settings.salary > 0 else {
+            // In demo mode (-EkSeed) keep the seeded salary when tax tables aren't loaded.
+            if EconomyStore.shared.demoSeeded { return }
             EconomyStore.shared.update { $0.netSalaryMonthly = nil }
             return
         }

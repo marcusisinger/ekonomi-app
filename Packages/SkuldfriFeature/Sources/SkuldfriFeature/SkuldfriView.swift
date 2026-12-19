@@ -56,6 +56,8 @@ public struct SkuldfriView: View {
     private func publishLoanTotals() {
         let cost = loanData.getCost()
         let payment = cost.getMonthlyTotal(0)
+        // In demo mode (-EkSeed) keep the seeded payment when no loans exist yet.
+        if payment <= 0, EconomyStore.shared.demoSeeded { return }
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil
             $0.remainingDebt = cost.remainingDebt()
