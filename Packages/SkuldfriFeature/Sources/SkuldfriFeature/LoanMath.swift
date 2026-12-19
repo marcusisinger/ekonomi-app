@@ -41,7 +41,7 @@ public struct Bill: Hashable, Codable, Sendable {
 }
 
 /// Aggregates bills per year (e.g. several loans sharing a cost view).
-public struct Cost: Hashable, Codable, Sendable {
+public struct Cost: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var bills: [Bill]
 
@@ -118,7 +118,7 @@ public extension Cost {
 /// Tests (and the app at launch) can set this; defaults to the current year.
 public var loanReferenceYear: Int = Calendar(identifier: .gregorian).dateComponents([.year], from: .now).year ?? 2024
 
-public struct Loan: Hashable, Codable, Sendable {
+public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var symbol: String = CategorySymbols.randomName()
     public var color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1)
