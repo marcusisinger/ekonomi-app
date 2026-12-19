@@ -50,7 +50,7 @@ struct KolumnTip: Tip {
     static var alreadyDiscovered: Bool = false
     
     var title: Text {
-        Text("SkattekolumnRow")
+        Text("Skattekolumn")
     }
     
     var message: Text? {
