@@ -33,7 +33,7 @@ struct SettingsView: View {
         List {
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
-                TextField("Hushållsnamn, t.ex. Rudeboksvägen", text: Binding(
+                TextField("Hushållsnamn", text: Binding(
                     get: { householdStore.household.name },
                     set: { householdStore.renameHousehold(to: $0) }))
                 ForEach(householdStore.household.members) { member in
@@ -49,7 +49,7 @@ struct SettingsView: View {
                     }
                 }
                 HStack {
-                    TextField("Ny medlem, t.ex. Eléni", text: $newMemberName)
+                    TextField("Ny medlem", text: $newMemberName)
                         .onSubmit(addMember)
                     Button("Lägg till", action: addMember)
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
