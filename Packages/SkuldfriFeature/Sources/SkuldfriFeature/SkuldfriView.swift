@@ -31,6 +31,15 @@ public struct SkuldfriView: View {
         )
 
         LoanList(loanData: loanData, economy: economy)
+            .safeAreaInset(edge: .top) {
+                HStack {
+                    HouseholdBar()
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             .task {
                 loanData.load()
                 publishLoanTotals()

@@ -11,13 +11,8 @@ public struct FkassaView: View {
     }
     
     @ObservedObject private var householdStore = HouseholdStore.shared
-    /// Which household member this calculation belongs to (persisted).
-    @AppStorage("fkassaPersonID") private var fkassaPersonID = ""
-    /// The selected member, if the stored id still matches a member.
-    private var selectedMember: HouseholdMember? {
-        let id = UUID(uuidString: fkassaPersonID)
-        return householdStore.household.member(id: id)
-    }
+    /// The member comes from the shared top-bar pick (HouseholdStore).
+    private var selectedMember: HouseholdMember? { householdStore.selectedMember }
 
     // Kalenderns plan (samma nyckel som PlanningCalendar)
     @AppStorage("plannedDays") private var plannedDays = ""
@@ -72,14 +67,6 @@ public struct FkassaView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    if !householdStore.household.members.isEmpty {
-                        Picker("Person", selection: $fkassaPersonID) {
-                            ForEach(householdStore.household.members) { member in
-                                Text(member.name).tag(member.id.uuidString)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
                     // Planeringskalender
                     planering
                     

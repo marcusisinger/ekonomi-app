@@ -44,6 +44,9 @@ public final class HouseholdStore: ObservableObject {
     private static let storageKey = "household"
 
     @Published public private(set) var household: Household
+    /// The member whose income is being viewed/calculated. One shared pick
+    /// for both Nettolön and Föräldrapenning (they are mutually exclusive).
+    @Published public var selectedMemberID: UUID?
 
     public init(defaults: UserDefaults = .standard) {
         if let data = defaults.data(forKey: Self.storageKey),
@@ -51,6 +54,21 @@ public final class HouseholdStore: ObservableObject {
             household = saved
         } else {
             household = Household()
+        }
+        selectedMemberID = defaults.string(forKey: "selectedMemberID").flatMap(UUID.init(uuidString:))
+    }
+
+    /// The currently selected member, if the stored id still matches one.
+    public var selectedMember: HouseholdMember? {
+        household.member(id: selectedMemberID)
+    }
+
+    public func selectMember(id: UUID?) {
+        selectedMemberID = id
+        if let id {
+            UserDefaults.standard.set(id.uuidString, forKey: "selectedMemberID")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "selectedMemberID")
         }
     }
 
@@ -70,6 +88,7 @@ public final class HouseholdStore: ObservableObject {
         let member = HouseholdMember(name: name)
         household.members.append(member)
         save()
+        if selectedMemberID == nil { selectMember(id: member.id) }
         return member
     }
 
@@ -90,6 +109,8 @@ public final class HouseholdStore {
     public static let shared = HouseholdStore()
     private static let storageKey = "household"
     public private(set) var household: Household
+    public var selectedMemberID: UUID?
+    public var selectedMember: HouseholdMember? { household.member(id: selectedMemberID) }
 
     public init(defaults: UserDefaults = .standard) {
         if let data = defaults.data(forKey: Self.storageKey),
@@ -98,6 +119,13 @@ public final class HouseholdStore {
         } else {
             household = Household()
         }
+        selectedMemberID = defaults.string(forKey: "selectedMemberID").flatMap(UUID.init(uuidString:))
+    }
+
+    public func selectMember(id: UUID?) {
+        selectedMemberID = id
+        if let id { UserDefaults.standard.set(id.uuidString, forKey: "selectedMemberID") }
+        else { UserDefaults.standard.removeObject(forKey: "selectedMemberID") }
     }
 
     private func save() {
@@ -109,7 +137,9 @@ public final class HouseholdStore {
     public func renameHousehold(to name: String) { household.name = name; save() }
     @discardableResult
     public func addMember(named name: String) -> HouseholdMember {
-        let member = HouseholdMember(name: name); household.members.append(member); save(); return member
+        let member = HouseholdMember(name: name); household.members.append(member); save()
+        if selectedMemberID == nil { selectMember(id: member.id) }
+        return member
     }
     public func renameMember(id: UUID, to name: String) {
         guard let index = household.members.firstIndex(where: { $0.id == id }) else { return }

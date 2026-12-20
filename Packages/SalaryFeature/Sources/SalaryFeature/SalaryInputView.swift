@@ -138,11 +138,8 @@ struct SalaryInput2 : View {
     var skattekolumner: SkattekolumnRow?
     @State private var justAddedIncome = false
     @ObservedObject private var householdStore = HouseholdStore.shared
-    /// Which household member this salary belongs to (persisted).
-    @AppStorage("salaryPersonID") private var salaryPersonID = ""
-    private var selectedMember: HouseholdMember? {
-        householdStore.household.member(id: UUID(uuidString: salaryPersonID))
-    }
+    /// The member comes from the shared top-bar pick (HouseholdStore).
+    private var selectedMember: HouseholdMember? { householdStore.selectedMember }
     
     init(settings: CalcSettings, skattekolumner: SkattekolumnRow? = nil) {
         self.settings = settings
@@ -194,16 +191,6 @@ struct SalaryInput2 : View {
         @Bindable var settings = settings
         
         VStack {
-            if !householdStore.household.members.isEmpty {
-                Picker("Person", selection: $salaryPersonID) {
-                    ForEach(householdStore.household.members) { member in
-                        Text(member.name).tag(member.id.uuidString)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-            }
-            
             HStack {
                 if let kolumner = skattekolumner {
                     let tabellnrText = kolumner.results.first?.tabellnr ?? "--"

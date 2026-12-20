@@ -18,6 +18,15 @@ public struct BudgetView: View {
 
     public var body: some View {
         CategoryList(categoryData: categoryData, economy: economy)
+            .safeAreaInset(edge: .top) {
+                HStack {
+                    HouseholdBar()
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             .task {
                 categoryData.load()
                 // Freeze any pre-existing live salary link (see decouplingSalaryRows).
