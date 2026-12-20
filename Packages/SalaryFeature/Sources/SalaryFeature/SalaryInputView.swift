@@ -58,7 +58,7 @@ struct SalaryInput: View {
                         }
                     }
                     .toggleStyle(.button)
-                    InfoButton(title: "Kyrkoavgift", body: "Använd denna knapp om personen är medlem i svenska kyrkan.")
+                    InfoButton(title: "Kyrkoavgift", text: "Använd denna knapp om personen är medlem i svenska kyrkan.")
                     
                     if showFkassa {
                         Toggle(isOn: $fack) {
@@ -78,7 +78,7 @@ struct SalaryInput: View {
                             }
                         }
                         .toggleStyle(.button)
-                        InfoButton(title: "Föräldralön (10%)", body: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
+                        InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                     }
                     else {
                         Spacer()

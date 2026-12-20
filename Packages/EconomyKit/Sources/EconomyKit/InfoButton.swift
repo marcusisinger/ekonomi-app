@@ -6,12 +6,14 @@ import SwiftUI
 /// popover with title + body; nothing shows until the user asks.
 public struct InfoButton: View {
     public let title: String
-    public let body: String
+    // Named `text`, not `body`: a stored property called `body` collides
+    // with View.body.
+    public let text: String
     @State private var isPresented = false
 
-    public init(title: String, body: String) {
+    public init(title: String, text: String) {
         self.title = title
-        self.body = body
+        self.text = text
     }
 
     public var body: some View {
@@ -27,7 +29,7 @@ public struct InfoButton: View {
         .popover(isPresented: $isPresented) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
-                Text(body).font(.subheadline)
+                Text(text).font(.subheadline)
             }
             .padding()
             .frame(maxWidth: 280)

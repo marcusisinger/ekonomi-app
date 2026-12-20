@@ -92,7 +92,7 @@ public struct FkassaView: View {
                             Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
                         }
                         .toggleStyle(.button)
-                    InfoButton(title: "Föräldralön (10%)", body: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
+                    InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()

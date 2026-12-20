@@ -59,7 +59,7 @@ struct CostRow: View {
                             Spacer()
                             Text(0.3*cost.getMonthlyInterest(Int(round(year)))*12, format: .number.precision(.fractionLength(0))).font(.footnote).bold()
                             Text("kr i skatteåterbäring").font(.footnote)
-                            InfoButton(title: "Skatteåterbäring", body: "Detta belopp förutsätter att du har betalat räntan hela kalenderåret samt att du inte har någon kvarskatt.")
+                            InfoButton(title: "Skatteåterbäring", text: "Detta belopp förutsätter att du har betalat räntan hela kalenderåret samt att du inte har någon kvarskatt.")
                         }
                     }
                 }
