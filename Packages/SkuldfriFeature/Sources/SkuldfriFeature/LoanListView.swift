@@ -28,6 +28,9 @@ struct LoanList: View {
     @ObservedObject var economy: EconomyStoreModel
     @State private var selection: Loan?
     @State var newSelection: Selection?
+    @State private var isAddingNewLoan = false
+    @State private var newLoan = Loan()
+    @ObservedObject private var householdStore = HouseholdStore.shared
 
     @State private var year = 1.0  
     @State var minYear = -50.0
@@ -36,6 +39,7 @@ struct LoanList: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility:$columnVisibility) {
+            VStack(spacing: 0) {
             
             List(selection: $newSelection) {
                 Section(content: {
@@ -116,6 +120,63 @@ struct LoanList: View {
                     year = 0.0
                 }
             }
+            }
+            // Header inset on the sidebar VStack: an inset on the
+            // NavigationSplitView reserves no space, so the first section
+            // header ("Kostnad") sat behind the header. No nav bar is kept
+            // here either — it would sit under the header.
+            .safeAreaInset(edge: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(householdTitle)
+                            .font(.title2.weight(.bold))
+                            .lineLimit(1)
+                        Spacer()
+                        SettingsButton()
+                    }
+                    HStack(spacing: 8) {
+                        Text(EconomyLocale.isSwedish ? "Lån" : "Loans")
+                            .font(.title2.weight(.bold))
+                            .lineLimit(1)
+                        Spacer()
+                        Button {
+                            newLoan = Loan(size: nil, interest: 3, years: 1)
+                            isAddingNewLoan = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.title3)
+                                .padding(6)
+                                .background(Color(.secondarySystemBackground), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till lån" : "Add loan")
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+            .sheet(isPresented: $isAddingNewLoan) {
+                NavigationStack {
+                    LoanEditor(loan: $newLoan)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
+                                    isAddingNewLoan = false
+                                }
+                            }
+                            ToolbarItem {
+                                Button {
+                                    loanData.add(newLoan)
+                                    isAddingNewLoan = false
+                                } label: {
+                                    Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
+                                }
+                                .disabled(newLoan.title.isEmpty)
+                            }
+                        }
+                }
+            }
             // Detta bestämmer vad som händer vid en selection av en cell
         } detail: {
             ZStack {
@@ -134,6 +195,12 @@ struct LoanList: View {
                 }
             }
         }.navigationSplitViewStyle(.balanced)
+    }
+
+    private var householdTitle: String {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty
+            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
     }
 }
 

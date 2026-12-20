@@ -139,9 +139,17 @@ struct CategoryRow: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text(category.subcategories.reduce("") { $0 + ($0.isEmpty ? "" : ", ") + $1.name })
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        // Join subcategory names, skipping blanks: a snapshot
+                        // row with no person (e.g. plain "Nettolön") has an
+                        // empty subcategory name and shows no subheading
+                        // instead of a duplicated or blank line.
+                        let subheading = category.subcategories.map(\.name)
+                            .filter { !$0.isEmpty }.joined(separator: ", ")
+                        if !subheading.isEmpty {
+                            Text(subheading)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             } icon: {

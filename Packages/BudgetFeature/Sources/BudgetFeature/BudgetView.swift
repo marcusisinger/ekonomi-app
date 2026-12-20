@@ -13,68 +13,19 @@ public struct BudgetView: View {
     @StateObject private var categoryData = CategoryData()
     @StateObject private var economy = EconomyStoreModel()
     @State private var didAddDemoRows = false
-    @State private var isAddingNewCategory = false
-    @State private var newCategory = Category()
-    /// Source waiting for a category choice when linking from the + menu.
-    @State private var pendingLink: BudgetRowSource?
 
     public init() {}
 
     public var body: some View {
         CategoryList(categoryData: categoryData, economy: economy)
-            .safeAreaInset(edge: .top) {
-                HStack(spacing: 8) {
-                    Text(EconomyLocale.isSwedish ? "Hushållsbudget" : "Household budget")
-                        .font(.title2.weight(.bold))
-                        .lineLimit(1)
-                    Spacer()
-                    addMenu
-                    SettingsButton()
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
-            }
-            .sheet(isPresented: $isAddingNewCategory) {
-                NavigationStack {
-                    CategoryEditor(category: $newCategory)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Avbryt") {
-                                    isAddingNewCategory = false
-                                }
-                            }
-                            ToolbarItem {
-                                Button {
-                                    categoryData.add(newCategory)
-                                    isAddingNewCategory = false
-                                } label: {
-                                    Text("Lägg till")
-                                }
-                                .disabled(newCategory.title.isEmpty)
-                            }
-                        }
-                }
-            }
-            .sheet(item: $pendingLink) { source in
-                NavigationStack {
-                    LinkCategoryPicker(source: source, economy: economy, categoryData: categoryData) {
-                        pendingLink = nil
-                    }
-                    .navigationTitle("Lägg \(source.displayName) i…")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Avbryt") { pendingLink = nil }
-                        }
-                    }
-                }
-            }
             .task {
                 categoryData.load()
                 // Freeze any pre-existing live salary link (see decouplingSalaryRows).
                 let decoupled = decouplingSalaryRows(categoryData.categories)
                 if decoupled != categoryData.categories { categoryData.categories = decoupled }
+                // Split old "Nettolön — Marcus" snapshot rows into type + person.
+                let normalized = normalizingSnapshotRows(categoryData.categories)
+                if normalized != categoryData.categories { categoryData.categories = normalized }
                 addDemoRowsIfNeeded()
                 consumeIncomeSnapshots()
                 publishBalance()
@@ -92,44 +43,6 @@ public struct BudgetView: View {
                     categoryData.categories = updated
                 }
             }
-    }
-
-    /// The + menu in the top header: new category, or link a loan / parental
-    /// leave amount into a category. Salary is deliberately absent: it is added
-    /// decoupled from the Lön tab ("Lägg till inkomst i budget"), so several
-    /// household incomes can coexist without following the salary ruler.
-    private var addMenu: some View {
-        Menu {
-            Button {
-                newCategory = Category(color: ColorOptions.random().rgbaColor)
-                isAddingNewCategory = true
-            } label: {
-                Label("Ny kategori", systemImage: "plus")
-            }
-
-            Section("Lägg till") {
-                Button {
-                    pendingLink = .loan
-                } label: {
-                    Label("Lånebelopp", systemImage: "house.fill")
-                }
-                .disabled(economy.values.loanPayments.isEmpty)
-
-                Button {
-                    pendingLink = .parentalLeave
-                } label: {
-                    Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
-                }
-                .disabled(economy.values.parentalLeaveByPerson.isEmpty)
-            }
-        } label: {
-            Image(systemName: "plus")
-                .font(.title3)
-                .padding(6)
-                .background(Color(.secondarySystemBackground), in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
     }
 
     /// Turn queued Lön-tab snapshots into manual (decoupled) income rows.
@@ -169,6 +82,11 @@ struct CategoryList: View {
 
     @State private var selection: Category?
     @State var newSelection: Selection?
+    @State private var isAddingNewCategory = false
+    @State private var newCategory = Category()
+    /// Source waiting for a category choice when linking from the + menu.
+    @State private var pendingLink: BudgetRowSource?
+    @ObservedObject private var householdStore = HouseholdStore.shared
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -218,8 +136,66 @@ struct CategoryList: View {
                     })
                 }
             }
-            // Title, + menu and Settings gear live in BudgetView's top
-            // header (a safeAreaInset); a nav bar here would be covered by it.
+            // Header inset on the List itself: an inset on the
+            // NavigationSplitView reserves no space for the sidebar, so the
+            // first section header ("Balans") sat behind the header. No nav
+            // bar is kept here either — it would sit under the header.
+            .safeAreaInset(edge: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(householdTitle)
+                            .font(.title2.weight(.bold))
+                            .lineLimit(1)
+                        Spacer()
+                        SettingsButton()
+                    }
+                    HStack(spacing: 8) {
+                        Text(EconomyLocale.isSwedish ? "Hushållsbudget" : "Household budget")
+                            .font(.title2.weight(.bold))
+                            .lineLimit(1)
+                        Spacer()
+                        addMenu
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+            .sheet(isPresented: $isAddingNewCategory) {
+                NavigationStack {
+                    CategoryEditor(category: $newCategory)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Avbryt") {
+                                    isAddingNewCategory = false
+                                }
+                            }
+                            ToolbarItem {
+                                Button {
+                                    categoryData.add(newCategory)
+                                    isAddingNewCategory = false
+                                } label: {
+                                    Text("Lägg till")
+                                }
+                                .disabled(newCategory.title.isEmpty)
+                            }
+                        }
+                }
+            }
+            .sheet(item: $pendingLink) { source in
+                NavigationStack {
+                    LinkCategoryPicker(source: source, economy: economy, categoryData: categoryData) {
+                        pendingLink = nil
+                    }
+                    .navigationTitle("Lägg \(source.displayName) i…")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Avbryt") { pendingLink = nil }
+                        }
+                    }
+                }
+            }
             // Detta bestämmer vad som händer vid en selection av en cell
         } detail: {
             switch (newSelection) {
@@ -235,6 +211,50 @@ struct CategoryList: View {
                 Text("Välj en kategori")
             }
         }.navigationSplitViewStyle(.balanced)
+    }
+
+    private var householdTitle: String {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty
+            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
+    }
+
+    /// The + menu in the top header: new category, or link a loan / parental
+    /// leave amount into a category. Salary is deliberately absent: it is added
+    /// decoupled from the Lön tab ("Lägg till inkomst i budget"), so several
+    /// household incomes can coexist without following the salary ruler.
+    private var addMenu: some View {
+        Menu {
+            Button {
+                newCategory = Category(color: ColorOptions.random().rgbaColor)
+                isAddingNewCategory = true
+            } label: {
+                Label("Ny kategori", systemImage: "plus")
+            }
+
+            Section("Lägg till") {
+                Button {
+                    pendingLink = .loan
+                } label: {
+                    Label("Lånebelopp", systemImage: "house.fill")
+                }
+                .disabled(economy.values.loanPayments.isEmpty)
+
+                Button {
+                    pendingLink = .parentalLeave
+                } label: {
+                    Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
+                }
+                .disabled(economy.values.parentalLeaveByPerson.isEmpty)
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.title3)
+                .padding(6)
+                .background(Color(.secondarySystemBackground), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
     }
 }
 #endif

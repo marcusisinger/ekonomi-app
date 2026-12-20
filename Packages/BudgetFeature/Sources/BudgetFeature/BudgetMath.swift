@@ -255,21 +255,63 @@ public func isLinkedPerson(_ id: UUID, in categories: [Category]) -> Bool {
     categories.contains { isPersonLink($0, personID: id) }
 }
 
+/// Splits a snapshot title such as "Nettolön — Marcus" into its income
+/// type and the person it belongs to. Titles without " — " give a nil person.
+private func splitSnapshotTitle(_ title: String) -> (type: String, person: String?) {
+    let parts = title.components(separatedBy: " — ")
+    guard parts.count == 2 else { return (title, nil) }
+    return (parts[0], parts[1])
+}
+
+/// Name of a category's first subcategory ("" when it has none) — used to
+/// tell snapshot rows apart by (type, person) rather than by title alone.
+private func firstSubcategoryName(_ category: Category) -> String {
+    category.subcategories.first?.name ?? ""
+}
+
 /// A decoupled income row from a Lön-tab snapshot: `source` stays nil, so
 /// `applyingLinkedValues` never touches it and the ruler can move freely.
-/// Numbered when another snapshot row with the same base title already exists
+/// Heading shows only the income type ("Nettolön"); the person ("Marcus")
+/// goes in the subcategory, which CategoryRow renders as the subheading —
+/// the full "Nettolön — Marcus" form appears once, not twice. Numbered
+/// when another snapshot row for the same type *and* person already exists
 /// ("Nettolön", "Nettolön 2", ...), so a household can add several incomes.
 public func snapshotCategory(for snapshot: EconomyValues.HouseholdIncomeSnapshot,
                              existing: [Category]) -> Category {
-    let base = snapshot.title
-    let count = existing.filter { $0.title == base || $0.title.hasPrefix(base + " ") }.count
-    let title = count == 0 ? base : "\(base) \(count + 1)"
+    let (type, person) = splitSnapshotTitle(snapshot.title)
+    let count = existing.filter {
+        $0.title == type && firstSubcategoryName($0) == (person ?? "")
+    }.count
+    let title = count == 0 ? type : "\(type) \(count + 1)"
     return Category(symbol: "banknote.fill",
                     color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
                     title: title,
-                    subcategories: [Subcategory(name: title, value: snapshot.amount)],
+                    subcategories: [Subcategory(name: person ?? "", value: snapshot.amount)],
                     categoryType: .income,
                     source: nil)
+}
+
+/// Rewrites snapshot rows saved before the type/person split: a row whose
+/// single subcategory is named exactly like the category title (the old
+/// snapshot signature, e.g. title "Nettolön — Marcus" with a subcategory
+/// also named "Nettolön — Marcus") becomes heading = type, subcategory =
+/// person. Rows already in the new form are left untouched, so this is
+/// idempotent and safe to run on every launch.
+public func normalizingSnapshotRows(_ categories: [Category]) -> [Category] {
+    var counts: [String: Int] = [:]
+    return categories.map { category in
+        guard category.source == nil,
+              category.subcategories.count == 1,
+              category.subcategories[0].name == category.title else { return category }
+        let (type, person) = splitSnapshotTitle(category.title)
+        let key = type + "\u{1}" + (person ?? "")
+        let count = counts[key, default: 0]
+        counts[key] = count + 1
+        var updated = category
+        updated.title = count == 0 ? type : "\(type) \(count + 1)"
+        updated.subcategories[0].name = person ?? ""
+        return updated
+    }
 }
 
 public struct Balance: Hashable, Codable, Sendable, Identifiable {
