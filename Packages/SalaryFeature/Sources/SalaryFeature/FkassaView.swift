@@ -66,46 +66,36 @@ public struct FkassaView: View {
                     // Planeringskalender
                     planering
                     
-                    // Vad beräkningen bygger på – delade inställningar + kalendern
-                    Text(basisText)
-                        .font(.footnote)
-                        .foregroundStyle(basisIsOK ? Color.secondary : Color.red)
-                    
-                    // Facklig förening – ger 10 % extra från arbetsgivaren
-                    HStack {
+                    // Underlag: vad beräkningen bygger på + föräldralön
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(basisText)
+                            .font(.footnote)
+                            .foregroundStyle(basisIsOK ? Color.secondary : Color.red)
                         Toggle(isOn: $settings.fack) {
                             Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
                         }
                         .toggleStyle(.button)
                         .popoverTip(FackTip())
-                        Spacer()
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
                     
-                    // Knappar
-                    HStack {
-                        Button(action: {
-                            reset()
-                        }, label: {
-                            Text("Rensa")
-                                .foregroundStyle(.pink).bold()
-                        })
-                        .buttonStyle(.bordered)
-                        .padding(.trailing, 25)
-                        
-                        Button(action: {
-                            beräkna()
-                        }, label: {
-                            if isCalculating {
-                                ProgressView()
-                            } else {
-                                Text("Beräkna").fontWeight(.bold)
-                            }
-                        })
-                        .buttonStyle(.bordered)
-                        .frame(height: 50)
-                        .disabled(isCalculating)
+                    // Primär åtgärd fullbredd; rensa är sekundär
+                    Button(action: beräkna) {
+                        if isCalculating {
+                            ProgressView()
+                        } else {
+                            Text("Beräkna").fontWeight(.bold)
+                        }
                     }
-                    .frame(maxWidth: 370)
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .disabled(isCalculating)
+                    
+                    Button("Rensa", action: reset)
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(.secondary)
                     
                     // Resultat
                     if isCalculated {
@@ -181,29 +171,10 @@ public struct FkassaView: View {
             }
             .font(.subheadline)
             
-            HStack {
-                Text("Dagslön (8h)")
-                Spacer()
-                Text("\(kr(dagslön)) kr")
-            }
-            .font(.subheadline)
-            
-            HStack {
-                Text("Du kan vara hemma i")
-                Spacer()
-                Text("\(svenskDecimal(månader)) mån").bold()
-            }
-            .font(.subheadline)
-            
-            Divider()
-            
-            HStack {
-                Text("Lön efter skatt")
-                Spacer()
-                Text("\(kr(netto)) kr/mån")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            // Sekundära detaljer på en rad istället för tre rader
+            Text("Dagslön \(kr(dagslön)) kr · hemma \(svenskDecimal(månader)) mån · lön efter skatt \(kr(netto)) kr/mån")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
         .padding()
         .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
