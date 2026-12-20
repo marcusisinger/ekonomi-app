@@ -58,7 +58,7 @@ public struct FkassaView: View {
         return 195.0 / Double(daysPerWeek) / (Double(uttag) / 100) / 4.34
     }
     
-    var body: some View {
+    public var body: some View {
         @Bindable var settings = settings
         NavigationStack {
             ScrollView {
