@@ -37,6 +37,11 @@ struct RootTabView: View {
             if CalcSettings.shared.salary == 0 {
                 CalcSettings.shared.salary = 32_000
             }
+            // A kommun makes the tax-table lookup run, so "Efter skatt" and the
+            // F-kassa payout show real numbers in screenshots.
+            if CalcSettings.shared.kommun.isEmpty, let first = CalcSettings.kommunlista().first {
+                CalcSettings.shared.kommun = first
+            }
         }
         // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
         if CommandLine.arguments.contains("-EkSkipOnboarding") {

@@ -147,7 +147,7 @@ public struct FkassaView: View {
             return "Ange lön i fliken Lön för att beräkna"
         }
         if settings.kommun.isEmpty {
-            return "Välj kommun i fliken Skatt"
+            return "Välj kommun i fliken Lön"
         }
         if plans.isEmpty {
             return "Beräknas på \(kr(settings.salary)) kr/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
@@ -309,7 +309,7 @@ public struct FkassaView: View {
             return
         }
         if settings.kommun == "" {
-            errorMessage = "Välj kommun i fliken Skatt först."
+            errorMessage = "Välj kommun i fliken Lön först."
             showError = true
             return
         }
