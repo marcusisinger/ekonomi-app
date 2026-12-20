@@ -67,7 +67,7 @@ public final class EconomyStore {
     public private(set) var values = EconomyValues()
     /// Income snapshots queued by the Lön tab; consumed by the Budget tab.
     /// Each snapshot is decoupled: it carries the net amount at add time.
-    public private(set) var pendingIncomeSnapshots: [HouseholdIncomeSnapshot] = []
+    public private(set) var pendingIncomeSnapshots: [EconomyValues.HouseholdIncomeSnapshot] = []
     /// Set by a feature that wants another tab shown; consumed by RootTabView.
     public private(set) var pendingTabRequest: EconomyTab?
     /// In-memory flag set by the `-EkSeed` launch arg (screenshot/UI-test hook).
@@ -108,14 +108,14 @@ public final class EconomyStore {
 
     /// Queue a decoupled income snapshot from the Lön tab. The Budget tab
     /// consumes queued snapshots into manual (unlinked) income rows.
-    public func enqueueIncomeSnapshot(_ snapshot: HouseholdIncomeSnapshot) {
+    public func enqueueIncomeSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot) {
         pendingIncomeSnapshots.append(snapshot)
         notify()
     }
 
     /// Take all queued income snapshots (clears the queue).
     @discardableResult
-    public func consumeIncomeSnapshots() -> [HouseholdIncomeSnapshot] {
+    public func consumeIncomeSnapshots() -> [EconomyValues.HouseholdIncomeSnapshot] {
         guard !pendingIncomeSnapshots.isEmpty else { return [] }
         let snapshots = pendingIncomeSnapshots
         pendingIncomeSnapshots = []
