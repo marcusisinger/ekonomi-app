@@ -2,9 +2,13 @@
 import SwiftUI
 import EconomyKit
 
-struct FkassaView: View {
+public struct FkassaView: View {
     // Delade inställningar (hålls synkade med resten av appen)
     let settings: CalcSettings
+
+    public init(settings: CalcSettings) {
+        self.settings = settings
+    }
     
     // Kalenderns plan (samma nyckel som PlanningCalendar)
     @AppStorage("plannedDays") private var plannedDays = ""
@@ -115,6 +119,15 @@ struct FkassaView: View {
             }
             .navigationTitle("Föräldrapenning")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        SettingsRequester.shared.request()
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                }
+            }
             .alert("Kunde inte beräkna", isPresented: $showError) {
                 Button("OK", role: .cancel) {}
             } message: {

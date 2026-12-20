@@ -186,14 +186,8 @@ struct SalaryInput2 : View {
                     Text("\(settings.kommun), tabell \(tabellnrText)").bold()
                 }
                 else {
-                    Text("Välj kommun i fliken Skatt")
+                    Text("Välj kommun i Inställningar")
                 }
-                Spacer()
-                Toggle(isOn: $settings.kyrka) {
-                    Label("Kyrka", systemImage: "book.closed")
-                }
-                .toggleStyle(.button)
-                .popoverTip(KyrkaTip())
             }
             .padding(.horizontal)
             

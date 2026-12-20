@@ -66,7 +66,8 @@ extension String {
     }
 }
 
-class Skatt: ObservableObject {
+public class Skatt: ObservableObject {
+    public init() {}
     
     func getSkattekolumner(tabell: Int, år: Int) async throws -> SkattekolumnRow {    
         let originalString = """
@@ -201,7 +202,7 @@ https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36
         return skatt
     }
     
-    func getSkattetabell(kommun: String, kyrka: Bool = false, år: Int) async throws -> (Int, Double, Double, Double, Double) {
+    public func getSkattetabell(kommun: String, kyrka: Bool = false, år: Int) async throws -> (Int, Double, Double, Double, Double) {
         let originalString = """
 https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9236cd2a99?kommun=\(kommun.uppercased())&år=\(år)&_limit=100&_offset=0
 """

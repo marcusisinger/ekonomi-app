@@ -9,6 +9,11 @@ import EconomyKit
 struct SettingsView: View {
     @Bindable private var settings = CalcSettings.shared
     @State private var testing: Set<String> = []
+    // Tax-table info for the selected kommun (moved here from the old SkatteView).
+    @State private var tabellnr: Int? = nil
+    @State private var totalSats: Double = 0
+    @State private var taxFootnote: String = ""
+    private let skatteverket = Skatt()
 
     private let endpoints: [(id: String, name: String, url: String)] = [
         (ApiStatus.skatteverket, "Skatteverket — skattetabeller", "https://skatteverket.entryscape.net"),
@@ -28,6 +33,32 @@ struct SettingsView: View {
                     ForEach(CalcSettings.kommunlista(), id: \.self) { opt in
                         Text(opt).tag(opt)
                     }
+                }
+                if let tabellnr {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Total skattesats")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(String(format: "%.1f %%", totalSats))
+                                .font(.title2).bold()
+                        }
+                        Text(taxFootnote)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                HStack {
+                    Text("Kolumn:").bold().frame(width: 75, alignment: .leading)
+                    Picker("Kolumn", selection: $settings.kolumn) {
+                        ForEach(1...6, id: \.self) { k in
+                            Text("\(k)").tag(k)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
                 Toggle("Kyrkoavgift", isOn: $settings.kyrka)
                 Toggle("Facklig anslutning (a-kassa)", isOn: $settings.fack)
@@ -62,6 +93,26 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Inställningar")
+        .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
+            await refetchTax()
+        }
+    }
+
+    private func refetchTax() async {
+        guard !settings.kommun.isEmpty else { tabellnr = nil; return }
+        do {
+            let (tab, sats, komm, lant, _) = try await skatteverket.getSkattetabell(
+                kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
+            guard tab > 0 else { tabellnr = nil; return }
+            tabellnr = tab
+            totalSats = settings.kyrka ? sats : komm + lant
+            let kyrko = max(0, sats - komm - lant)
+            taxFootnote = settings.kyrka
+                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
+                : "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
+        } catch {
+            tabellnr = nil
+        }
     }
 
     @ViewBuilder

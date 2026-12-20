@@ -2,53 +2,54 @@
 import SwiftUI
 import EconomyKit
 
-
-struct NewContentView: View {    
+/// Lön tab content: the salary ruler centered vertically in the available
+/// space, plus a gearshape button for the global Settings screen. The tax-table
+/// fetch that used to live in SkatteView happens here so SalaryInput2 always
+/// has the kolumner it needs. All user-configurable parameters now live in
+/// Settings; this view only reads them from CalcSettings.
+struct NewContentView: View {
     var settings: CalcSettings
-    @State var skattekolumner: SkattekolumnRow? = nil
-    // The original fkassa app used its own bottom TabView for these three
-    // sections. Inside the consolidated app that would stack a second tab bar
-    // on top of the main one, so they are shown as a segmented picker instead.
-    @State private var section: Int = 2
-    
+    @State private var skattekolumner: SkattekolumnRow? = nil
+    private let skatteverket = Skatt()
+
     var body: some View {
         VStack(spacing: 0) {
-            // Fixed at the top of the screen (safe-area aware): the picker row
-            // plus a gearshape button that opens the global Settings screen.
-            HStack(spacing: 12) {
-                Picker("Section", selection: $section) {
-                    Image(systemName: "scroll").tag(1)
-                    Image(systemName: "banknote").tag(2)
-                    Image(systemName: "stroller").tag(3)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
+            HStack {
+                Spacer()
                 Button {
                     SettingsRequester.shared.request()
                 } label: {
                     Image(systemName: "gearshape")
                 }
+                .padding(.trailing)
             }
-            .padding(.horizontal)
             .padding(.vertical, 8)
 
-            switch section {
-            case 1:
-                SkatteView(settings: settings, skattekolumner: $skattekolumner)
-            case 3:
-                FkassaView(settings: settings)
-            default:
-                SalaryInput2(settings: settings, skattekolumner: skattekolumner)
-            }
+            // Centered vertically in the remaining space (the ruler used to sit high).
+            SalaryInput2(settings: settings, skattekolumner: skattekolumner)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Without this the content-sized VStack floats vertically centered
-        // inside the TabView frame (no NavigationStack on this tab).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }    
-    
-}
+        .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
+            await refetchKolumner()
+        }
+    }
 
+    private func refetchKolumner() async {
+        guard !settings.kommun.isEmpty else { return }
+        do {
+            let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(
+                kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
+            if tabellnr > 0 {
+                skattekolumner = try await skatteverket.getSkattekolumner(tabell: tabellnr, år: settings.år)
+            } else {
+                skattekolumner = nil
+            }
+        } catch {
+            skattekolumner = nil
+        }
+    }
+}
 
 struct NewContentView_Previews: PreviewProvider {
     static var previews: some View {
