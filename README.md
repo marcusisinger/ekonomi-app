@@ -1,24 +1,42 @@
-# Ekonomi — consolidated Swedish household-economy app (WIP)
+# Riksdaler — Swedish household-economy app
 
-One iOS app with three modules, merging three separate apps:
+One iOS app (public name **Riksdaler**, bundle id `com.isinger.Riksdaler`) that
+consolidates three earlier apps into a single tab bar. The integration phase is
+complete: all four tabs render real, working views and share state through
+`EconomyKit`.
 
-| Module | Origin | What it does |
+## Tabs
+
+| Tab | Package | What it does |
 |---|---|---|
-| **Lön** (`SalaryFeature`) | fkassa-app | gross → net salary after tax & union fees, parental-benefit days |
-| **Budget** (`BudgetFeature`) | budget-app | household budget with categories/subcategories and balance view |
-| **Skuldfri** (`SkuldfriFeature`) | loan-app | debt-payoff planner with amortization/annuity tips |
+| **Lön** | `SalaryFeature` | gross → net salary after tax & union fees, parental-benefit days (salary ruler + tax table) |
+| **F-kassa** | `SalaryFeature` | parental-insurance (föräldrapenning) payout calculator |
+| **Budget** | `BudgetFeature` | household budget with categories/subcategories and balance chart |
+| **Skuldfri** | `SkuldfriFeature` | debt-payoff planner with amortization/annuity tips |
 
-Shared UI/locale code lives in `EconomyKit`.
+## Shared code — `Packages/EconomyKit`
+
+- `EconomyStore` / `EconomyStoreModel`: shared observable store for the values
+  that cross tab boundaries (net salary, loan payment, remaining debt, budget
+  balance, parental leave).
+- `EconomyInsights`: pure helpers used by the Budget tab — **linked budget rows**
+  (salary/loan/parental-leave amounts pulled live from the store), the
+  loan-payment-as-%-of-net-salary line, and **surplus suggestions** ("you have a
+  positive balance — consider extra amortization"), which can also request a tab
+  switch.
+- `CategorySymbols`, `Localization`: shared symbols and locale helpers.
 
 ## Layout
 
 ```
-App/Sources/            app target: entry point + tab root (XcodeGen sources)
-Packages/EconomyKit/    shared code (CategorySymbols, locale helpers)
-Packages/SalaryFeature/ Lön module — includes the real tax core (Skatt.swift)
-Packages/BudgetFeature/ Budget module
+App/Sources/             app target: entry point (RootTabView), Settings sheet
+Packages/EconomyKit/     shared store + insights (SwiftUI-free, Linux-testable)
+Packages/SalaryFeature/  Lön + F-kassa views, tax core, CalcSettings
+Packages/BudgetFeature/  Budget module
 Packages/SkuldfriFeature/ Skuldfri module
-project.yml             XcodeGen spec (generates Ekonomi.xcodeproj)
+Packages/SlidingRuler/   vendored salary-ruler component
+Packages/CircularProgress/ vendored ring component
+project.yml              XcodeGen spec (generates Ekonomi.xcodeproj)
 ```
 
 ## Building
@@ -28,16 +46,29 @@ The `.xcodeproj` is generated, not committed. On a Mac:
 ```sh
 brew install xcodegen
 xcodegen generate
-open Ekonomi.xcodeproj
+open Ekonomi.xcodeproj   # scheme "Ekonomi"
 ```
 
-## Status
+Unit tests for the pure calculation cores run with plain SwiftPM (also on Linux):
 
-- Real code already moved in: `Skatt.swift` (tax calculation, from fkassa-app),
-  `CategorySymbols.swift` (from budget-app), locale helper (from loan-app).
-- The three feature views are placeholder shells; each file lists the exact
-  views still to port from its origin repo.
-- No App Store / IAP wiring yet.
+```sh
+for p in EconomyKit SalaryFeature BudgetFeature SkuldfriFeature; do
+  (cd Packages/$p && swift test)
+done
+```
+
+## Launch arguments (screenshots / UI tests)
+
+- `-EkSeed` — fill the store with plausible demo values (linked rows, % line,
+  surplus banner visible without data entry).
+- `-EkTab N` — preselect a tab (0=Lön, 1=F-kassa, 2=Budget, 3=Skuldfri).
+- `-EkSkipOnboarding` — pre-mark onboarding as seen.
+- `-EkSettings` — open the Settings sheet shortly after launch.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`): `swift test` for all four packages
+on Ubuntu, then `xcodegen generate` + unsigned iOS Simulator build on macOS.
 
 ## License
 
