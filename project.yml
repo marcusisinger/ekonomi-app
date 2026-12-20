@@ -24,6 +24,7 @@ targets:
     bundleId: com.isinger.Riksdaler
     settings:
       base:
+        PRODUCT_NAME: Ekonomi
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
     sources: [App]
     dependencies:
@@ -49,8 +50,11 @@ targets:
       - target: Ekonomi
     settings:
       base:
+        PRODUCT_NAME: EkonomiUITests
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler.UITests
         TARGETED_DEVICE_FAMILY: "1,2"
+        WRAPPER_EXTENSION: xctest
+        TEST_TARGET_NAME: Ekonomi
     info:
       path: UITests/Info.plist
       properties:
