@@ -31,10 +31,11 @@ struct RootTabView: View {
                 $0.budgetBalance = 31_700
             }
             EconomyStore.shared.markDemoSeeded()
-            // The Lön slider reads the gross salary from UserDefaults ("salary");
-            // seed it too so the ruler shows a realistic position in screenshots.
-            if UserDefaults.standard.object(forKey: "salary") == nil {
-                UserDefaults.standard.set(32_000, forKey: "salary")
+            // The Lön slider reads the gross salary from CalcSettings (persisted as
+            // UserDefaults "salary"); seed it directly so the ruler shows a realistic
+            // position in screenshots. didSet persists it for later launches.
+            if CalcSettings.shared.salary == 0 {
+                CalcSettings.shared.salary = 32_000
             }
         }
         // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
