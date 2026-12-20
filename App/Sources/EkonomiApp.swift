@@ -13,12 +13,11 @@ struct EkonomiApp: App {
     }
 }
 
-/// Three modules of the consolidated household-economy app:
-/// Lön (salary/parental-benefit calculator), Budget, Skuldfri (debt payoff).
+/// The consolidated household-economy app: Lön (salary/parental-benefit
+/// calculator), Budget, Skuldfri (debt payoff), plus a Settings tab.
 struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
-    @ObservedObject private var settingsRequester = SettingsRequester.shared
 
     init() {
         // `-EkSeed` fills the store with plausible values so simulator screenshots show
@@ -47,21 +46,14 @@ struct RootTabView: View {
         if CommandLine.arguments.contains("-EkSkipOnboarding") {
             UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
         }
-        // `-EkSettings` opens the Settings sheet shortly after launch
-        // (screenshots/UI tests); harmless in normal use.
-        if CommandLine.arguments.contains("-EkSettings") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                SettingsRequester.shared.request()
-            }
-        }
     }
 
-    /// Launch argument `-EkTab N` preselects a tab (0=Inkomst, 1=Budget, 2=Lån).
+    /// Launch argument `-EkTab N` preselects a tab (0=Inkomst, 1=Budget, 2=Lån, 3=Inställningar).
     /// Used for screenshots/UI tests; harmless in normal use.
     @State private var selection: Int = {
         if let i = CommandLine.arguments.firstIndex(of: "-EkTab"),
            i + 1 < CommandLine.arguments.count,
-           let n = Int(CommandLine.arguments[i + 1]), (0...2).contains(n) {
+           let n = Int(CommandLine.arguments[i + 1]), (0...3).contains(n) {
             return n
         }
         return 0
@@ -78,9 +70,9 @@ struct RootTabView: View {
             SkuldfriView()
                 .tabItem { Label("Lån", systemImage: "checkmark.seal") }
                 .tag(2)
-        }
-        .sheet(isPresented: settingsRequester.binding) {
             NavigationStack { SettingsView() }
+                .tabItem { Label("Inställningar", systemImage: "gearshape") }
+                .tag(3)
         }
         .onChange(of: economy.tabRequest) { tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.

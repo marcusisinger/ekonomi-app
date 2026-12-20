@@ -3,7 +3,7 @@ import SwiftUI
 import SalaryFeature
 import EconomyKit
 
-/// Global settings screen, reachable from every tab via the gearshape button.
+/// Global settings screen, its own tab in the bottom tab bar.
 /// Holds the user-configurable parameters that used to live inside the Lön tab
 /// (CalcSettings) plus connectivity status for the external APIs the app uses.
 struct SettingsView: View {

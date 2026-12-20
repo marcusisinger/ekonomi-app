@@ -61,9 +61,8 @@ done
 
 - `-EkSeed` — fill the store with plausible demo values (linked rows, % line,
   surplus banner visible without data entry).
-- `-EkTab N` — preselect a tab (0=Lön, 1=F-kassa, 2=Budget, 3=Skuldfri).
+- `-EkTab N` — preselect a tab (0=Inkomst, 1=Budget, 2=Lån, 3=Inställningar).
 - `-EkSkipOnboarding` — pre-mark onboarding as seen.
-- `-EkSettings` — open the Settings sheet shortly after launch.
 
 ## CI
 

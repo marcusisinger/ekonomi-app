@@ -74,11 +74,15 @@ public struct FkassaView: View {
                         Text(basisText)
                             .font(.footnote)
                             .foregroundStyle(basisIsOK ? Color.secondary : Color.red)
-                        Toggle(isOn: $settings.fack) {
-                            Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
+                        // InfoButton inline with the toggle it explains,
+                        // not on its own line below it (easy to miss).
+                        HStack {
+                            Toggle(isOn: $settings.fack) {
+                                Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
+                            }
+                            .toggleStyle(.button)
+                            InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                         }
-                        .toggleStyle(.button)
-                    InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()

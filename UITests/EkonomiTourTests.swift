@@ -165,26 +165,25 @@ final class EkonomiTourTests: XCTestCase {
         }
         snap("15-lan-after-editor")
 
-        // 8. Settings via the gear (present on every tab)
-        XCTAssertTrue(app.buttons["settings-gear"].waitForExistence(timeout: 5),
-                      "settings gear should exist on the Lån tab")
-        app.buttons["settings-gear"].tap()
+        // 8. Settings is its own tab now
+        tapTab("Inställningar", "Settings")
         sleep(1)
         snap("16-settings")
         scrollDown()
         snap("17-settings-scrolled")
-        dismissSheet()
+        tapTab("Lån", "Loans")
         sleep(1)
         snap("18-back-after-settings")
     }
 
-    /// Smoke test: all three tabs switch and the header gear is reachable.
-    func testTabsAndGearSmoke() throws {
+    /// Smoke test: all four tabs switch.
+    func testTabsSmoke() throws {
         snap("smoke-inkomst")
         tapTab("Budget", "Budget")
         snap("smoke-budget")
         tapTab("Lån", "Loans")
         snap("smoke-lan")
-        XCTAssertTrue(app.buttons["settings-gear"].exists, "gear should exist on Lån tab")
+        tapTab("Inställningar", "Settings")
+        snap("smoke-settings")
     }
 }

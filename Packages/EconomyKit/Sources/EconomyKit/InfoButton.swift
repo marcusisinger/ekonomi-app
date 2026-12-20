@@ -20,9 +20,13 @@ public struct InfoButton: View {
         Button {
             isPresented = true
         } label: {
+            // Tint + a touch larger than body text would be too loud:
+            // subheadline in the accent color reads as "tap me" without
+            // competing with the label it explains.
             Image(systemName: "info.circle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(.subheadline)
+                .foregroundStyle(.tint)
+                .padding(4)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

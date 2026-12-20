@@ -55,26 +55,3 @@ public enum ApiStatus {
         }
     }
 }
-
-#if canImport(SwiftUI)
-import SwiftUI
-
-/// Lets any feature view ask the app shell (which owns the Settings screen)
-/// to present it — same pattern as the cross-tab `tabRequest` on EconomyStore.
-public final class SettingsRequester: ObservableObject {
-    public static let shared = SettingsRequester()
-
-    @Published public var show = false
-
-    private init() {}
-
-    public func request() {
-        DispatchQueue.main.async { self.show = true }
-    }
-
-    /// Binding for `.sheet(isPresented:)` that allows dismissal.
-    public var binding: Binding<Bool> {
-        Binding(get: { self.show }, set: { self.show = $0 })
-    }
-}
-#endif

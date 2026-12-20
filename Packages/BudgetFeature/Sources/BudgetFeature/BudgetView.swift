@@ -142,13 +142,9 @@ struct CategoryList: View {
             // bar is kept here either — it would sit under the header.
             .safeAreaInset(edge: .top) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Text(householdTitle)
-                            .font(.title2.weight(.bold))
-                            .lineLimit(1)
-                        Spacer()
-                        SettingsButton()
-                    }
+                    Text(householdTitle)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(1)
                     HStack(spacing: 8) {
                         Text(EconomyLocale.isSwedish ? "Hushållsbudget" : "Household budget")
                             .font(.title2.weight(.bold))
