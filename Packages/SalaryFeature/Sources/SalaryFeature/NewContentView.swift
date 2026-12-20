@@ -12,6 +12,12 @@ struct NewContentView: View {
     @State private var skattekolumner: SkattekolumnRow? = nil
     private let skatteverket = Skatt()
 
+    init(settings: CalcSettings) {
+        self.settings = settings
+        // Paint instantly from the disk cache; `.task` refreshes in the background.
+        _skattekolumner = State(initialValue: Skatt.cachedKolumner(kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {

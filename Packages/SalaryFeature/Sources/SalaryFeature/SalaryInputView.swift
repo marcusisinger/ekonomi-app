@@ -148,6 +148,16 @@ struct SalaryInput2 : View {
     private var roundedSalary: Int {
         100 * Int(Double(settings.salary) / 100)
     }
+
+    private static let krFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = " "
+        f.maximumFractionDigits = 0
+        return f
+    }()
+
+    private func kr(_ value: Int) -> String { Self.krFormatter.string(from: NSNumber(value: value)) ?? "\(value)" }
     
     private var skatt: Int {
         guard let kolumner = skattekolumner, settings.salary > 0 else { return 0 }
@@ -205,14 +215,14 @@ struct SalaryInput2 : View {
             HStack {
                 VStack {
                     Text("Månadslön")
-                    Text("\(roundedSalary) kr ").bold().font(.title).frame(width: 150)
+                    Text("\(kr(roundedSalary)) kr").bold().font(.title).frame(width: 150)
                 }.padding(.trailing, 10)
                 
                 if let _ = skattekolumner {
                     
                     VStack {
                         Text("Efter skatt")
-                        Text("\(roundedSalary - skatt) kr ").bold().font(.title).frame(width:150)
+                        Text("\(kr(roundedSalary - skatt)) kr").bold().font(.title).frame(width:150)
                     }.padding(.leading, 10)
                 }
             }

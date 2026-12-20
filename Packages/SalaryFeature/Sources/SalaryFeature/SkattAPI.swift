@@ -68,7 +68,43 @@ extension String {
 
 public class Skatt: ObservableObject {
     public init() {}
-    
+
+    // MARK: - Disk cache (UserDefaults) so the Lön tab paints instantly
+
+    private struct TabellCache: Codable {
+        let tabellnr: Int
+        let sats: Double
+        let kommunal: Double
+        let landsting: Double
+        let begravning: Double
+    }
+
+    private static func tabellCacheKey(kommun: String, kyrka: Bool, år: Int) -> String {
+        "skattekolumnCache.tabell.\(kommun.uppercased())-\(kyrka ? 1 : 0)-\(år)"
+    }
+    private static func kolumnerCacheKey(tabell: Int, år: Int) -> String {
+        "skattekolumnCache.kolumner.\(tabell)-\(år)"
+    }
+
+    private func storeTabellCache(kommun: String, kyrka: Bool, år: Int, tabellnr: Int, sats: Double, kommunal: Double, landsting: Double, begravning: Double) {
+        if let data = try? JSONEncoder().encode(TabellCache(tabellnr: tabellnr, sats: sats, kommunal: kommunal, landsting: landsting, begravning: begravning)) {
+            UserDefaults.standard.set(data, forKey: Self.tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år))
+        }
+    }
+
+    /// Synchronous cache lookup for the Lön tab's first paint: returns the last
+    /// fetched columns for this kommun/kyrka/year, or nil if never fetched.
+    public static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> SkattekolumnRow? {
+        guard !kommun.isEmpty,
+              let tabellData = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
+              let tabell = try? JSONDecoder().decode(TabellCache.self, from: tabellData),
+              tabell.tabellnr > 0,
+              let kolData = UserDefaults.standard.data(forKey: kolumnerCacheKey(tabell: tabell.tabellnr, år: år)) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(SkattekolumnRow.self, from: kolData)
+    }
+
     func getSkattekolumner(tabell: Int, år: Int) async throws -> SkattekolumnRow {    
         let originalString = """
 https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36d95b17b95?tabellnr=\(tabell)&%C3%A5r=\(år)&_limit=500&_offset=36
@@ -90,7 +126,8 @@ https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36
         
         let skattekolumner = try JSONDecoder().decode(SkattekolumnRow.self, from: data)
         ApiStatus.record(ApiStatus.skatteverket, ok: true)
-     
+        UserDefaults.standard.set(data, forKey: Self.kolumnerCacheKey(tabell: tabell, år: år))
+
         return skattekolumner
     }
     
@@ -230,15 +267,9 @@ https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9
         let landsting = Double(Float(skattetabell.results.first!.landstingsSkatt)!)
         let begravning = Double(Float(skattetabell.results.first!.begravningsAvgift)!)
 
-        if (kyrka) {
-            let tabellnr = Int(round(Float(skattetabell.results.first!.summaInklKyrkoavgift)!))
-
-            return (tabellnr, skattesats, kommunal, landsting, begravning)
-        }
-        else{
-            let tabellnr = Int(round(Float(skattetabell.results.first!.summaExklKyrkoavgift)!))
-            return (tabellnr, skattesats, kommunal, landsting, begravning)
-        }
+        let tabellnr = Int(round(Float(kyrka ? skattetabell.results.first!.summaInklKyrkoavgift : skattetabell.results.first!.summaExklKyrkoavgift)!))
+        storeTabellCache(kommun: kommun, kyrka: kyrka, år: år, tabellnr: tabellnr, sats: skattesats, kommunal: kommunal, landsting: landsting, begravning: begravning)
+        return (tabellnr, skattesats, kommunal, landsting, begravning)
     }
 }
 

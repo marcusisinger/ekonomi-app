@@ -85,6 +85,13 @@ struct CategoryList: View {
                         .fontWeight(.bold)
                 })
 
+                if categoryData.categories.isEmpty {
+                    Section {
+                        Text("Inga kategorier ännu. Tryck på + för att lägga till en kategori, eller länka din nettolön och dina lån.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 ForEach(CategoryType.allCases) { typ in
                     Section(content: {
                         ForEach(categoryData.sortedCategories(categoryType: typ)) { $category in
@@ -95,7 +102,7 @@ struct CategoryList: View {
                                         selection = nil
                                         categoryData.remove(category)
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label(EconomyLocale.isSwedish ? "Ta bort" : "Delete", systemImage: "trash")
                                     }
                                 }
                         }

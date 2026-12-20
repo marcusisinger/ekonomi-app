@@ -64,6 +64,15 @@ struct LoanList: View {
                         .fontWeight(.bold)
                 })
                 
+                if loanData.loans.isEmpty {
+                    Section {
+                        Text(EconomyLocale.isSwedish
+                             ? "Inga lån ännu. Tryck på + för att lägga till ditt första lån."
+                             : "No loans yet. Tap + to add your first loan.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 ForEach(loanData.loans) { loan in
                     Section(content: {
                         LoanRow(loan: loan, year: $year)
@@ -74,7 +83,7 @@ struct LoanList: View {
                                         selection = nil
                                         loanData.remove(loan)
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label(EconomyLocale.isSwedish ? "Ta bort" : "Delete", systemImage: "trash")
                                     }
                                 
                         }
@@ -121,18 +130,6 @@ struct LoanList: View {
                         SettingsRequester.shared.request()
                     } label: {
                         Image(systemName: "gearshape")
-                    }
-                }
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    Menu {
-                        // Styrränta display removed on user request; the fetch
-                        // stays because it feeds the API status in Settings.
-                        Picker(selection: /*@START_MENU_TOKEN@*/.constant(1)/*@END_MENU_TOKEN@*/, label: Text("Värdet på linjal:")) {
-                            Text("År").tag(1)
-                            Text("Ränta").tag(2)
-                        }                            .pickerStyle(MenuPickerStyle()) // apply this if you want the picker to show as a sub-menu
-                    } label: {
-                        Label("Add", systemImage: "ellipsis")
                     }
                 }
             }

@@ -147,7 +147,7 @@ public struct FkassaView: View {
             return "Ange lön i fliken Lön för att beräkna"
         }
         if settings.kommun.isEmpty {
-            return "Välj kommun i fliken Lön"
+            return "Välj kommun i Inställningar"
         }
         if plans.isEmpty {
             return "Beräknas på \(kr(settings.salary)) kr/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"

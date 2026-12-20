@@ -76,14 +76,11 @@ struct BalanceRow: View {
 
     @ScaledMetric var imageWidth: CGFloat = 40
     let balance: Balance
+    /// Sign only: red means a deficit (expenses exceed income). Any
+    /// positive balance is green — a low leftover share is still a surplus,
+    /// not a warning.
     var meterColor: Color {
-        if balance.fraction < 0.1 {
-            return Color.red
-        } else if balance.fraction < 0.2 {
-            return Color.yellow
-        } else {
-            return Color.green
-        }
+        balance.absolute < 0 ? .red : .green
     }
     var textColor: Color {
         if balance.absolute < 0 {
@@ -97,9 +94,14 @@ struct BalanceRow: View {
         HStack {
             Label {
                 VStack(alignment: .leading, spacing: 15) {
-                    Text("\(balance.absolute) kr")
-                        .fontWeight(.bold)
-                        .foregroundStyle(textColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(balance.absolute) kr")
+                            .fontWeight(.bold)
+                            .foregroundStyle(textColor)
+                        Text(balance.absolute < 0 ? "Underskott" : "Överskott")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     ProgressView(
                         value: Double(balance.absolute),
                         total: Double(balance.income)).padding(.vertical, 3)
