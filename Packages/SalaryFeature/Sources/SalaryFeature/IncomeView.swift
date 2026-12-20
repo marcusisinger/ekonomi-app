@@ -30,14 +30,13 @@ public struct IncomeView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(alignment: .leading, spacing: 8) {
-                householdTitle
+                householdTitleRow
                 HStack(spacing: 8) {
                     incomeTypePicker
                     Spacer()
                     if !householdStore.household.members.isEmpty {
                         memberMenu
                     }
-                    SettingsButton()
                 }
             }
             .padding(.horizontal)
@@ -46,14 +45,21 @@ public struct IncomeView: View {
         }
     }
 
-    /// Tier 1: the current household as a plain title. Deliberately not a
-    /// button — household switching and management lives in Settings.
-    private var householdTitle: some View {
+    /// Tier 1: the current household as a plain title (deliberately not a
+    /// button — household switching and management lives in Settings), with
+    /// the Settings gear trailing. The gear lives on this row, not the
+    /// picker row, where the segmented control + member menu can squeeze it
+    /// off-screen.
+    private var householdTitleRow: some View {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
-        return Text(name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name)
-            .font(.title2.weight(.bold))
-            .lineLimit(1)
-            .foregroundStyle(name.isEmpty ? .secondary : .primary)
+        return HStack(spacing: 8) {
+            Text(name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name)
+                .font(.title2.weight(.bold))
+                .lineLimit(1)
+                .foregroundStyle(name.isEmpty ? .secondary : .primary)
+            Spacer()
+            SettingsButton()
+        }
     }
 
     /// Tier 2: both income types visible at once as a segmented control.
