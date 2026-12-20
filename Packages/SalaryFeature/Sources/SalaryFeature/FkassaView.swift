@@ -261,13 +261,8 @@ public struct FkassaView: View {
     // MARK: - Planering
     
     private var planering: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Planering").font(.title3).bold()
-            Text("Tryck på en dag för att planera – mörkare = mer uttag")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            PlanningCalendar(dagslön: isCalculated ? dagslön : nil)
-        }
+        // No heading/hint here: the calendar legend explains tapping.
+        PlanningCalendar(dagslön: isCalculated ? dagslön : nil)
     }
     
     // MARK: - Åtgärder

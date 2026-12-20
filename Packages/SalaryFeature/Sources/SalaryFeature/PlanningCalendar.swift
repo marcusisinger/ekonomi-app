@@ -253,7 +253,7 @@ struct PlanningCalendar: View {
                     }
                 }
             }
-            Text("Mörkare = mer uttag · tryck flera gånger på en dag för att ändra")
+            Text("Tryck flera gånger på en dag för att ändra")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
