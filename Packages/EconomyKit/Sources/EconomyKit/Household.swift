@@ -56,6 +56,11 @@ public final class HouseholdStore: ObservableObject {
             household = Household()
         }
         selectedMemberID = defaults.string(forKey: "selectedMemberID").flatMap(UUID.init(uuidString:))
+        // Default to the first member when the stored pick is missing/stale,
+        // so the top-bar chip shows a real name instead of a placeholder.
+        if !household.members.isEmpty, household.member(id: selectedMemberID) == nil {
+            selectedMemberID = household.members.first?.id
+        }
     }
 
     /// The currently selected member, if the stored id still matches one.
@@ -120,6 +125,9 @@ public final class HouseholdStore {
             household = Household()
         }
         selectedMemberID = defaults.string(forKey: "selectedMemberID").flatMap(UUID.init(uuidString:))
+        if !household.members.isEmpty, household.member(id: selectedMemberID) == nil {
+            selectedMemberID = household.members.first?.id
+        }
     }
 
     public func selectMember(id: UUID?) {

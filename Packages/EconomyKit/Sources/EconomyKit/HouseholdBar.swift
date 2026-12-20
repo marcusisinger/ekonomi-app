@@ -19,6 +19,7 @@ public struct HouseholdBar: View {
                     .font(.footnote)
                 Text(name.isEmpty ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name)
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                     .foregroundStyle(name.isEmpty ? .secondary : .primary)
                 Image(systemName: "chevron.down")
                     .font(.caption2)
