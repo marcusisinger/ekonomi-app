@@ -265,7 +265,7 @@ struct LinkCategoryPicker: View {
 
     private var loanChoiceList: some View {
         List {
-            Section("Välj lån") {
+            Section {
                 ForEach(economy.values.loanPayments) { payment in
                     Button {
                         loanID = payment.id
@@ -279,6 +279,8 @@ struct LinkCategoryPicker: View {
                     }
                     .disabled(isLinkedLoan(payment.id, in: categoryData.categories))
                 }
+            } header: {
+                Text("Välj lån")
             } footer: {
                 Text("Varje lån länkas separat, med sitt eget namn och belopp.")
             }
@@ -287,7 +289,7 @@ struct LinkCategoryPicker: View {
 
     private var personChoiceList: some View {
         List {
-            Section("Välj person") {
+            Section {
                 ForEach(economy.values.parentalLeaveByPerson) { benefit in
                     Button {
                         personID = benefit.id
@@ -295,12 +297,14 @@ struct LinkCategoryPicker: View {
                         HStack {
                             Text(benefit.name)
                             Spacer()
-                            Text("\(kr(benefit.monthly)) kr/mån")
+                            Text("\(kr(Double(benefit.monthly))) kr/mån")
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .disabled(isLinkedPerson(benefit.id, in: categoryData.categories))
                 }
+            } header: {
+                Text("Välj person")
             } footer: {
                 Text("Beloppet länkas till den här personen och uppdateras när beräkningen görs om.")
             }
