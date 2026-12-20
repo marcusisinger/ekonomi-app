@@ -62,6 +62,8 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
     public var source: BudgetRowSource?
     /// Which loan a `.loan` row follows. Missing in older saved data.
     public var sourceLoanID: UUID?
+    /// Which household member a `.parentalLeave` row follows. Missing in older saved data.
+    public var sourcePersonID: UUID?
 
     public init(id: UUID = UUID(),
                 symbol: String = CategorySymbols.randomName(),
@@ -222,12 +224,15 @@ public func isLinked(_ source: BudgetRowSource, in categories: [Category]) -> Bo
     }
 }
 
+private func isLoanLink(_ category: Category, loanID: UUID) -> Bool {
+    guard category.source == .loan else { return false }
+    return category.sourceLoanID == loanID
+        || category.subcategories.contains { $0.source == .loan && $0.sourceLoanID == loanID }
+}
+
 /// Whether the specific loan `id` is already linked somewhere.
 public func isLinkedLoan(_ id: UUID, in categories: [Category]) -> Bool {
-    categories.contains { category in
-        (category.source == .loan && category.sourceLoanID == id)
-            || category.subcategories.contains { $0.source == .loan && $0.sourceLoanID == id }
-    }
+    categories.contains { isLoanLink($0, loanID: id) }
 }
 
 /// A category with a linked amount added as a subcategory, for the case
@@ -239,12 +244,16 @@ public func categoryWithLinkedSubcategory(_ category: Category, source: BudgetRo
     return updated
 }
 
+private func isPersonLink(_ category: Category, personID: UUID) -> Bool {
+    guard category.source == .parentalLeave else { return false }
+    return category.sourcePersonID == personID
+        || category.subcategories.contains { $0.source == .parentalLeave && $0.sourcePersonID == personID }
+}
+
 /// Whether the specific person's parental-leave benefit is already linked.
 public func isLinkedPerson(_ id: UUID, in categories: [Category]) -> Bool {
-    categories.contains { category in
-        (category.source == .parentalLeave && category.sourcePersonID == id)
-            || category.subcategories.contains { $0.source == .parentalLeave && $0.sourcePersonID == id }
-    }
+    categories.contains { isPersonLink($0, personID: id) }
+}
 
 /// A decoupled income row from a Lön-tab snapshot: `source` stays nil, so
 /// `applyingLinkedValues` never touches it and the ruler can move freely.
