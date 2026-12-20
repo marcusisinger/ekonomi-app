@@ -60,10 +60,9 @@ struct CostRow: View {
                         HStack {
                             Spacer()
                             Text(0.3*cost.getMonthlyInterest(Int(round(year)))*12, format: .number.precision(.fractionLength(0))).font(.footnote).bold()
-                            Text("kr i skatteåterbäring").font(.footnote)
+                            Text("kr i skatteåterbäring").font(.footnote).popoverTip(deductTip)
                         }
                     }
-                    TipView(deductTip)
                 }
             } icon: {
                 /*Image(systemName: "gauge.medium")

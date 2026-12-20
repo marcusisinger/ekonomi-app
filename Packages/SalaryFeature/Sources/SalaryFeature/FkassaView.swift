@@ -74,7 +74,7 @@ public struct FkassaView: View {
                     // Facklig förening – ger 10 % extra från arbetsgivaren
                     HStack {
                         Toggle(isOn: $settings.fack) {
-                            Label("Facklig förening", systemImage: "person.badge.shield.checkmark")
+                            Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
                         }
                         .toggleStyle(.button)
                         .popoverTip(FackTip())
@@ -120,7 +120,7 @@ public struct FkassaView: View {
             .navigationTitle("Föräldrapenning")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         SettingsRequester.shared.request()
                     } label: {

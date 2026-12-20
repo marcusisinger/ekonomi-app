@@ -61,8 +61,9 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
                 Toggle("Kyrkoavgift", isOn: $settings.kyrka)
-                Toggle("Facklig anslutning (a-kassa)", isOn: $settings.fack)
-                Stepper("Inkomstår: \(settings.år)", value: $settings.år, in: 2000...currentYear + 1)
+                Toggle("Föräldralön (10%)", isOn: $settings.fack)
+                // Plain interpolation: a year must not be thousand-grouped ("2 026").
+                Stepper("Inkomstår: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
             }
 
             Section {

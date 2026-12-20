@@ -29,11 +29,11 @@ struct FackTip: Tip {
     static var alreadyDiscovered: Bool = false
     
     var title: Text {
-        Text("Facklig medlem")
+        Text("Föräldralön (10%)")
     }
     
     var message: Text? {
-        Text("Använd denna knappen om personen får 10% extra från sin arbetsgivare i form av föräldralön.")
+        Text("Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
     }
     
     var rules: [Rule] {

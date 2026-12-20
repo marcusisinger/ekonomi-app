@@ -71,7 +71,7 @@ struct LoanEditor: View {
                         Text(loan.annuitet ? "varje månad" : loan.start == 0 ? "första månaden" : "denna månad").font(.footnote)
                     }
                     else {
-                        Text(loan.annuitet ? "each month" : "first month").font(.footnote)
+                        Text(loan.annuitet ? "each month" : loan.start == 0 ? "first month" : "this month").font(.footnote)
                     }
                 }.frame(minWidth: 100)
                 
@@ -93,40 +93,35 @@ struct LoanEditor: View {
              */
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Ränta").font(.footnote).multilineTextAlignment(/*@START_MENU_TOKEN@*/.leading/*@END_MENU_TOKEN@*/)
+                    Text(EconomyLocale.isSwedish ? "Ränta" : "Interest").font(.footnote).multilineTextAlignment(/*@START_MENU_TOKEN@*/.leading/*@END_MENU_TOKEN@*/)
                     
                     Text(String(format: "%.2f %%", loan.interest)).bold().font(.title2)
                 }.padding(5)
                 
                 PercentSlidingRuler(value: $loan.interest)
             }
-            if EconomyLocale.isSwedish {
-                if (loan.amount > 1_000_000) {
-                    TipView(yearTip)
-                }
-            }
             VStack {
                 Stepper(value: $loan.startYear, in: loanReferenceYear-49...loanReferenceYear+49, step: step) {
                     VStack(alignment: .leading) {
-                        Text("Start:").font(.footnote)
+                        Text(EconomyLocale.isSwedish ? "Start:" : "Start:").font(.footnote)
                         Text(String(loan.startYear)).bold().font(.title2)
                     }
                 }.padding(5)
                 Stepper(value: $loan.years, in: range, step: step) {
                     VStack(alignment: .leading) {
-                        Text("Löptid:").font(.footnote)
+                        Text(EconomyLocale.isSwedish ? "Löptid:" : "Term:").font(.footnote).popoverTip(yearTip)
                         Text(String(format: EconomyLocale.isSwedish ? "%.1d år" : loan.years > 1 ? "%.1d years" : "%.1d year", loan.years)).bold().font(.title2)
                     }
                 }.padding(5)
                 HStack {
-                    Text("Amortering:")
-                    Text(String(format: "%.0f kr/mån", loan.mortgage / 12)
+                    Text(EconomyLocale.isSwedish ? "Amortering:" : "Amortization:")
+                    Text(String(format: EconomyLocale.isSwedish ? "%.0f kr/mån" : "%.0f kr/month", loan.mortgage / 12)
                     ).bold().font(.title2)
                         .frame(maxWidth: .infinity, alignment: .trailing).bold().padding(.trailing, 5)
                 }.padding(5)
-                if EconomyLocale.isSwedish && !loan.mortgageFraction.isNaN {                        
+                if !loan.mortgageFraction.isNaN {
                     HStack {
-                        Text("Amorteringsgrad:").popoverTip(amortTip)
+                        Text(EconomyLocale.isSwedish ? "Amorteringsgrad:" : "Amortization rate:").popoverTip(amortTip)
                         Text(String(format: "%.1f %%", 100.0 * loan.mortgageFraction)
                         ).bold().font(.title2)
                             .frame(maxWidth: .infinity, alignment: .trailing).bold().padding(.trailing, 5)
@@ -151,12 +146,12 @@ struct LoanEditor: View {
                 }
             }
             
-            if loan.includeRest && EconomyLocale.isSwedish {
+            if loan.includeRest {
                 VStack {
                     HStack {
-                        Text("Restskuld:")
+                        Text(EconomyLocale.isSwedish ? "Restskuld:" : "Balloon payment:")
                         Text(Double(loan.restOwed), format: .number).bold().frame(maxWidth: .infinity, alignment: .trailing).font(.title2)
-                        Text("kr").bold()
+                        Text(Locale.current.currencySymbol ?? "kr").bold()
                     }.padding(.vertical, 5)
                     Picker(selection: $loan.restPercent, label: Text("")) {
                         Text("50%").tag(50)
@@ -170,9 +165,8 @@ struct LoanEditor: View {
             }
             
             VStack {
-                TipView(annuitetTip)
                 HStack{
-                    Text(EconomyLocale.isSwedish ? "Annuitetslån" : "Fixed-rate mortgage").padding(3)
+                    Text(EconomyLocale.isSwedish ? "Annuitetslån" : "Fixed-rate mortgage").padding(3).popoverTip(annuitetTip)
                     Spacer()
                     
                     Button {
@@ -193,10 +187,8 @@ struct LoanEditor: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if EconomyLocale.isSwedish {
-                    TipView(taxTip)
-                    HStack{
-                        Text("Skatteavdrag").padding(3)
+                HStack{
+                    Text(EconomyLocale.isSwedish ? "Skatteavdrag" : "Tax deduction").padding(3).popoverTip(taxTip)
                         Spacer()
                         Button {
                             loan.deductible.toggle()
@@ -206,9 +198,10 @@ struct LoanEditor: View {
                         .buttonStyle(.plain)
                     }
                 }
-                if EconomyLocale.isSwedish { // This is only a thing in sweden
+                // Balloon payments are mainly a Swedish thing, but show in both languages.
+                do {
                     HStack{
-                        Text("Restskuld").padding(3)
+                        Text(EconomyLocale.isSwedish ? "Restskuld" : "Balloon payment").padding(3).popoverTip(restTip)
                         Spacer()
                         Button {
                             loan.includeRest.toggle()
@@ -217,7 +210,6 @@ struct LoanEditor: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    TipView(restTip)
                 }
                 
             }

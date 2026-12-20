@@ -25,7 +25,7 @@ struct OnboardingViewModel {
                     accentColor: Color.blue),
                 OnboardingItem(
                     image: "lightbulb.max", 
-                    text: "Appen har fyra flikar: Lön (räkna ut lön efter skatt), Föräldrapenning (planera dagar och se vad du får), Budget (hushållsbudget med kategorier) och Skuldfri (räkna på lån och se när ni blir skuldfria). Ändra på parametrarna för att se förändringen direkt.", 
+                    text: "Appen har fyra flikar: Lön (räkna ut lön efter skatt), Föräldrapenning (planera dagar och se vad du får), Budget (hushållsbudget med kategorier) och Lån (räkna på lån och se när ni blir skuldfria). Ändra på parametrarna för att se förändringen direkt.", 
                     accentColor: Color.yellow),
                 OnboardingItem(
                     image: "exclamationmark.triangle", 
@@ -41,7 +41,7 @@ struct OnboardingViewModel {
                 OnboardingItem(image: "banknote", text: "Lön — räkna ut lön efter skatt och föräldrapenning", accentColor: Color.green), 
                 OnboardingItem(image: "chart.pie", text: "Budget — hushållsbudget med kategorier och länkade inkomster", accentColor: Color.blue),
                 OnboardingItem(image: "baby.carriage", text: "Föräldrapenning — planera dagar i kalendern och se vad du får ut", accentColor: Color.orange),
-                OnboardingItem(image: "checkmark.seal", text: "Skuldfri — amortera lån och se när skulden är borta", accentColor: Color.yellow),
+                OnboardingItem(image: "checkmark.seal", text: "Lån — amortera lån och se när skulden är borta", accentColor: Color.yellow),
                 OnboardingItem(image: "gearshape", text: "Inställningar — kommun, kyrkoavgift och anslutningar", accentColor: Color.pink)
             ]
             extraText = "Appen gör anrop till skatteverkets och SCB:s API:er och behöver därför internetanslutning för att fungera korrekt."

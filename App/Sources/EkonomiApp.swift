@@ -79,7 +79,7 @@ struct RootTabView: View {
                 .tabItem { Label("Budget", systemImage: "chart.pie") }
                 .tag(2)
             SkuldfriView()
-                .tabItem { Label("Skuldfri", systemImage: "checkmark.seal") }
+                .tabItem { Label("Lån", systemImage: "checkmark.seal") }
                 .tag(3)
         }
         .sheet(isPresented: settingsRequester.binding) {

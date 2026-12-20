@@ -34,8 +34,10 @@ public struct SalaryView: View {
 
         NewContentView(settings: settings)
             .task {
+                // Daily, not immediate: tips should not pop over the first
+                // paint / onboarding sheets, and not reappear on every visit.
                 try? Tips.configure([
-                    .displayFrequency(.immediate),
+                    .displayFrequency(.daily),
                     .datastoreLocation(.applicationDefault)
                 ])
             }

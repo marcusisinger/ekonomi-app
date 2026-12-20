@@ -31,11 +31,15 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var name: String
     public var value: Int
+    /// Set when this row is driven by the shared economy store (auto-updated).
+    /// Missing in older saved data, which decodes as nil.
+    public var source: BudgetRowSource?
 
-    public init(id: UUID = UUID(), name: String, value: Int) {
+    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil) {
         self.id = id
         self.name = name
         self.value = value
+        self.source = source
     }
 }
 
@@ -94,7 +98,7 @@ extension BudgetRowSource {
     public var sourceLabel: String {
         switch self {
         case .salary: return "från Lön"
-        case .loan: return "från Skuldfri"
+        case .loan: return "från Lån"
         case .parentalLeave: return "från F-kassan"
         }
     }
@@ -119,21 +123,65 @@ public func linkedCategory(for source: BudgetRowSource, values: EconomyValues) -
 }
 
 /// Updates every linked row from the store snapshot; manual rows are untouched.
+/// A source may be linked as a whole category (`Category.source`) or as a
+/// single subcategory inside a manual category (`Subcategory.source`).
 public func applyingLinkedValues(_ categories: [Category], to values: EconomyValues) -> [Category] {
     categories.map { category in
-        guard let source = category.source else { return category }
         var updated = category
-        let amount = linkedAmount(for: source, in: values) ?? 0
-        if updated.subcategories.isEmpty {
-            updated.subcategories = [Subcategory(name: category.title, value: amount)]
-        } else {
-            updated.subcategories[0].value = amount
-            if updated.subcategories.count > 1 {
-                updated.subcategories = [updated.subcategories[0]]
+        if let source = updated.source {
+            let amount = linkedAmount(for: source, in: values) ?? 0
+            if updated.subcategories.isEmpty {
+                updated.subcategories = [Subcategory(name: category.title, value: amount)]
+            } else {
+                updated.subcategories[0].value = amount
+                if updated.subcategories.count > 1 {
+                    updated.subcategories = [updated.subcategories[0]]
+                }
+            }
+            return updated
+        }
+        var changed = false
+        for index in updated.subcategories.indices {
+            if let subSource = updated.subcategories[index].source {
+                updated.subcategories[index].value = linkedAmount(for: subSource, in: values) ?? 0
+                changed = true
             }
         }
-        return updated
+        return changed ? updated : category
     }
+}
+
+/// Whether `source` is already linked somewhere in `categories` (whole
+/// category or subcategory). Used to avoid linking the same source twice.
+public func isLinked(_ source: BudgetRowSource, in categories: [Category]) -> Bool {
+    categories.contains { category in
+        category.source == source || category.subcategories.contains { $0.source == source }
+    }
+}
+
+/// A category with a linked amount added as a subcategory, for the case
+/// where the user picks an existing category when linking a source.
+public func categoryWithLinkedSubcategory(_ category: Category, source: BudgetRowSource, values: EconomyValues) -> Category {
+    var updated = category
+    updated.subcategories.append(Subcategory(name: source.displayName, value: linkedAmount(for: source, in: values) ?? 0, source: source))
+    return updated
+}
+
+/// A decoupled income row from a Lön-tab snapshot: `source` stays nil, so
+/// `applyingLinkedValues` never touches it and the ruler can move freely.
+/// Numbered when another snapshot row with the same base title already exists
+/// ("Nettolön", "Nettolön 2", ...), so a household can add several incomes.
+public func snapshotCategory(for snapshot: EconomyValues.HouseholdIncomeSnapshot,
+                             existing: [Category]) -> Category {
+    let base = snapshot.title
+    let count = existing.filter { $0.title == base || $0.title.hasPrefix(base + " ") }.count
+    let title = count == 0 ? base : "\(base) \(count + 1)"
+    return Category(symbol: "banknote.fill",
+                    color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
+                    title: title,
+                    subcategories: [Subcategory(name: title, value: snapshot.amount)],
+                    categoryType: .income,
+                    source: nil)
 }
 
 public struct Balance: Hashable, Codable, Sendable, Identifiable {

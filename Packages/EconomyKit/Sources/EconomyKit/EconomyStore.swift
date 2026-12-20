@@ -30,6 +30,19 @@ public struct EconomyValues: Equatable, Sendable {
     /// Budget balance (income minus expenses), from the Budget tab.
     public var budgetBalance: Int?
 
+    /// A monthly income snapshot added from the Lön tab. Deliberately a plain
+    /// value (not a link): the Budget tab turns each snapshot into a manual
+    /// income row, so moving the salary ruler afterwards never changes it.
+    public struct HouseholdIncomeSnapshot: Equatable, Sendable {
+        public var amount: Int
+        public var title: String
+
+        public init(amount: Int, title: String) {
+            self.amount = amount
+            self.title = title
+        }
+    }
+
     public init(
         netSalaryMonthly: Int? = nil,
         loanPaymentMonthly: Double? = nil,
@@ -52,6 +65,9 @@ public final class EconomyStore {
     public static let shared = EconomyStore()
 
     public private(set) var values = EconomyValues()
+    /// Income snapshots queued by the Lön tab; consumed by the Budget tab.
+    /// Each snapshot is decoupled: it carries the net amount at add time.
+    public private(set) var pendingIncomeSnapshots: [HouseholdIncomeSnapshot] = []
     /// Set by a feature that wants another tab shown; consumed by RootTabView.
     public private(set) var pendingTabRequest: EconomyTab?
     /// In-memory flag set by the `-EkSeed` launch arg (screenshot/UI-test hook).
@@ -88,6 +104,22 @@ public final class EconomyStore {
     /// so simulator screenshots show a fully integrated state.
     public func markDemoSeeded() {
         demoSeeded = true
+    }
+
+    /// Queue a decoupled income snapshot from the Lön tab. The Budget tab
+    /// consumes queued snapshots into manual (unlinked) income rows.
+    public func enqueueIncomeSnapshot(_ snapshot: HouseholdIncomeSnapshot) {
+        pendingIncomeSnapshots.append(snapshot)
+        notify()
+    }
+
+    /// Take all queued income snapshots (clears the queue).
+    @discardableResult
+    public func consumeIncomeSnapshots() -> [HouseholdIncomeSnapshot] {
+        guard !pendingIncomeSnapshots.isEmpty else { return [] }
+        let snapshots = pendingIncomeSnapshots
+        pendingIncomeSnapshots = []
+        return snapshots
     }
 
     /// Ask RootTabView to switch to `tab` (e.g. "see the budget" from Skuldfri).

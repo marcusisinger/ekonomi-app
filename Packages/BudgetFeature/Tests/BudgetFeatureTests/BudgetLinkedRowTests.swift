@@ -49,6 +49,19 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(decoded.first?.sum, 22_000)
     }
 
+    func testLinkedSubcategoryInsideManualCategoryUpdatesOnlyThatRow() {
+        let hem = Category(title: "Hem", subcategories: [Subcategory(name: "El", value: 1500)])
+        let withLoan = categoryWithLinkedSubcategory(hem, source: .loan, values: EconomyValues(loanPaymentMonthly: 14_550))
+        XCTAssertEqual(withLoan.sum, -(1500 + 14_550))
+        XCTAssertEqual(withLoan.subcategories.count, 2)
+
+        let updated = applyingLinkedValues([withLoan], to: EconomyValues(loanPaymentMonthly: 12_000))
+        XCTAssertEqual(updated[0].subcategories[0].value, 1500) // manual row untouched
+        XCTAssertEqual(updated[0].subcategories[1].value, 12_000) // linked row follows store
+        XCTAssertTrue(isLinked(.loan, in: updated))
+        XCTAssertFalse(isLinked(.salary, in: updated))
+    }
+
     func testOldSavedDataWithoutSourceDecodesAsNil() throws {
         // Simulate a category saved before the `source` field existed:
         // encode one, strip the "source" key, then decode.

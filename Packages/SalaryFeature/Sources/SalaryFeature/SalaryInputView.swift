@@ -138,6 +138,7 @@ struct SalaryInput2 : View {
     private var skatteverket = Skatt()
     let settings: CalcSettings
     var skattekolumner: SkattekolumnRow?
+    @State private var justAddedIncome = false
     
     init(settings: CalcSettings, skattekolumner: SkattekolumnRow? = nil) {
         self.settings = settings
@@ -240,8 +241,28 @@ struct SalaryInput2 : View {
             .onAppear { publishNetSalary() }
             .onChange(of: roundedSalary) { _ in publishNetSalary() }
             .onChange(of: skatt) { _ in publishNetSalary() }
-            
-            // "Spara" tog bort – lönen delas (och sparas automatiskt) med de andra flikarna
+
+            // Add this salary as a decoupled household income in Budget:
+            // the amount is snapshotted, so the ruler can move freely and
+            // another income (e.g. a second earner) can be added next.
+            Button {
+                guard skattekolumner != nil, settings.salary > 0 else { return }
+                EconomyStore.shared.enqueueIncomeSnapshot(
+                    .init(amount: roundedSalary - skatt,
+                          title: EconomyLocale.isSwedish ? "Nettolön" : "Net salary"))
+                justAddedIncome = true
+                Task { try? await Task.sleep(nanoseconds: 1_200_000_000); justAddedIncome = false }
+            } label: {
+                Label(justAddedIncome
+                        ? (EconomyLocale.isSwedish ? "Tillagd i budget" : "Added to budget")
+                        : (EconomyLocale.isSwedish ? "Lägg till inkomst i budget" : "Add income to budget"),
+                      systemImage: justAddedIncome ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+            }
+            .buttonStyle(.bordered)
+            .disabled(skattekolumner == nil || settings.salary <= 0)
+            .padding(.bottom, 12)
         }
     }
 }

@@ -19,21 +19,23 @@ struct NewContentView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button {
-                    SettingsRequester.shared.request()
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .padding(.trailing)
-            }
-            .padding(.vertical, 8)
-
+        // NavigationStack so the Settings gear sits in the toolbar exactly
+        // like in the other tabs (topBarTrailing).
+        NavigationStack {
             // Centered vertically in the remaining space (the ruler used to sit high).
             SalaryInput2(settings: settings, skattekolumner: skattekolumner)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(EconomyLocale.isSwedish ? "Lön" : "Salary")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            SettingsRequester.shared.request()
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                    }
+                }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
