@@ -31,9 +31,7 @@ final class EkonomiTourTests: XCTestCase {
     // MARK: - Helpers
 
     private func snap(_ name: String) {
-        let shot = XCUIScreenshot()
-        shot.name = name
-        let attachment = XCTAttachment(screenshot: shot)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.lifetime = .keepAlways
         attachment.name = name
         add(attachment)
@@ -74,7 +72,8 @@ final class EkonomiTourTests: XCTestCase {
             app.collectionViews, app.tables, app.scrollViews
         ]
         for query in candidates {
-            if let el = query.firstMatch, el.exists {
+            let el = query.firstMatch
+            if el.exists {
                 el.swipeUp()
                 return
             }
