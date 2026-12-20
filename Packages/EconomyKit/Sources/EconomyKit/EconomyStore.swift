@@ -8,12 +8,12 @@ public enum BudgetRowSource: String, Codable, CaseIterable, Sendable {
     case parentalLeave
 }
 
-/// App tabs, matching the RootTabView selection indices (0 = Lön, 1 = Budget, 2 = Skuldfri).
+/// App tabs, matching the RootTabView selection indices (0 = Inkomst, 1 = Budget, 2 = Lån).
+/// Inkomst covers both net salary and parental leave (one persisted switch).
 public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
     case salary = 0
-    case fkassa = 1
-    case budget = 2
-    case skuldfri = 3
+    case budget = 1
+    case skuldfri = 2
 }
 
 /// The cross-feature snapshot published by the shared store. All values are optional:

@@ -56,12 +56,12 @@ struct RootTabView: View {
         }
     }
 
-    /// Launch argument `-EkTab N` preselects a tab (0=Lön, 1=F-kassa, 2=Budget, 3=Skuldfri).
+    /// Launch argument `-EkTab N` preselects a tab (0=Inkomst, 1=Budget, 2=Lån).
     /// Used for screenshots/UI tests; harmless in normal use.
     @State private var selection: Int = {
         if let i = CommandLine.arguments.firstIndex(of: "-EkTab"),
            i + 1 < CommandLine.arguments.count,
-           let n = Int(CommandLine.arguments[i + 1]), (0...3).contains(n) {
+           let n = Int(CommandLine.arguments[i + 1]), (0...2).contains(n) {
             return n
         }
         return 0
@@ -69,18 +69,15 @@ struct RootTabView: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            SalaryView()
-                .tabItem { Label("Lön", systemImage: "banknote") }
+            IncomeView()
+                .tabItem { Label("Inkomst", systemImage: "banknote") }
                 .tag(0)
-            FkassaView(settings: CalcSettings.shared)
-                .tabItem { Label("F-kassa", systemImage: "stroller") }
-                .tag(1)
             BudgetView()
                 .tabItem { Label("Budget", systemImage: "chart.pie") }
-                .tag(2)
+                .tag(1)
             SkuldfriView()
                 .tabItem { Label("Lån", systemImage: "checkmark.seal") }
-                .tag(3)
+                .tag(2)
         }
         .sheet(isPresented: settingsRequester.binding) {
             NavigationStack { SettingsView() }
