@@ -31,7 +31,8 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section("Hushåll") {
+            Section {
+                // Header/footer use labeled closures: Section(title) { } footer: is not valid.
                 TextField("Hushållsnamn, t.ex. Rudeboksvägen", text: Binding(
                     get: { householdStore.household.name },
                     set: { householdStore.renameHousehold(to: $0) }))
@@ -53,6 +54,8 @@ struct SettingsView: View {
                     Button("Lägg till", action: addMember)
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            } header: {
+                Text("Hushåll")
             } footer: {
                 Text("Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten.")
             }
