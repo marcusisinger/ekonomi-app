@@ -26,7 +26,7 @@ public struct HouseholdBar: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(.secondarySystemBackground, in: Capsule())
+            .background(Color(.secondarySystemBackground), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Hushåll" : "Household")

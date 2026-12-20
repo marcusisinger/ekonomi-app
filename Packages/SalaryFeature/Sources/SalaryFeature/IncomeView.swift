@@ -57,7 +57,7 @@ public struct IncomeView: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(.secondarySystemBackground, in: Capsule())
+                .background(Color(.secondarySystemBackground), in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -84,7 +84,7 @@ public struct IncomeView: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(.secondarySystemBackground, in: Capsule())
+                .background(Color(.secondarySystemBackground), in: Capsule())
         }
         .buttonStyle(.plain)
     }
