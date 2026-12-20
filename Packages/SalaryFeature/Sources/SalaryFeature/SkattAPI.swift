@@ -94,7 +94,7 @@ public class Skatt: ObservableObject {
 
     /// Synchronous cache lookup for the Lön tab's first paint: returns the last
     /// fetched columns for this kommun/kyrka/year, or nil if never fetched.
-    public static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> SkattekolumnRow? {
+    static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> SkattekolumnRow? {
         guard !kommun.isEmpty,
               let tabellData = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
               let tabell = try? JSONDecoder().decode(TabellCache.self, from: tabellData),
