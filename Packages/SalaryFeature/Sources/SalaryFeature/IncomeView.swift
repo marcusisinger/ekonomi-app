@@ -70,6 +70,7 @@ public struct IncomeView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+        .accessibilityIdentifier("income-type-picker")
     }
 
     private var memberMenu: some View {
@@ -95,6 +96,7 @@ public struct IncomeView: View {
             .background(Color(.secondarySystemBackground), in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("member-menu")
     }
 
 

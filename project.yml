@@ -40,10 +40,30 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+  EkonomiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Ekonomi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler.UITests
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: UITests/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
 schemes:
   Ekonomi:
     build:
       targets:
         Ekonomi: all
+    test:
+      targets:
+        EkonomiUITests: []
     run:
       config: Debug

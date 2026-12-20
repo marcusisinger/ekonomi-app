@@ -18,6 +18,7 @@ public struct SettingsButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
+        .accessibilityIdentifier("settings-gear")
     }
 }
 #endif

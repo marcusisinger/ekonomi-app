@@ -150,6 +150,7 @@ struct LoanList: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till lån" : "Add loan")
+                        .accessibilityIdentifier("add-loan-button")
                     }
                 }
                 .padding(.horizontal)

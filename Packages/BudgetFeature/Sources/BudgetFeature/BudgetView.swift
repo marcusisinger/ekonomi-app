@@ -255,6 +255,7 @@ struct CategoryList: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
+        .accessibilityIdentifier("budget-add-menu")
     }
 }
 #endif

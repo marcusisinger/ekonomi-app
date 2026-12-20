@@ -1,0 +1,191 @@
+import XCTest
+
+/// Programmatic tour of every main view, driven from the Mac over SSH via
+/// `xcodebuild test`. Runs inside the simulator, so it needs no Simulator
+/// window / WindowServer access. Screenshots are attached with
+/// `.keepAlways` and can be extracted from the `.xcresult` bundle.
+///
+/// Run:
+///   xcodebuild test -project Ekonomi.xcodeproj -scheme Ekonomi \
+///     -destination 'platform=iOS Simulator,id=<UDID>' \
+///     -only-testing:EkonomiUITests/EkonomiTourTests \
+///     -resultBundlePath /tmp/ek-tour.xcresult
+final class EkonomiTourTests: XCTestCase {
+
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launchArguments = ["-EkSkipOnboarding", "-EkSeed"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15),
+                      "tab bar should appear after launch")
+    }
+
+    override func tearDown() {
+        app.terminate()
+        app = nil
+    }
+
+    // MARK: - Helpers
+
+    private func snap(_ name: String) {
+        let shot = XCUIScreenshot()
+        shot.name = name
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.lifetime = .keepAlways
+        attachment.name = name
+        add(attachment)
+    }
+
+    /// First existing button among the given labels (Swedish first, English fallback).
+    private func button(namedAnyOf names: [String]) -> XCUIElement {
+        for n in names {
+            let b = app.buttons[n]
+            if b.exists { return b }
+        }
+        return app.buttons[names.first ?? ""]
+    }
+
+    private func tapButton(namedAnyOf names: [String], timeout: TimeInterval = 5) -> Bool {
+        let b = button(namedAnyOf: names)
+        guard b.waitForExistence(timeout: timeout) else { return false }
+        b.tap()
+        return true
+    }
+
+    /// Tap a segment of the income-type picker, by identifier with label fallback.
+    @discardableResult
+    private func tapIncomeType(_ swedish: String, _ english: String) -> Bool {
+        let picker = app.segmentedControls["income-type-picker"]
+        if picker.waitForExistence(timeout: 5) {
+            for label in [swedish, english] {
+                let seg = picker.buttons[label]
+                if seg.exists { seg.tap(); return true }
+            }
+        }
+        return tapButton(namedAnyOf: [swedish, english])
+    }
+
+    /// Swipe up on the largest on-screen scrollable element (list/table/scrollView).
+    private func scrollDown() {
+        let candidates: [XCUIElementQuery] = [
+            app.collectionViews, app.tables, app.scrollViews
+        ]
+        for query in candidates {
+            if let el = query.firstMatch, el.exists {
+                el.swipeUp()
+                return
+            }
+        }
+        // Fallback: swipe on the app window itself.
+        app.windows.firstMatch.swipeUp()
+    }
+
+    private func tapTab(_ swedish: String, _ english: String) {
+        let tab = app.tabBars.buttons[swedish].exists
+            ? app.tabBars.buttons[swedish]
+            : app.tabBars.buttons[english]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "tab '\(swedish)' should exist")
+        tab.tap()
+    }
+
+    /// Dismiss a sheet: tap a cancel/done button if present, else swipe it down.
+    private func dismissSheet() {
+        if tapButton(namedAnyOf: ["Avbryt", "Cancel", "Klar", "Done", "OK"], timeout: 2) { return }
+        app.swipeDown()
+    }
+
+    // MARK: - Tour
+
+    func testTourAllViews() throws {
+        // 1. Inkomst — Nettolön
+        snap("01-inkomst-nettolon")
+        scrollDown()
+        snap("02-inkomst-scrolled")
+
+        // 2. Inkomst — Föräldrapenning (Fkassa calendar)
+        XCTAssertTrue(tapIncomeType("Föräldrapenning", "Parental leave"),
+                      "Föräldrapenning segment should be tappable")
+        sleep(1)
+        snap("03-fkassa")
+        scrollDown()
+        snap("04-fkassa-scrolled")
+        scrollDown()
+        snap("05-fkassa-scrolled-further")
+
+        // 3. Back to Nettolön
+        XCTAssertTrue(tapIncomeType("Nettolön", "Net salary"))
+        sleep(1)
+        snap("06-nettolon-again")
+
+        // 4. Budget
+        tapTab("Budget", "Budget")
+        sleep(1)
+        snap("07-budget")
+        scrollDown()
+        snap("08-budget-scrolled")
+        // Open the first category row if the sidebar has one.
+        let firstCell = app.cells.firstMatch
+        if firstCell.waitForExistence(timeout: 3) {
+            firstCell.tap()
+            sleep(1)
+            snap("09-budget-detail")
+            if app.navigationBars.buttons.firstMatch.exists {
+                app.navigationBars.buttons.firstMatch.tap()
+                sleep(1)
+            }
+        }
+
+        // 5. Budget — add-category sheet (open then cancel, no state change)
+        if app.buttons["budget-add-menu"].waitForExistence(timeout: 3) {
+            app.buttons["budget-add-menu"].tap()
+            sleep(1)
+            snap("10-budget-add-menu")
+            _ = tapButton(namedAnyOf: ["Ny kategori", "New category"], timeout: 3)
+            sleep(1)
+            snap("11-budget-category-editor")
+            dismissSheet()
+        }
+
+        // 6. Lån
+        tapTab("Lån", "Loans")
+        sleep(1)
+        snap("12-lan")
+        scrollDown()
+        snap("13-lan-scrolled")
+
+        // 7. Lån — add-loan editor (open then cancel)
+        if app.buttons["add-loan-button"].waitForExistence(timeout: 3) {
+            app.buttons["add-loan-button"].tap()
+            sleep(1)
+            snap("14-loan-editor")
+            dismissSheet()
+            sleep(1)
+        }
+        snap("15-lan-after-editor")
+
+        // 8. Settings via the gear (present on every tab)
+        XCTAssertTrue(app.buttons["settings-gear"].waitForExistence(timeout: 5),
+                      "settings gear should exist on the Lån tab")
+        app.buttons["settings-gear"].tap()
+        sleep(1)
+        snap("16-settings")
+        scrollDown()
+        snap("17-settings-scrolled")
+        dismissSheet()
+        sleep(1)
+        snap("18-back-after-settings")
+    }
+
+    /// Smoke test: all three tabs switch and the header gear is reachable.
+    func testTabsAndGearSmoke() throws {
+        snap("smoke-inkomst")
+        tapTab("Budget", "Budget")
+        snap("smoke-budget")
+        tapTab("Lån", "Loans")
+        snap("smoke-lan")
+        XCTAssertTrue(app.buttons["settings-gear"].exists, "gear should exist on Lån tab")
+    }
+}
