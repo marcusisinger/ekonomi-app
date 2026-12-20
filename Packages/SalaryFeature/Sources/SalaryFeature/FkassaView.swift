@@ -64,8 +64,7 @@ public struct FkassaView: View {
     
     public var body: some View {
         @Bindable var settings = settings
-        NavigationStack {
-            ScrollView {
+        ScrollView {
                 VStack(spacing: 20) {
                     // Planeringskalender
                     planering
@@ -111,23 +110,11 @@ public struct FkassaView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Föräldrapenning")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        SettingsRequester.shared.request()
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-            }
             .alert("Kunde inte beräkna", isPresented: $showError) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage)
             }
-        }
     }
     
     // MARK: - Underlag

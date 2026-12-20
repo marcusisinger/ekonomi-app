@@ -19,11 +19,6 @@ let formatter: NumberFormatter = {
     return formatter
 }()
 
-struct InterestRate: Decodable {
-    let date: String
-    let value: Double
-}
-
 struct LoanList: View {
     @State private var columnVisibility =
     NavigationSplitViewVisibility.all
@@ -31,9 +26,6 @@ struct LoanList: View {
     @ObservedObject var loanData: LoanData
     /// Shared economy store (net salary for the % line, surplus banner).
     @ObservedObject var economy: EconomyStoreModel
-    @State private var isAddingNewLoan = false
-    @State private var newLoan = Loan()
-    
     @State private var selection: Loan?
     @State var newSelection: Selection?
 
@@ -41,9 +33,7 @@ struct LoanList: View {
     @State var minYear = -50.0
     @State var maxYear = 50.0
     
-    @State private var refRate = InterestRate(date: "", value: 0.0)
-    
-    
+
     var body: some View {
         NavigationSplitView(columnVisibility:$columnVisibility) {
             
@@ -96,64 +86,9 @@ struct LoanList: View {
                     //.disabled(categoryData.sortedEvents(typ: typ).isEmpty)
                 }
             }
-            .refreshable {
-                print("Do your refresh work here")
-                do {
-                    // get latest reference rate
-                    let url = URL(string: "https://api.riksbank.se/swea/v1/Observations/Latest/SECBREFEFF")!
-                    let (data, _) = try await URLSession.shared.data(from: url)
-                    let interestRate = try? JSONDecoder().decode(InterestRate.self, from: data)
-                    if let rate = interestRate {
-                        refRate = rate
-                        ApiStatus.record(ApiStatus.riksbank, ok: true)
-                        print(refRate.value)
-                    }
-                } catch {
-                    // Something went wrong; clear the news
-                    ApiStatus.record(ApiStatus.riksbank, ok: false)
-                    print(error)
-                }
-            }
-            //.navigationTitle("Skuldfri")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem (placement: .topBarTrailing) {
-                    Button {
-                        newLoan = Loan(size: nil, interest: 3, years: 1)
-                        isAddingNewLoan = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        SettingsRequester.shared.request()
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-            }
-            .sheet(isPresented: $isAddingNewLoan) {
-                NavigationStack {
-                    LoanEditor(loan: $newLoan)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
-                                    isAddingNewLoan = false
-                                }
-                            }
-                            ToolbarItem {
-                                Button {
-                                    loanData.add(newLoan)
-                                    isAddingNewLoan = false
-                                } label: {
-                                    Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
-                                }
-                                .disabled(newLoan.title.isEmpty)
-                            }
-                        }
-                }
-            }
+            // No pull-to-refresh: nothing visible updates on pull, and the
+            // title / + / Settings gear live in SkuldfriView's top header
+            // (a safeAreaInset), so no nav bar is kept here either.
             if EconomyLocale.isSwedish {
                 //Text("år \(year, specifier: "%.0f")").bold()
                 Text("år \(String(Int(round(year)) + loanReferenceYear))").bold()

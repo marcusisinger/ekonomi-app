@@ -37,6 +37,7 @@ public struct IncomeView: View {
                     if !householdStore.household.members.isEmpty {
                         memberMenu
                     }
+                    SettingsButton()
                 }
             }
             .padding(.horizontal)

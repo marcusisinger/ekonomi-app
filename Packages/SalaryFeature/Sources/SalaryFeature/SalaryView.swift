@@ -3,9 +3,9 @@ import SwiftUI
 import EconomyKit
 
 /// Lön module entry point — ported from fkassa-app's salaryApp.swift.
-/// Root is NewContentView (salary ruler + Settings gear) with the
-/// two-step onboarding sheets and immediate-frequency tips. F-kassa lives in
-/// its own bottom-bar tab; all parameters live in the global Settings screen.
+/// Root is NewContentView (the salary ruler) with the two-step onboarding
+/// sheets and immediate-frequency tips. The Settings gear lives in
+/// IncomeView's top header; all parameters live in the global Settings screen.
 public struct SalaryView: View {
     @AppStorage("hasShownOnboarding") var hasShownOnboarding = false
     @State private var showSecondOnboarding = false
