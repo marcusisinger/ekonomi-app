@@ -16,17 +16,17 @@ struct OnboardingViewModel {
     init(type: OnboardingType) {
         switch type {
         case .start:
-            // Same
-            title = "Välkommen till Riksdaler"
-            topText = "Riksdalers lånedel hjälper dig räkna på befintliga och nya lån för att se de faktiska kostnaderna."
+            let sv = EconomyLocale.isSwedish
+            title = sv ? "Välkommen till Riksdaler" : "Welcome to Riksdaler"
+            topText = sv ? "Riksdalers lånedel hjälper dig räkna på befintliga och nya lån för att se de faktiska kostnaderna." : "The loans section helps you calculate existing and new loans to see their actual costs."
             items = [
-                OnboardingItem(image: "house", text: "Räkna på bolån med handpenning och skatteavdrag", accentColor: Color.blue), 
-                OnboardingItem(image: "car", text: "Räkna på billån med annuitet och restskuld", accentColor: Color.yellow),
-                OnboardingItem(image: "percent", text: "Se hur räntan påverkar månadskostnaden", accentColor: Color.pink),                
-                OnboardingItem(image: "brain.head.profile", text: "Blicka framåt och se när du kan bli skuldfri", accentColor: Color.green)
+                OnboardingItem(image: "house", text: sv ? "Räkna på bolån med handpenning och skatteavdrag" : "Calculate home loans with down payment and tax deduction", accentColor: Color.blue),
+                OnboardingItem(image: "car", text: sv ? "Räkna på billån med annuitet och restskuld" : "Calculate car loans with annuity and balloon payment", accentColor: Color.yellow),
+                OnboardingItem(image: "percent", text: sv ? "Se hur räntan påverkar månadskostnaden" : "See how interest affects your monthly cost", accentColor: Color.pink),
+                OnboardingItem(image: "brain.head.profile", text: sv ? "Blicka framåt och se när du kan bli skuldfri" : "Look ahead and see when you can become debt-free", accentColor: Color.green)
             ]
             bottomText = nil
-            buttonLabel = "Börja"
+            buttonLabel = sv ? "Börja" : "Get started"
         }
     }
 }

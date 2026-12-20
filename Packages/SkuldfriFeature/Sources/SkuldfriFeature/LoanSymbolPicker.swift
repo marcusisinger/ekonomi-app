@@ -18,7 +18,7 @@ struct SymbolPicker: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("Klar")
+                    Text(EconomyLocale.isSwedish ? "Klar" : "Done")
                 }
                 .padding()
             }
