@@ -84,6 +84,11 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
 
 // MARK: - Linked rows (integration with the shared economy store)
 
+/// So `BudgetRowSource` can drive `.sheet(item:)`. Local to this module.
+extension BudgetRowSource: Identifiable {
+    public var id: String { rawValue }
+}
+
 extension BudgetRowSource {
     /// Row title shown in the budget and in the "Lägg till" menu.
     public var displayName: String {
