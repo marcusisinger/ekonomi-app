@@ -20,6 +20,9 @@ public struct BudgetView: View {
         CategoryList(categoryData: categoryData, economy: economy)
             .task {
                 categoryData.load()
+                // Freeze any pre-existing live salary link (see decouplingSalaryRows).
+                let decoupled = decouplingSalaryRows(categoryData.categories)
+                if decoupled != categoryData.categories { categoryData.categories = decoupled }
                 addDemoRowsIfNeeded()
                 consumeIncomeSnapshots()
                 publishBalance()
@@ -53,13 +56,17 @@ public struct BudgetView: View {
     /// Screenshot/UI-test hook (`-EkSeed`): add one linked income and one linked
     /// expense row so the integrated state is visible without manual tapping.
     private func addDemoRowsIfNeeded() {
-        guard !didAddDemoRows,
-              EconomyStore.shared.demoSeeded,
-              economy.values.netSalaryMonthly != nil else { return }
+        guard !didAddDemoRows, EconomyStore.shared.demoSeeded else { return }
         didAddDemoRows = true
-        for source in [BudgetRowSource.salary, .loan] {
-            guard !categoryData.categories.contains(where: { $0.source == source }) else { continue }
-            categoryData.add(linkedCategory(for: source, values: economy.values))
+        // Salary is decoupled: seed it as a frozen snapshot row, not a live link.
+        if let net = economy.values.netSalaryMonthly,
+           !categoryData.categories.contains(where: { $0.title.hasPrefix("Nettolön") }) {
+            categoryData.add(snapshotCategory(
+                for: .init(amount: net, title: "Nettolön"), existing: categoryData.categories))
+        }
+        if let firstLoan = economy.values.loanPayments.first,
+           !isLinkedLoan(firstLoan.id, in: categoryData.categories) {
+            categoryData.add(linkedCategory(for: .loan, values: economy.values, loanID: firstLoan.id))
         }
     }
 }
@@ -138,26 +145,23 @@ struct CategoryList: View {
                         }
 
                         Section("Lägg till") {
-                            Button {
-                                pendingLink = .salary
-                            } label: {
-                                Label("Nettolön", systemImage: "banknote")
-                            }
-                            .disabled(economy.values.netSalaryMonthly == nil || isLinked(.salary, in: categoryData.categories))
-
+                            // Salary is deliberately absent: it is added decoupled
+                            // from the Lön tab ("Lägg till inkomst i budget"), so
+                            // several household incomes can coexist without
+                            // following the salary ruler.
                             Button {
                                 pendingLink = .loan
                             } label: {
                                 Label("Lånebelopp", systemImage: "house.fill")
                             }
-                            .disabled(economy.values.loanPaymentMonthly == nil || isLinked(.loan, in: categoryData.categories))
+                            .disabled(economy.values.loanPayments.isEmpty)
 
                             Button {
                                 pendingLink = .parentalLeave
                             } label: {
                                 Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
                             }
-                            .disabled(economy.values.parentalLeaveMonthly == nil || isLinked(.parentalLeave, in: categoryData.categories))
+                            .disabled(economy.values.parentalLeaveByPerson.isEmpty)
                         }
                     } label: {
                         Image(systemName: "plus")
@@ -238,28 +242,89 @@ struct LinkCategoryPicker: View {
     @ObservedObject var categoryData: CategoryData
     let onDone: () -> Void
 
+    /// First step for `.loan` / `.parentalLeave`: which loan or person.
+    @State private var loanID: UUID?
+    @State private var personID: UUID?
+
     private var matchingCategories: [Category] {
         categoryData.categories.filter { $0.categoryType == source.categoryType }
     }
 
+    private var needsLoanChoice: Bool { source == .loan && loanID == nil }
+    private var needsPersonChoice: Bool { source == .parentalLeave && personID == nil }
+
     var body: some View {
+        if needsLoanChoice {
+            loanChoiceList
+        } else if needsPersonChoice {
+            personChoiceList
+        } else {
+            placementList
+        }
+    }
+
+    private var loanChoiceList: some View {
+        List {
+            Section("Välj lån") {
+                ForEach(economy.values.loanPayments) { payment in
+                    Button {
+                        loanID = payment.id
+                    } label: {
+                        HStack {
+                            Text(payment.title)
+                            Spacer()
+                            Text("\(kr(payment.monthly)) kr/mån")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(isLinkedLoan(payment.id, in: categoryData.categories))
+                }
+            } footer: {
+                Text("Varje lån länkas separat, med sitt eget namn och belopp.")
+            }
+        }
+    }
+
+    private var personChoiceList: some View {
+        List {
+            Section("Välj person") {
+                ForEach(economy.values.parentalLeaveByPerson) { benefit in
+                    Button {
+                        personID = benefit.id
+                    } label: {
+                        HStack {
+                            Text(benefit.name)
+                            Spacer()
+                            Text("\(kr(benefit.monthly)) kr/mån")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(isLinkedPerson(benefit.id, in: categoryData.categories))
+                }
+            } footer: {
+                Text("Beloppet länkas till den här personen och uppdateras när beräkningen görs om.")
+            }
+        }
+    }
+
+    private var placementList: some View {
         List {
             Section {
                 Button {
-                    categoryData.add(linkedCategory(for: source, values: economy.values))
+                    categoryData.add(linkedCategory(for: source, values: economy.values, loanID: loanID, memberID: personID))
                     onDone()
                 } label: {
                     Label("Ny kategori", systemImage: "plus.circle.fill")
                 }
             } footer: {
-                Text("Skapar en egen rad för \(source.displayName) (\(source.sourceLabel)).")
+                Text("Skapar en egen rad för \(linkedTitle(for: source, values: economy.values, loanID: loanID, memberID: personID)) (\(source.sourceLabel)).")
             }
             if !matchingCategories.isEmpty {
                 Section("Befintliga kategorier") {
                     ForEach(matchingCategories) { category in
                         Button {
                             if let index = categoryData.categories.firstIndex(where: { $0.id == category.id }) {
-                                categoryData.categories[index] = categoryWithLinkedSubcategory(category, source: source, values: economy.values)
+                                categoryData.categories[index] = categoryWithLinkedSubcategory(category, source: source, values: economy.values, loanID: loanID, memberID: personID)
                             }
                             onDone()
                         } label: {
@@ -267,7 +332,7 @@ struct LinkCategoryPicker: View {
                                 Image(systemName: category.symbol)
                                 Text(category.title)
                                 Spacer()
-                                Text(source.displayName)
+                                Text(linkedTitle(for: source, values: economy.values, loanID: loanID, memberID: personID))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -275,8 +340,14 @@ struct LinkCategoryPicker: View {
                 }
             }
         }
-        .navigationTitle("Lägg \(source.displayName) i…")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func kr(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.groupingSeparator = " "
+        formatter.maximumFractionDigits = 0
+        return formatter.string(from: NSNumber(value: value)) ?? "0"
     }
 }
 #endif

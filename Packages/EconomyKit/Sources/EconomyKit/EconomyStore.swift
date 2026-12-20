@@ -21,12 +21,41 @@ public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
 public struct EconomyValues: Equatable, Sendable {
     /// Net salary per month (after tax), from the Salary tab.
     public var netSalaryMonthly: Int?
+    /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
+    /// link a single named loan instead of the aggregate).
+    public struct LoanPayment: Equatable, Sendable, Identifiable {
+        public var id: UUID
+        public var title: String
+        public var monthly: Double
+        public init(id: UUID, title: String, monthly: Double) {
+            self.id = id
+            self.title = title
+            self.monthly = monthly
+        }
+    }
     /// Total monthly loan payment, from Skuldfri.
     public var loanPaymentMonthly: Double?
+    /// Per-loan monthly payments, from Skuldfri.
+    public var loanPayments: [LoanPayment] = []
     /// Remaining debt across all loans.
     public var remainingDebt: Int?
     /// Parental benefit per month, when computed in F-kassan.
     public var parentalLeaveMonthly: Int?
+    /// Parental benefit per month for one household member, from F-kassan.
+    /// Budget links a row to a specific person (by member id), so Marcus's
+    /// and Eléni's benefits stay separate.
+    public struct PersonBenefit: Equatable, Sendable, Identifiable {
+        public var id: UUID
+        public var name: String
+        public var monthly: Int
+        public init(id: UUID, name: String, monthly: Int) {
+            self.id = id
+            self.name = name
+            self.monthly = monthly
+        }
+    }
+    /// Per-person parental benefits, from F-kassan.
+    public var parentalLeaveByPerson: [PersonBenefit] = []
     /// Budget balance (income minus expenses), from the Budget tab.
     public var budgetBalance: Int?
 
@@ -48,12 +77,16 @@ public struct EconomyValues: Equatable, Sendable {
         loanPaymentMonthly: Double? = nil,
         remainingDebt: Int? = nil,
         parentalLeaveMonthly: Int? = nil,
-        budgetBalance: Int? = nil
+        budgetBalance: Int? = nil,
+        loanPayments: [LoanPayment] = [],
+        parentalLeaveByPerson: [PersonBenefit] = []
     ) {
         self.netSalaryMonthly = netSalaryMonthly
         self.loanPaymentMonthly = loanPaymentMonthly
+        self.loanPayments = loanPayments
         self.remainingDebt = remainingDebt
         self.parentalLeaveMonthly = parentalLeaveMonthly
+        self.parentalLeaveByPerson = parentalLeaveByPerson
         self.budgetBalance = budgetBalance
     }
 }

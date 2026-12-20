@@ -34,12 +34,18 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     /// Set when this row is driven by the shared economy store (auto-updated).
     /// Missing in older saved data, which decodes as nil.
     public var source: BudgetRowSource?
+    /// Which loan a `.loan` row follows. Missing in older saved data.
+    public var sourceLoanID: UUID?
+    /// Which household member a `.parentalLeave` row follows. Missing in older saved data.
+    public var sourcePersonID: UUID?
 
-    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil) {
+    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil) {
         self.id = id
         self.name = name
         self.value = value
         self.source = source
+        self.sourceLoanID = sourceLoanID
+        self.sourcePersonID = sourcePersonID
     }
 }
 
@@ -54,6 +60,8 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
     /// Set when the row is driven by the shared economy store (auto-updated).
     /// Missing in older saved data, which decodes as nil.
     public var source: BudgetRowSource?
+    /// Which loan a `.loan` row follows. Missing in older saved data.
+    public var sourceLoanID: UUID?
 
     public init(id: UUID = UUID(),
                 symbol: String = CategorySymbols.randomName(),
@@ -61,7 +69,9 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
                 title: String = "",
                 subcategories: [Subcategory] = [Subcategory(name: "", value: 0)],
                 categoryType: CategoryType = .expense,
-                source: BudgetRowSource? = nil) {
+                source: BudgetRowSource? = nil,
+                sourceLoanID: UUID? = nil,
+                sourcePersonID: UUID? = nil) {
         self.id = id
         self.symbol = symbol
         self.color = color
@@ -69,6 +79,8 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
         self.subcategories = subcategories
         self.categoryType = categoryType
         self.source = source
+        self.sourceLoanID = sourceLoanID
+        self.sourcePersonID = sourcePersonID
     }
 
     /// Expenses sum to a negative number, income to a positive one.
@@ -117,14 +129,41 @@ extension BudgetRowSource {
 }
 
 /// A fresh linked row carrying the store's current amount (0 when unpublished).
-public func linkedCategory(for source: BudgetRowSource, values: EconomyValues) -> Category {
-    let amount = linkedAmount(for: source, in: values) ?? 0
+/// For `.loan`, `loanID` names the row after that loan and ties it to its
+/// individual payment instead of the aggregate.
+public func linkedCategory(for source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> Category {
+    let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
+    let amount = linkedAmount(for: source, loanID: loanID, memberID: memberID, in: values) ?? 0
     return Category(
-        title: source.displayName,
-        subcategories: [Subcategory(name: source.displayName, value: amount)],
+        title: title,
+        subcategories: [Subcategory(name: title, value: amount, source: source, sourceLoanID: loanID, sourcePersonID: memberID)],
         categoryType: source.categoryType,
-        source: source
+        source: source,
+        sourceLoanID: loanID,
+        sourcePersonID: memberID
     )
+}
+
+/// Title of the loan with `id`, if the store knows it.
+public func loanTitle(for id: UUID?, in values: EconomyValues) -> String? {
+    guard let id else { return nil }
+    return values.loanPayments.first(where: { $0.id == id })?.title
+}
+
+/// Title of the household member with `id`, if the store knows it.
+public func personTitle(for id: UUID?, in values: EconomyValues) -> String? {
+    guard let id else { return nil }
+    return values.parentalLeaveByPerson.first(where: { $0.id == id })?.name
+}
+
+/// Row title for a link: the loan's name, "Föräldrapenning — <person>" for a
+/// person-linked parental leave, else the generic source name.
+public func linkedTitle(for source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> String {
+    if source == .loan, let loan = loanTitle(for: loanID, in: values) { return loan }
+    if source == .parentalLeave, let name = personTitle(for: memberID, in: values) {
+        return EconomyLocale.isSwedish ? "Föräldrapenning — \(name)" : "Parental leave — \(name)"
+    }
+    return source.displayName
 }
 
 /// Updates every linked row from the store snapshot; manual rows are untouched.
@@ -134,7 +173,7 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
     categories.map { category in
         var updated = category
         if let source = updated.source {
-            let amount = linkedAmount(for: source, in: values) ?? 0
+            let amount = linkedAmount(for: source, loanID: updated.sourceLoanID, memberID: updated.sourcePersonID, in: values) ?? 0
             if updated.subcategories.isEmpty {
                 updated.subcategories = [Subcategory(name: category.title, value: amount)]
             } else {
@@ -148,11 +187,30 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
         var changed = false
         for index in updated.subcategories.indices {
             if let subSource = updated.subcategories[index].source {
-                updated.subcategories[index].value = linkedAmount(for: subSource, in: values) ?? 0
+                updated.subcategories[index].value = linkedAmount(for: subSource, loanID: updated.subcategories[index].sourceLoanID, memberID: updated.subcategories[index].sourcePersonID, in: values) ?? 0
                 changed = true
             }
         }
         return changed ? updated : category
+    }
+}
+
+/// Breaks any live salary link: salary is decoupled-only (added from the
+/// Lön tab as frozen snapshots, so a household can have several incomes),
+/// so an older linked salary row is frozen at its current amount instead
+/// of following the salary ruler. Loan and parental-leave links are kept.
+public func decouplingSalaryRows(_ categories: [Category]) -> [Category] {
+    categories.map { category in
+        var updated = category
+        if updated.source == .salary {
+            updated.source = nil
+        }
+        for index in updated.subcategories.indices {
+            if updated.subcategories[index].source == .salary {
+                updated.subcategories[index].source = nil
+            }
+        }
+        return updated
     }
 }
 
@@ -164,13 +222,29 @@ public func isLinked(_ source: BudgetRowSource, in categories: [Category]) -> Bo
     }
 }
 
+/// Whether the specific loan `id` is already linked somewhere.
+public func isLinkedLoan(_ id: UUID, in categories: [Category]) -> Bool {
+    categories.contains { category in
+        (category.source == .loan && category.sourceLoanID == id)
+            || category.subcategories.contains { $0.source == .loan && $0.sourceLoanID == id }
+    }
+}
+
 /// A category with a linked amount added as a subcategory, for the case
 /// where the user picks an existing category when linking a source.
-public func categoryWithLinkedSubcategory(_ category: Category, source: BudgetRowSource, values: EconomyValues) -> Category {
+public func categoryWithLinkedSubcategory(_ category: Category, source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> Category {
     var updated = category
-    updated.subcategories.append(Subcategory(name: source.displayName, value: linkedAmount(for: source, in: values) ?? 0, source: source))
+    let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
+    updated.subcategories.append(Subcategory(name: title, value: linkedAmount(for: source, loanID: loanID, memberID: memberID, in: values) ?? 0, source: source, sourceLoanID: loanID, sourcePersonID: memberID))
     return updated
 }
+
+/// Whether the specific person's parental-leave benefit is already linked.
+public func isLinkedPerson(_ id: UUID, in categories: [Category]) -> Bool {
+    categories.contains { category in
+        (category.source == .parentalLeave && category.sourcePersonID == id)
+            || category.subcategories.contains { $0.source == .parentalLeave && $0.sourcePersonID == id }
+    }
 
 /// A decoupled income row from a Lön-tab snapshot: `source` stays nil, so
 /// `applyingLinkedValues` never touches it and the ruler can move freely.

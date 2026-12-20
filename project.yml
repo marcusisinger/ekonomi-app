@@ -35,6 +35,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Riksdaler
+        CFBundleIconName: AppIcon
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

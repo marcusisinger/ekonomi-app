@@ -10,6 +10,15 @@ public struct FkassaView: View {
         self.settings = settings
     }
     
+    @ObservedObject private var householdStore = HouseholdStore.shared
+    /// Which household member this calculation belongs to (persisted).
+    @AppStorage("fkassaPersonID") private var fkassaPersonID = ""
+    /// The selected member, if the stored id still matches a member.
+    private var selectedMember: HouseholdMember? {
+        let id = UUID(uuidString: fkassaPersonID)
+        return householdStore.household.member(id: id)
+    }
+
     // Kalenderns plan (samma nyckel som PlanningCalendar)
     @AppStorage("plannedDays") private var plannedDays = ""
     private let calendar = Calendar(identifier: .iso8601)
@@ -63,6 +72,14 @@ public struct FkassaView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    if !householdStore.household.members.isEmpty {
+                        Picker("Person", selection: $fkassaPersonID) {
+                            ForEach(householdStore.household.members) { member in
+                                Text(member.name).tag(member.id.uuidString)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     // Planeringskalender
                     planering
                     
@@ -75,7 +92,7 @@ public struct FkassaView: View {
                             Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
                         }
                         .toggleStyle(.button)
-                        .popoverTip(FackTip())
+                    InfoButton(title: "Föräldralön (10%)", body: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
@@ -292,10 +309,16 @@ public struct FkassaView: View {
                 self.netto = settings.salary - skatt
                 self.dagslön = dagslönRate
                 self.isCalculated = true
-                // Share the computed monthly parental benefit with the other tabs.
-                EconomyStore.shared.update { $0.parentalLeaveMonthly = self.mönsterPerMånad }
+                // Share the computed monthly parental benefit with the other tabs,
+                // tied to the selected household member when one is chosen.
+                EconomyStore.shared.update {
+                    $0.parentalLeaveMonthly = self.mönsterPerMånad
+                    if let member = self.selectedMember {
+                        $0.parentalLeaveByPerson = [EconomyValues.PersonBenefit(id: member.id, name: member.name, monthly: self.mönsterPerMånad)]
+                    }
+                }
             } catch {
-                self.errorMessage = "Kunde inte nå Skatteverket eller SCB. Kontrollera din uppkoppling och försök igen."
+                self.errorMessage = "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
                 self.showError = true
             }
             self.isCalculating = false
@@ -308,7 +331,10 @@ public struct FkassaView: View {
         dagslön = 0
         isCalculated = false
         plannedDays = ""
-        EconomyStore.shared.update { $0.parentalLeaveMonthly = nil }
+        EconomyStore.shared.update {
+            $0.parentalLeaveMonthly = nil
+            $0.parentalLeaveByPerson = []
+        }
     }
     
     private func kr(_ amount: Int) -> String {

@@ -1,7 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
-import TipKit
 import Combine
 import SlidingRuler
 
@@ -32,13 +31,6 @@ struct LoanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPickingSymbol = false
     @State private var isShowingPopover = false
-    // Tips
-    private let annuitetTip = AnnuitetTip()
-    private let restTip = RestTip()
-    private let stepperTip = StepperTip()
-    private let yearTip = YearTip()
-    private let taxTip = TaxTip()
-    private let amortTip = AmorteringsTip()
     private let step = 1
     private let range = 1...50
     
@@ -109,7 +101,11 @@ struct LoanEditor: View {
                 }.padding(5)
                 Stepper(value: $loan.years, in: range, step: step) {
                     VStack(alignment: .leading) {
-                        Text(EconomyLocale.isSwedish ? "Löptid:" : "Term:").font(.footnote).popoverTip(yearTip)
+                        HStack(spacing: 4) {
+                            Text(EconomyLocale.isSwedish ? "Löptid:" : "Term:").font(.footnote)
+                            InfoButton(title: EconomyLocale.isSwedish ? "Bolån" : "Home loan",
+                                       body: EconomyLocale.isSwedish ? "På ett bolån är avbetalningstiden oftast 50 år." : "On a home loan, the repayment period is usually 50 years.")
+                        }
                         Text(String(format: EconomyLocale.isSwedish ? "%.1d år" : loan.years > 1 ? "%.1d years" : "%.1d year", loan.years)).bold().font(.title2)
                     }
                 }.padding(5)
@@ -121,7 +117,11 @@ struct LoanEditor: View {
                 }.padding(5)
                 if !loan.mortgageFraction.isNaN {
                     HStack {
-                        Text(EconomyLocale.isSwedish ? "Amorteringsgrad:" : "Amortization rate:").popoverTip(amortTip)
+                        HStack(spacing: 4) {
+                            Text(EconomyLocale.isSwedish ? "Amorteringsgrad:" : "Amortization rate:")
+                            InfoButton(title: EconomyLocale.isSwedish ? "Amorteringsgrad" : "Amortization rate",
+                                       body: EconomyLocale.isSwedish ? "Amorteringsgrad är den procentuella årliga amorteringen av ursprungssumman. Amorterar du mindre än 2 % innebär det i praktiken att du inte kommer betala tillbaka ditt lån inom 50 år, och därmed har en restskuld." : "Amortization rate is the annual amortization as a percentage of the original principal. If you amortize less than 2%, you will in practice not repay the loan within 50 years, and thus end up with a balloon payment.")
+                        }
                         Text(String(format: "%.1f %%", 100.0 * loan.mortgageFraction)
                         ).bold().font(.title2)
                             .frame(maxWidth: .infinity, alignment: .trailing).bold().padding(.trailing, 5)
@@ -166,7 +166,11 @@ struct LoanEditor: View {
             
             VStack {
                 HStack{
-                    Text(EconomyLocale.isSwedish ? "Annuitetslån" : "Fixed-rate mortgage").padding(3).popoverTip(annuitetTip)
+                    HStack(spacing: 4) {
+                        Text(EconomyLocale.isSwedish ? "Annuitetslån" : "Fixed-rate mortgage").padding(3)
+                        InfoButton(title: EconomyLocale.isSwedish ? "Annuitetslån?" : "Fixed-rate?",
+                                   body: EconomyLocale.isSwedish ? "Ett annuitetslån ger dig samma kostnad varje månad till en högre total kostnad." : "A fixed-rate mortgage gives you the convenience of having the same monthly cost at the price of a larger total cost.")
+                    }
                     Spacer()
                     
                     Button {
@@ -188,7 +192,11 @@ struct LoanEditor: View {
                     .buttonStyle(.plain)
                 }
                 HStack{
-                    Text(EconomyLocale.isSwedish ? "Skatteavdrag" : "Tax deduction").padding(3).popoverTip(taxTip)
+                    HStack(spacing: 4) {
+                        Text(EconomyLocale.isSwedish ? "Skatteavdrag" : "Tax deduction").padding(3)
+                        InfoButton(title: EconomyLocale.isSwedish ? "Avdrag" : "Deduction",
+                                   body: EconomyLocale.isSwedish ? "Du får skatteavdrag på 30% av betald ränta under året. Om du vill minska din månadskostnad måste du ansöka om jämkning." : "You get a tax deduction of 30% of interest paid during the year. To reduce your monthly cost you must apply for a tax assessment adjustment (jämkning).")
+                    }
                         Spacer()
                         Button {
                             loan.deductible.toggle()
@@ -200,7 +208,11 @@ struct LoanEditor: View {
                 // Balloon payments are mainly a Swedish thing, but show in both languages.
                 do {
                     HStack{
-                        Text(EconomyLocale.isSwedish ? "Restskuld" : "Balloon payment").padding(3).popoverTip(restTip)
+                        HStack(spacing: 4) {
+                            Text(EconomyLocale.isSwedish ? "Restskuld" : "Balloon payment").padding(3)
+                            InfoButton(title: EconomyLocale.isSwedish ? "Restskuld?" : "Balloon payment?",
+                                       body: EconomyLocale.isSwedish ? "Restskuld är vanligt vid ett billån för att erbjuda dig en lägre månadskostnad. Ofta är det ett krav på 20% handpenning." : "Balloon payments are common on car loans to offer a lower monthly cost. A 20% down payment is often required.")
+                        }
                         Spacer()
                         Button {
                             loan.includeRest.toggle()

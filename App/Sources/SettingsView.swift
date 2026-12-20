@@ -8,6 +8,8 @@ import EconomyKit
 /// (CalcSettings) plus connectivity status for the external APIs the app uses.
 struct SettingsView: View {
     @Bindable private var settings = CalcSettings.shared
+    @ObservedObject private var householdStore = HouseholdStore.shared
+    @State private var newMemberName = ""
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
     @State private var tabellnr: Int? = nil
@@ -15,10 +17,12 @@ struct SettingsView: View {
     @State private var taxFootnote: String = ""
     private let skatteverket = Skatt()
 
+    // Public data APIs only — the app is not affiliated with any of them.
+    // The ids stay the same internally; only the user-facing names are neutral.
     private let endpoints: [(id: String, name: String, url: String)] = [
-        (ApiStatus.skatteverket, "Skatteverket — skattetabeller", "https://skatteverket.entryscape.net"),
-        (ApiStatus.scb, "SCB — prisbasbelopp m.m.", "https://api.scb.se"),
-        (ApiStatus.riksbank, "Riksbank — referensränta", "https://api.riksbank.se"),
+        (ApiStatus.skatteverket, "Public API — skattetabeller", "https://skatteverket.entryscape.net"),
+        (ApiStatus.scb, "Public API — prisbasbelopp m.m.", "https://api.scb.se"),
+        (ApiStatus.riksbank, "Public API — referensränta", "https://api.riksbank.se"),
     ]
 
     private var currentYear: Int {
@@ -27,6 +31,32 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            Section("Hushåll") {
+                TextField("Hushållsnamn, t.ex. Rudeboksvägen", text: Binding(
+                    get: { householdStore.household.name },
+                    set: { householdStore.renameHousehold(to: $0) }))
+                ForEach(householdStore.household.members) { member in
+                    HStack {
+                        TextField("Namn", text: Binding(
+                            get: { member.name },
+                            set: { householdStore.renameMember(id: member.id, to: $0) }))
+                        Button(role: .destructive) {
+                            householdStore.removeMember(id: member.id)
+                        } label: {
+                            Image(systemName: "person.badge.minus")
+                        }
+                    }
+                }
+                HStack {
+                    TextField("Ny medlem, t.ex. Eléni", text: $newMemberName)
+                        .onSubmit(addMember)
+                    Button("Lägg till", action: addMember)
+                        .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                Text("Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten.")
+            }
+
             Section("Lön & skatt") {
                 Picker("Kommun", selection: $settings.kommun) {
                     Text("Välj kommun").tag("")
@@ -90,13 +120,20 @@ struct SettingsView: View {
             } header: {
                 Text("Anslutningar")
             } footer: {
-                Text("Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa tjänster. Status uppdateras vid varje anrop.")
+                Text("Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop.")
             }
         }
         .navigationTitle("Inställningar")
         .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
             await refetchTax()
         }
+    }
+
+    private func addMember() {
+        let name = newMemberName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        householdStore.addMember(named: name)
+        newMemberName = ""
     }
 
     private func refetchTax() async {

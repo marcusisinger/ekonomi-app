@@ -1,6 +1,5 @@
 #if canImport(SwiftUI)
 import SwiftUI
-import TipKit
 import EconomyKit
 
 /// Lön module entry point — ported from fkassa-app's salaryApp.swift.
@@ -33,14 +32,6 @@ public struct SalaryView: View {
         )
 
         NewContentView(settings: settings)
-            .task {
-                // Daily, not immediate: tips should not pop over the first
-                // paint / onboarding sheets, and not reappear on every visit.
-                try? Tips.configure([
-                    .displayFrequency(.daily),
-                    .datastoreLocation(.applicationDefault)
-                ])
-            }
             .sheet(isPresented: displayFirstSheetBinding) {
                 OnboardingView(model: OnboardingViewModel(type: .start), dismissal: displayFirstSheetBinding)
                     .onDisappear {

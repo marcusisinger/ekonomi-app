@@ -1,7 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
-import TipKit
 
 struct CostRow: View {
     
@@ -11,7 +10,6 @@ struct CostRow: View {
     /// Shared net salary (monthly, after tax) for the "% of net salary" line; nil hides it.
     var netSalaryMonthly: Int? = nil
     
-    private let deductTip = DeductTip()
     
     var body: some View {
         HStack {
@@ -60,7 +58,8 @@ struct CostRow: View {
                         HStack {
                             Spacer()
                             Text(0.3*cost.getMonthlyInterest(Int(round(year)))*12, format: .number.precision(.fractionLength(0))).font(.footnote).bold()
-                            Text("kr i skatteåterbäring").font(.footnote).popoverTip(deductTip)
+                            Text("kr i skatteåterbäring").font(.footnote)
+                            InfoButton(title: "Skatteåterbäring", body: "Detta belopp förutsätter att du har betalat räntan hela kalenderåret samt att du inte har någon kvarskatt.")
                         }
                     }
                 }

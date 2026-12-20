@@ -14,8 +14,6 @@ struct SalaryInput: View {
     @Binding var omfattning: Int
     var secondPerson: Bool
     
-    private let krkatip = KyrkaTip()
-    private let facktip = FackTip()
     
     var body: some View {
         VStack {
@@ -60,7 +58,7 @@ struct SalaryInput: View {
                         }
                     }
                     .toggleStyle(.button)
-                    .popoverTip(krkatip)
+                    InfoButton(title: "Kyrkoavgift", body: "Använd denna knapp om personen är medlem i svenska kyrkan.")
                     
                     if showFkassa {
                         Toggle(isOn: $fack) {
@@ -80,7 +78,7 @@ struct SalaryInput: View {
                             }
                         }
                         .toggleStyle(.button)
-                        .popoverTip(facktip)
+                        InfoButton(title: "Föräldralön (10%)", body: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
                     }
                     else {
                         Spacer()
@@ -139,6 +137,12 @@ struct SalaryInput2 : View {
     let settings: CalcSettings
     var skattekolumner: SkattekolumnRow?
     @State private var justAddedIncome = false
+    @ObservedObject private var householdStore = HouseholdStore.shared
+    /// Which household member this salary belongs to (persisted).
+    @AppStorage("salaryPersonID") private var salaryPersonID = ""
+    private var selectedMember: HouseholdMember? {
+        householdStore.household.member(id: UUID(uuidString: salaryPersonID))
+    }
     
     init(settings: CalcSettings, skattekolumner: SkattekolumnRow? = nil) {
         self.settings = settings
@@ -190,6 +194,15 @@ struct SalaryInput2 : View {
         @Bindable var settings = settings
         
         VStack {
+            if !householdStore.household.members.isEmpty {
+                Picker("Person", selection: $salaryPersonID) {
+                    ForEach(householdStore.household.members) { member in
+                        Text(member.name).tag(member.id.uuidString)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+            }
             
             HStack {
                 if let kolumner = skattekolumner {
@@ -247,9 +260,11 @@ struct SalaryInput2 : View {
             // another income (e.g. a second earner) can be added next.
             Button {
                 guard skattekolumner != nil, settings.salary > 0 else { return }
+                let title = selectedMember.map {
+                    EconomyLocale.isSwedish ? "Nettolön — \($0.name)" : "Net salary — \($0.name)"
+                } ?? (EconomyLocale.isSwedish ? "Nettolön" : "Net salary")
                 EconomyStore.shared.enqueueIncomeSnapshot(
-                    .init(amount: roundedSalary - skatt,
-                          title: EconomyLocale.isSwedish ? "Nettolön" : "Net salary"))
+                    .init(amount: roundedSalary - skatt, title: title))
                 justAddedIncome = true
                 Task { try? await Task.sleep(nanoseconds: 1_200_000_000); justAddedIncome = false }
             } label: {

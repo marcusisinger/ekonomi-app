@@ -44,7 +44,7 @@ struct OnboardingViewModel {
                 OnboardingItem(image: "checkmark.seal", text: "Lån — amortera lån och se när skulden är borta", accentColor: Color.yellow),
                 OnboardingItem(image: "gearshape", text: "Inställningar — kommun, kyrkoavgift och anslutningar", accentColor: Color.pink)
             ]
-            extraText = "Appen gör anrop till skatteverkets och SCB:s API:er och behöver därför internetanslutning för att fungera korrekt."
+            extraText = "Appen gör anrop till offentliga API:er (skattetabeller och prisbasbelopp) och behöver därför internetanslutning för att fungera korrekt. Appen är inte ansluten till någon myndighet."
             buttonLabel = "Fortsätt"
         }
     }

@@ -1,6 +1,5 @@
 #if canImport(SwiftUI)
 import SwiftUI
-import TipKit
 import EconomyKit
 
 /// Skuldfri module entry point — ported from loan-app's loanApp.swift.
@@ -33,10 +32,6 @@ public struct SkuldfriView: View {
 
         LoanList(loanData: loanData, economy: economy)
             .task {
-                try? Tips.configure([
-                    .displayFrequency(.hourly),
-                    .datastoreLocation(.applicationDefault)
-                ])
                 loanData.load()
                 publishLoanTotals()
             }
@@ -58,8 +53,14 @@ public struct SkuldfriView: View {
         let payment = cost.getMonthlyTotal(0)
         // In demo mode (-EkSeed) keep the seeded payment when no loans exist yet.
         if payment <= 0, EconomyStore.shared.demoSeeded { return }
+        let payments = loanData.loans.compactMap { loan -> EconomyValues.LoanPayment? in
+            let monthly = loan.monthlyAtYear(year: loan.start)
+            guard monthly > 0 else { return nil }
+            return EconomyValues.LoanPayment(id: loan.id, title: loan.title.isEmpty ? "Lån" : loan.title, monthly: monthly)
+        }
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil
+            $0.loanPayments = payments
             $0.remainingDebt = cost.remainingDebt()
         }
     }
