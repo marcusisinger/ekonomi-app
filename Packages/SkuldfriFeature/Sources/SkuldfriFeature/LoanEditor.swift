@@ -196,7 +196,6 @@ struct LoanEditor: View {
                             Image(systemName: loan.deductible ? "checkmark.circle.fill" : "circle").imageScale(.large)
                         }
                         .buttonStyle(.plain)
-                    }
                 }
                 // Balloon payments are mainly a Swedish thing, but show in both languages.
                 do {
