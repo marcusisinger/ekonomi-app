@@ -64,6 +64,6 @@ schemes:
         Ekonomi: all
     test:
       targets:
-        EkonomiUITests: []
+        - EkonomiUITests
     run:
       config: Debug
