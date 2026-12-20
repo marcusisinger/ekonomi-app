@@ -7,9 +7,10 @@ import EconomyKit
 /// they live behind one switch instead of two tabs. Only one is shown at a
 /// time; the choice is remembered via @AppStorage.
 ///
-/// The top bar shows the current context — household (via HouseholdBar),
-/// the selected member, and the income type — as compact menu chips, so the
-/// pickers no longer take up two rows of segmented controls.
+/// Header tiers, top to bottom: the household as a plain title (not
+/// tappable here — households are switched and managed in Settings), then
+/// the income type as a segmented control showing both options, then the
+/// selected member as a dropdown. The body follows below.
 public struct IncomeView: View {
     /// "salary" or "parental".
     @AppStorage("incomeMode") private var mode: String = "salary"
@@ -28,18 +29,40 @@ public struct IncomeView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            HStack(spacing: 8) {
-                HouseholdBar()
-                if !householdStore.household.members.isEmpty {
-                    memberMenu
+            VStack(alignment: .leading, spacing: 8) {
+                householdTitle
+                HStack(spacing: 8) {
+                    incomeTypePicker
+                    Spacer()
+                    if !householdStore.household.members.isEmpty {
+                        memberMenu
+                    }
                 }
-                Spacer()
-                incomeTypeMenu
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
         }
+    }
+
+    /// Tier 1: the current household as a plain title. Deliberately not a
+    /// button — household switching and management lives in Settings.
+    private var householdTitle: some View {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return Text(name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name)
+            .font(.title2.weight(.bold))
+            .lineLimit(1)
+            .foregroundStyle(name.isEmpty ? .secondary : .primary)
+    }
+
+    /// Tier 2: both income types visible at once as a segmented control.
+    private var incomeTypePicker: some View {
+        Picker("", selection: $mode) {
+            Text(isSwedish ? "Nettolön" : "Net salary").tag("salary")
+            Text(isSwedish ? "Föräldrapenning" : "Parental leave").tag("parental")
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     private var memberMenu: some View {
@@ -52,41 +75,21 @@ public struct IncomeView: View {
                 }
             }
         } label: {
-            Label(householdStore.selectedMember?.name ?? (isSwedish ? "Person" : "Person"),
-                  systemImage: "person.fill")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color(.secondarySystemBackground), in: Capsule())
+            HStack(spacing: 6) {
+                Label(householdStore.selectedMember?.name ?? (isSwedish ? "Person" : "Person"),
+                      systemImage: "person.fill")
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground), in: Capsule())
         }
         .buttonStyle(.plain)
     }
 
-    private var incomeTypeMenu: some View {
-        Menu {
-            Button {
-                mode = "salary"
-            } label: {
-                Label(isSwedish ? "Nettolön" : "Net salary",
-                      systemImage: mode == "salary" ? "checkmark" : "banknote")
-            }
-            Button {
-                mode = "parental"
-            } label: {
-                Label(isSwedish ? "Föräldrapenning" : "Parental leave",
-                      systemImage: mode == "parental" ? "checkmark" : "baby")
-            }
-        } label: {
-            Label(mode == "parental"
-                    ? (isSwedish ? "Föräldrapenning" : "Parental leave")
-                    : (isSwedish ? "Nettolön" : "Net salary"),
-                  systemImage: mode == "parental" ? "baby" : "banknote")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color(.secondarySystemBackground), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
+
 }
 #endif

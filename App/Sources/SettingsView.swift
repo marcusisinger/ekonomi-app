@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
     @State private var newMemberName = ""
+    @State private var newHouseholdName = ""
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
     @State private var tabellnr: Int? = nil
@@ -33,6 +34,25 @@ struct SettingsView: View {
         List {
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
+                Picker("Hushåll", selection: Binding(
+                    get: { householdStore.selectedHouseholdID },
+                    set: { householdStore.selectHousehold(id: $0) })) {
+                    ForEach(householdStore.households) { household in
+                        Text(household.name.isEmpty ? "(unnamed)" : household.name).tag(household.id as UUID?)
+                    }
+                }
+                HStack {
+                    TextField("Nytt hushåll", text: $newHouseholdName)
+                        .onSubmit(addHousehold)
+                    Button("Lägg till", action: addHousehold)
+                        .disabled(newHouseholdName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Button("Ta bort hushåll", role: .destructive) {
+                    if let id = householdStore.selectedHouseholdID {
+                        householdStore.removeHousehold(id: id)
+                    }
+                }
+                .disabled(householdStore.households.count <= 1)
                 TextField("Hushållsnamn", text: Binding(
                     get: { householdStore.household.name },
                     set: { householdStore.renameHousehold(to: $0) }))
@@ -57,7 +77,7 @@ struct SettingsView: View {
             } header: {
                 Text("Hushåll")
             } footer: {
-                Text("Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten.")
+                Text("Välj hushåll för att se dess medlemmar. Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten.")
             }
 
             Section("Lön & skatt") {
@@ -137,6 +157,13 @@ struct SettingsView: View {
         guard !name.isEmpty else { return }
         householdStore.addMember(named: name)
         newMemberName = ""
+    }
+
+    private func addHousehold() {
+        let name = newHouseholdName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        householdStore.addHousehold(named: name)
+        newHouseholdName = ""
     }
 
     private func refetchTax() async {
