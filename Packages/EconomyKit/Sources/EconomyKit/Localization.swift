@@ -9,4 +9,22 @@ public enum EconomyLocale {
     public static var isSwedish: Bool {
         languageCode == "sv"
     }
+
+    /// Shared whole-krona formatter: space-grouped thousands, no decimals
+    /// ("70 363"). Every feature formats money through this so views agree.
+    public static let krFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = " "
+        f.maximumFractionDigits = 0
+        return f
+    }()
+
+    public static func kr(_ value: Int) -> String {
+        krFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
+
+    public static func kr(_ value: Double) -> String {
+        krFormatter.string(from: NSNumber(value: value)) ?? "0"
+    }
 }

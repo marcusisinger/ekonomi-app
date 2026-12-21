@@ -111,7 +111,7 @@ struct CurrentMonthCard: View {
         HStack {
             Text(title).foregroundStyle(.secondary)
             Spacer()
-            Text("\(value) kr").foregroundColor(color).fontWeight(bold ? .bold : .regular)
+            Text("\(EconomyLocale.kr(value)) kr").foregroundColor(color).fontWeight(bold ? .bold : .regular)
         }
     }
 }
@@ -141,7 +141,7 @@ struct BalanceRow: View {
             Label {
                 VStack(alignment: .leading, spacing: 15) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(balance.absolute) kr")
+                        Text("\(EconomyLocale.kr(balance.absolute)) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
                         Text(balance.absolute < 0 ? "Underskott" : "Överskott")
@@ -255,7 +255,7 @@ struct SubcategoryRow: View {
                             ? "Den här personen har föräldrapenning kopplad i budgeten, så lönen räknas inte in just nu. Ta bort föräldrapenningen för att slå på lönen igen."
                             : "This person has parental leave linked in the budget, so their salary is not counted right now. Remove the parental leave link to turn the salary back on.")
                 }
-                Text("\(subcategory.value) kr")
+                Text("\(EconomyLocale.kr(subcategory.value)) kr")
                     .fontWeight(.bold)
                     .foregroundStyle(subcategory.onParentalLeave ? .secondary : .primary)
             }
@@ -265,7 +265,7 @@ struct SubcategoryRow: View {
                 TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
                     .focused(focusedSub, equals: subcategory)
                 Divider()
-                TextField("kr", value: $subcategory.value, formatter: NumberFormatter())
+                TextField("kr", value: $subcategory.value, formatter: EconomyLocale.krFormatter)
                     .focused(focusedSub, equals: subcategory)
                     .fontWeight(.bold)
                     .multilineTextAlignment(.trailing)
@@ -314,7 +314,7 @@ struct CategoryEditor: View {
                     TextField(EconomyLocale.isSwedish ? "Ny kategori" : "New category", text: $category.title)
                         .font(.title2.weight(.semibold))
                     Spacer()
-                    Text("\(category.sum) kr")
+                    Text("\(EconomyLocale.kr(category.sum)) kr")
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
@@ -365,7 +365,6 @@ struct CategoryEditor: View {
             if category.sum != 0 && !category.subcategories.isEmpty {
                 Section(EconomyLocale.isSwedish ? "Fördelning" : "Breakdown") {
                     BalanceView(category: category, categories: nil)
-                        .frame(height: 240)
                         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 }
             }
