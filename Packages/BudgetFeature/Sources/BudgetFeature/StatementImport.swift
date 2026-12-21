@@ -254,14 +254,22 @@ public enum StatementImport {
             }
             guard distinctMonths >= 2, items.count >= 2 else { continue }
 
-            let gaps = zip(items.dropFirst(), items.dropLast()).map { pair in calendar.dateComponents([.day], from: pair.0.date, to: pair.1.date).day ?? 0 }
+            // Pair each item with the NEXT one (from: earlier, to: later).
+            let gaps = zip(items, items.dropFirst()).map { pair in calendar.dateComponents([.day], from: pair.0.date, to: pair.1.date).day ?? 0 }
             let monthlyGaps = gaps.filter { (20...45).contains($0) }
-            guard gaps.count == 0 || Double(monthlyGaps.count) >= Double(gaps.count) * 0.5 else { continue }
+            let isMonthly = gaps.isEmpty || Double(monthlyGaps.count) >= Double(gaps.count) * 0.5
+            // A missed month (e.g. only Jan + Mar on the 1st) still counts
+            // as monthly when every occurrence lands on the same day.
+            let daysOfMonth = items.map { calendar.component(.day, from: $0.date) }
+            let sameDayOfMonth = !daysOfMonth.isEmpty && daysOfMonth.max()! - daysOfMonth.min()! <= 3
+            let isMonthlyWithGap = !gaps.isEmpty && gaps.allSatisfy { (20...62).contains($0) } && sameDayOfMonth
+            guard isMonthly || isMonthlyWithGap else { continue }
 
             let amounts = items.map(\.amount).sorted()
             let spread = amounts.last! - amounts.first!
             let confidence: Suggestion.Confidence =
-                spread <= max(10, abs(amounts[amounts.count / 2]) / 20) ? .high : .medium
+                isMonthlyWithGap && !isMonthly ? .medium
+                : spread <= max(10, abs(amounts[amounts.count / 2]) / 20) ? .high : .medium
             suggestions.append(makeSuggestion(key: key, display: group.display, items: items, singleOccurrence: false, confidence: confidence))
         }
         return suggestions.sorted { $0.firstDate < $1.firstDate }
