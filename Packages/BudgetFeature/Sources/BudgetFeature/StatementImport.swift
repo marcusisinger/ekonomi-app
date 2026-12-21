@@ -62,18 +62,34 @@ public enum StatementImport {
             throw StatementParseError.missingColumns
         }
         let categoryIdx = headers.firstIndex(where: { ["kategori", "category", "underkategori", "subcategory"].contains($0) })
+        let saldoIdx = headers.firstIndex(where: { ["saldo", "balance"].contains($0) })
 
         var transactions: [StatementTransaction] = []
+        var previousSaldo: Double?
         for line in lines.dropFirst() {
             let fields = splitCSV(line, delimiter: delimiter)
             guard fields.count > max(dateIdx, payeeIdx, amountIdx) else { continue }
             guard let date = parseDate(fields[dateIdx]),
-                  let amount = parseAmount(fields[amountIdx]) else { continue }
+                  let rawAmount = parseAmount(fields[amountIdx]) else { continue }
             let payee = fields[payeeIdx].trimmingCharacters(in: .whitespaces)
             guard !payee.isEmpty else { continue }
             let bankCategory = categoryIdx.flatMap { idx in
                 fields.indices.contains(idx) ? fields[idx].trimmingCharacters(in: .whitespaces) : nil
             }.flatMap { $0.isEmpty ? nil : $0 }
+            // Nordea exports unsigned Belopp; infer the sign from the
+            // Saldo movement (expense = balance went down). Rows that
+            // are already signed keep their sign. First row without a
+            // previous balance falls back to the category heuristic.
+            var amount = rawAmount
+            let saldo = saldoIdx.flatMap { idx in
+                fields.indices.contains(idx) ? parseSaldo(fields[idx]) : nil
+            }
+            if amount >= 0, let saldo, let previousSaldo {
+                amount = saldo >= previousSaldo ? amount : -amount
+            } else if amount >= 0, saldo != nil, previousSaldo == nil, let bankCategory, isIncomeCategory(bankCategory) == false {
+                amount = -amount
+            }
+            if let saldo { previousSaldo = saldo }
             transactions.append(StatementTransaction(date: date, payee: payee, amount: amount, bankCategory: bankCategory))
         }
         return transactions
@@ -92,19 +108,24 @@ public enum StatementImport {
     }
 
     /// Split one CSV line, honoring double-quoted fields ("" = quote).
+    /// Index-based so the character after a closing quote is never
+    /// swallowed (an iterator `next()` peek used to eat the delimiter).
     static func splitCSV(_ line: String, delimiter: Character) -> [String] {
+        let chars = Array(line)
         var fields: [String] = []
         var current = ""
         var inQuotes = false
-        var iterator = line.makeIterator()
-        while let ch = iterator.next() {
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
             if inQuotes {
                 if ch == "\"" {
-                    if let next = iterator.next(), next == "\"" {
+                    if i + 1 < chars.count, chars[i + 1] == "\"" {
                         current.append("\"")
-                    } else {
-                        inQuotes = false
+                        i += 2
+                        continue
                     }
+                    inQuotes = false
                 } else {
                     current.append(ch)
                 }
@@ -116,6 +137,7 @@ public enum StatementImport {
             } else {
                 current.append(ch)
             }
+            i += 1
         }
         fields.append(current)
         return fields
@@ -130,6 +152,29 @@ public enum StatementImport {
             if let d = f.date(from: s) { return d }
         }
         return nil
+    }
+
+    /// Full-precision amount for Saldo comparisons (keeps öre).
+    static func parseSaldo(_ raw: String) -> Double? {
+        var s = raw.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "\u{00A0}", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        guard !s.isEmpty else { return nil }
+        if s.contains(",") && s.contains(".") {
+            if s.lastIndex(of: ",")! > s.lastIndex(of: ".")! {
+                s = s.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+            } else {
+                s = s.replacingOccurrences(of: ",", with: "")
+            }
+        } else if s.contains(",") {
+            s = s.replacingOccurrences(of: ",", with: ".")
+        }
+        return Double(s)
+    }
+
+    private static func isIncomeCategory(_ category: String) -> Bool {
+        let c = category.lowercased().folding(options: [.diacriticInsensitive], locale: nil)
+        return ["lön", "pension", "inkomst", "salary", "income", "overforing fran", "överföring från"].contains { c.contains($0.folding(options: [.diacriticInsensitive], locale: nil)) }
     }
 
     /// "1 234,56" / "-57,00" / "42500.00" / "12,345.67" -> whole kronor.
