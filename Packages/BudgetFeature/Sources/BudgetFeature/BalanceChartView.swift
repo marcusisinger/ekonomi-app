@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import Charts
+import EconomyKit
 
 /// Donut/pie charts, ported from budget-app's BalanceView.
 struct BalanceView: View {
