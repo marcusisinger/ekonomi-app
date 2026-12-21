@@ -248,6 +248,7 @@ struct SubcategoryRow: View {
     private var isReadOnly: Bool { subcategory.source != nil || subcategory.isPaused }
 
     var body: some View {
+        Group {
         if isReadOnly {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -272,29 +273,6 @@ struct SubcategoryRow: View {
                     .foregroundStyle(subcategory.isPaused ? .secondary : .primary)
             }
             .padding(.vertical, 4)
-            .contextMenu {
-                if subcategory.source != nil {
-                    Button(action: { subcategory.source = nil }) {
-                        Label(EconomyLocale.isSwedish ? "Koppla från" : "Unlink", systemImage: "link.badge.minus")
-                    }
-                }
-                if subcategory.source == nil {
-                    if subcategory.paused {
-                        Button(action: { subcategory.paused = false }) {
-                            Label(EconomyLocale.isSwedish ? "Återuppta rad" : "Resume row", systemImage: "play")
-                        }
-                    } else if !subcategory.onParentalLeave {
-                        Button(action: { subcategory.paused = true }) {
-                            Label(EconomyLocale.isSwedish ? "Pausa rad" : "Pause row", systemImage: "pause")
-                        }
-                        if let onDuplicate {
-                            Button(action: onDuplicate) {
-                                Label(EconomyLocale.isSwedish ? "Duplicera" : "Duplicate", systemImage: "plus")
-                            }
-                        }
-                    }
-                }
-            }
         } else {
             HStack(spacing: 12) {
                 TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
@@ -312,6 +290,33 @@ struct SubcategoryRow: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+        }
+        }
+        // One menu for both branches: it used to live only on the
+        // read-only branch, so a normal editable row could never
+        // be paused in the first place.
+        .contextMenu {
+            if subcategory.source != nil {
+                Button(action: { subcategory.source = nil }) {
+                    Label(EconomyLocale.isSwedish ? "Koppla från" : "Unlink", systemImage: "link.badge.minus")
+                }
+            }
+            if subcategory.source == nil {
+                if subcategory.paused {
+                    Button(action: { subcategory.paused = false }) {
+                        Label(EconomyLocale.isSwedish ? "Återuppta rad" : "Resume row", systemImage: "play")
+                    }
+                } else if !subcategory.onParentalLeave {
+                    Button(action: { subcategory.paused = true }) {
+                        Label(EconomyLocale.isSwedish ? "Pausa rad" : "Pause row", systemImage: "pause")
+                    }
+                    if let onDuplicate {
+                        Button(action: onDuplicate) {
+                            Label(EconomyLocale.isSwedish ? "Duplicera" : "Duplicate", systemImage: "plus")
+                        }
+                    }
+                }
+            }
         }
     }
 
