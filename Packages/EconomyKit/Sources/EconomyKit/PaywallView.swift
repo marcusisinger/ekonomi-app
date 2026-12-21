@@ -4,6 +4,8 @@ import SwiftUI
 /// gated taps (second household, linked budget rows, second loan,
 /// per-year interest, F-kassa calendar/planning).
 public struct PaywallView: View {
+    public init() {}
+
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = StoreManager.shared
 
