@@ -81,6 +81,18 @@ final class EkonomiCrashProbeTests: XCTestCase {
         return false
     }
 
+    /// The cell whose row contains a staticText with the given label.
+    /// Tapping a staticText child does not select the row in this app;
+    /// the cell itself must be tapped.
+    private func rowContaining(_ label: String) -> XCUIElement {
+        for cell in app.cells.allElementsBoundByIndex {
+            if cell.descendants(matching: .staticText).matching(NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch.exists {
+                return cell
+            }
+        }
+        return app.cells.firstMatch
+    }
+
     /// Leave a pushed detail view: nav-bar back button when present,
     /// otherwise re-tap the Budget tab (NavigationSplitView on compact
     /// devices shows the primary column again).
@@ -121,8 +133,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
 
         // 1. Open the "Hem" category and delete ALL its subcategories.
-        // Rows report empty cell labels; the category name is a staticText inside.
-        let hem = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
+        let hem = rowContaining("Hem")
         XCTAssertTrue(hem.waitForExistence(timeout: 8), "Hem cell missing")
         hem.tap()
         Thread.sleep(forTimeInterval: 1.0)
@@ -143,7 +154,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
 
         // 2. Open Balans (chart over all expense categories).
         goBack()
-        let balans = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Balans")).firstMatch
+        let balans = rowContaining("Balans")
         if balans.waitForExistence(timeout: 5) {
             balans.tap()
             Thread.sleep(forTimeInterval: 1.0)
@@ -164,7 +175,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
             if intoExisting {
-                let hemRow = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
+                let hemRow = rowContaining("Hem")
                 if hemRow.waitForExistence(timeout: 4) { hemRow.tap() }
             } else {
                 let newCat = app.buttons["Ny kategori"].firstMatch
