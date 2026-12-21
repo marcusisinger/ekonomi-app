@@ -9,6 +9,8 @@ import EconomyKit
 struct SettingsView: View {
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @ObservedObject private var store = StoreManager.shared
+    @State private var showPaywall = false
     @State private var newMemberName = ""
     @State private var newHouseholdName = ""
     @State private var testing: Set<String> = []
@@ -32,6 +34,24 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
+                if store.hasPurchased {
+                    Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
+                } else if store.isTrialActive {
+                    Label(EconomyLocale.isSwedish
+                           ? "Provperiod: \(store.trialDaysRemaining) dagar kvar"
+                           : "Trial: \(store.trialDaysRemaining) days left", systemImage: "clock")
+                    Button(EconomyLocale.isSwedish ? "Köp Pro nu" : "Buy Pro now") { showPaywall = true }
+                } else {
+                    Button(EconomyLocale.isSwedish ? "Lås upp Pro" : "Unlock Pro") { showPaywall = true }
+                }
+                #if DEBUG
+                Toggle(EconomyLocale.isSwedish ? "Debug: Pro" : "Debug: Pro", isOn: Binding(
+                    get: { store.debugPro },
+                    set: { store.debugPro = $0 }))
+                #endif
+            }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
                 Picker("Hushåll", selection: Binding(
@@ -168,6 +188,11 @@ struct SettingsView: View {
     private func addHousehold() {
         let name = newHouseholdName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
+        // Free tier: one household. Additional households are Pro.
+        if householdStore.households.count >= 1 && !store.isPro {
+            showPaywall = true
+            return
+        }
         householdStore.addHousehold(named: name)
         newHouseholdName = ""
     }

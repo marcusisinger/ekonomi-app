@@ -33,6 +33,8 @@ struct LoanEditor: View {
     @State private var isShowingPopover = false
     @State private var newInterestYear: Int = loanReferenceYear
     @State private var newInterestRate: Double = 2.0
+    @State private var showPaywall = false
+    @ObservedObject private var store = StoreManager.shared
 
     private var validInterestYears: [Int] {
         guard loan.years > 0 else { return [] }
@@ -103,6 +105,7 @@ struct LoanEditor: View {
                 
                 PercentSlidingRuler(value: $loan.interest)
             }
+            if store.isPro {
             Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
                 ForEach(sortedOverrideYears, id: \.self) { year in
                     HStack {
@@ -137,6 +140,20 @@ struct LoanEditor: View {
                         }
                         .disabled(!validInterestYears.contains(newInterestYear)
                                   || loan.interestByYear[newInterestYear] != nil)
+                    }
+                }
+            }
+            } else {
+                Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
+                    Button {
+                        showPaywall = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "lock.fill")
+                            Text(EconomyLocale.isSwedish ? "Ränta per år är en Pro-funktion" : "Per-year interest is a Pro feature")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
                     }
                 }
             }
@@ -297,6 +314,7 @@ struct LoanEditor: View {
             .sheet(isPresented: $isPickingSymbol) {
                 SymbolPicker(loan: $loan)
             }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
         //PercentSlidingRuler(value: $loan.interest)
     }
 }

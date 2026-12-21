@@ -58,6 +58,8 @@ struct RootTabView: View {
         }
         return 0
     }()
+    /// `-EkShowPaywall` presents the Pro paywall on launch (screenshots/UI tests).
+    @State private var showPaywall = CommandLine.arguments.contains("-EkShowPaywall")
 
     var body: some View {
         TabView(selection: $selection) {
@@ -74,6 +76,7 @@ struct RootTabView: View {
                 .tabItem { Label("Inställningar", systemImage: "gearshape") }
                 .tag(3)
         }
+        .sheet(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: economy.tabRequest) { tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.
             guard let tab else { return }

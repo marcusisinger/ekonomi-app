@@ -31,9 +31,15 @@ public struct FkassaView: View {
     private let skatteverket = Skatt()
     private let fkassa = Fkassa()
     
-    // Utläsningar från kalendern
+    @ObservedObject private var store = StoreManager.shared
+    @State private var showPaywall = false
+
+    // Utläsningar från kalendern. The calendar is Pro: without it the
+    // pattern falls back to full-time (7 days, 100 % uttag) and the
+    // monthly breakdown is hidden, but the basic max/pattern still works.
     private var plans: [DayPlan] {
-        DayPlans.load(from: plannedDays, calendar: calendar)
+        guard store.isPro else { return [] }
+        return DayPlans.load(from: plannedDays, calendar: calendar)
     }
     private var daysPerWeek: Int {
         DayPlans.daysPerWeek(plans, calendar: calendar)
@@ -66,8 +72,26 @@ public struct FkassaView: View {
         @Bindable var settings = settings
         ScrollView {
                 VStack(spacing: 20) {
-                    // Planeringskalender
-                    planering
+                    // Planeringskalender (Pro)
+                    if store.isPro {
+                        planering
+                    } else {
+                        Button {
+                            showPaywall = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "lock.fill")
+                                Text(EconomyLocale.isSwedish
+                                     ? "Planeringskalender och månadssammanställning är en Pro-funktion"
+                                     : "Planning calendar and monthly breakdown are Pro features")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .padding()
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     
                     // Underlag: vad beräkningen bygger på + föräldralön
                     VStack(alignment: .leading, spacing: 10) {
@@ -110,13 +134,14 @@ public struct FkassaView: View {
                     // Resultat
                     if isCalculated {
                         results
-                        if !monthlyBreakdown.isEmpty {
+                        if store.isPro && !monthlyBreakdown.isEmpty {
                             monthlyCard
                         }
                     }
                 }
                 .padding()
             }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
             .alert(EconomyLocale.isSwedish ? "Kunde inte beräkna" : "Could not calculate", isPresented: $showError) {
                 Button("OK", role: .cancel) {}
             } message: {

@@ -29,6 +29,8 @@ struct LoanList: View {
     @State private var selection: Loan?
     @State var newSelection: Selection?
     @State private var isAddingNewLoan = false
+    @State private var showPaywall = false
+    @ObservedObject private var store = StoreManager.shared
     @State private var newLoan = Loan()
     @ObservedObject private var householdStore = HouseholdStore.shared
 
@@ -136,8 +138,13 @@ struct LoanList: View {
                             .lineLimit(1)
                         Spacer()
                         Button {
-                            newLoan = Loan(size: nil, interest: 3, years: 1)
-                            isAddingNewLoan = true
+                            // Free tier: one loan. Additional loans are Pro.
+                            if loanData.loans.count >= 1 && !store.isPro {
+                                showPaywall = true
+                            } else {
+                                newLoan = Loan(size: nil, interest: 3, years: 1)
+                                isAddingNewLoan = true
+                            }
                         } label: {
                             Image(systemName: "plus")
                                 .font(.title3)
@@ -153,6 +160,7 @@ struct LoanList: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
             .sheet(isPresented: $isAddingNewLoan) {
                 NavigationStack {
                     LoanEditor(loan: $newLoan)

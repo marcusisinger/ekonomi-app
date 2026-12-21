@@ -89,6 +89,8 @@ struct CategoryList: View {
     @State private var newCategory = Category()
     /// Source waiting for a category choice when linking from the + menu.
     @State private var pendingLink: BudgetRowSource?
+    @State private var showPaywall = false
+    @ObservedObject private var store = StoreManager.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
 
     var body: some View {
@@ -181,6 +183,7 @@ struct CategoryList: View {
                         }
                 }
             }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
             .sheet(item: $pendingLink) { source in
                 NavigationStack {
                     LinkCategoryPicker(source: source, economy: economy, categoryData: categoryData) {
@@ -232,15 +235,16 @@ struct CategoryList: View {
             }
 
             Section("Lägg till") {
+                // Linked rows are Pro. Tapping them without Pro opens the paywall.
                 Button {
-                    pendingLink = .loan
+                    if store.isPro { pendingLink = .loan } else { showPaywall = true }
                 } label: {
                     Label("Lånebelopp", systemImage: "house.fill")
                 }
                 .disabled(economy.values.loanPayments.isEmpty)
 
                 Button {
-                    pendingLink = .parentalLeave
+                    if store.isPro { pendingLink = .parentalLeave } else { showPaywall = true }
                 } label: {
                     Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
                 }
