@@ -15,6 +15,9 @@ struct StatementImportView: View {
     @State private var suggestions: [StatementImport.Suggestion] = []
     @State private var selected: Set<String> = []
     @State private var searchText = ""
+    /// Within a confidence section: largest first, or most frequent
+    /// first. Certainty itself stays the section order.
+    @State private var sortByAmount = true
     /// payeeKey -> existing category id, or nil for "new category".
     @State private var categoryChoice: [String: UUID?] = [:]
     @State private var errorMessage: String?
@@ -42,6 +45,12 @@ struct StatementImportView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        Picker(sv ? "Sortera" : "Sort", selection: $sortByAmount) {
+                            Text(sv ? "Belopp" : "Amount").tag(true)
+                            Text(sv ? "Frekvens" : "Frequency").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
                         ForEach(confidenceSections) { section in
                             Section {
                                 ForEach(section.items) { suggestion in
@@ -103,9 +112,10 @@ struct StatementImportView: View {
         }
     }
 
-    /// Suggestions grouped by confidence, most frequent first.
-    /// Empty groups are dropped; the search field filters within
-    /// the groups instead of replacing them.
+    /// Suggestions grouped by confidence (the certainty order).
+    /// Within a group, largest amount first or most frequent first,
+    /// per `sortByAmount`. Empty groups are dropped; the search
+    /// field filters within the groups instead of replacing them.
     private struct ConfidenceSection: Identifiable {
         let id: StatementImport.Suggestion.Confidence
         let title: String
@@ -122,6 +132,10 @@ struct StatementImportView: View {
         func ranked(_ confidence: StatementImport.Suggestion.Confidence, _ title: String) -> ConfidenceSection? {
             let items = filtered.filter { $0.confidence == confidence }
                 .sorted {
+                    if sortByAmount {
+                        if abs($0.amount) != abs($1.amount) { return abs($0.amount) > abs($1.amount) }
+                        return $0.occurrences > $1.occurrences
+                    }
                     if $0.occurrences != $1.occurrences { return $0.occurrences > $1.occurrences }
                     return abs($0.amount) > abs($1.amount)
                 }
