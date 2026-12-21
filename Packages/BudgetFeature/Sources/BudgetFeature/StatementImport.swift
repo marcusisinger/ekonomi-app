@@ -26,6 +26,13 @@ public enum StatementParseError: Error, Equatable {
     case missingColumns
 }
 
+private extension Array where Element == Int {
+    var median: Int? {
+        guard !isEmpty else { return nil }
+        return self[count / 2]
+    }
+}
+
 public enum StatementImport {
 
     // MARK: - Decoding
@@ -34,11 +41,17 @@ public enum StatementImport {
     /// (what many Swedish banks still export, e.g. Nordea), then ISO Latin-1.
     public static func decode(_ data: Data) -> String? {
         if let s = String(data: data, encoding: .utf8) { return stripBOM(s) }
+        #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS)
         // CFStringEncoding.windows1252 == 0x0500, isolatin1 == 0x08000100
         for encoding in [CFStringEncoding(0x0500), CFStringEncoding(0x08000100)] {
             let enc = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
             if let s = String(data: data, encoding: enc) { return stripBOM(s) }
         }
+        #else
+        for enc in [String.Encoding.isoLatin1] {
+            if let s = String(data: data, encoding: enc) { return stripBOM(s) }
+        }
+        #endif
         return nil
     }
 
@@ -54,7 +67,20 @@ public enum StatementImport {
     /// (date / payee / amount, or split debit + credit columns).
     /// Amounts may use decimal comma or dot, thousands separators,
     /// parentheses for negatives, or a trailing minus.
+    public struct ParseReport: Equatable, Sendable {
+        public var transactions: [StatementTransaction]
+        /// Non-empty data rows that could not be turned into a
+        /// transaction (bad date/payee/amount). Extraction continues
+        /// past these — they are reported, never fatal.
+        public var skippedRows: Int
+        public var dataRows: Int
+    }
+
     public static func parse(_ text: String) throws -> [StatementTransaction] {
+        try parseWithReport(text).transactions
+    }
+
+    public static func parseWithReport(_ text: String) throws -> ParseReport {
         let lines = stripBOM(text)
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -70,45 +96,69 @@ public enum StatementImport {
         }
         guard let headerIndex, let mapping else { throw StatementParseError.missingColumns }
 
-        var transactions: [StatementTransaction] = []
-        var previousSaldo: Double?
+        var pending: [(date: Date, payee: String, amount: Int, hadSign: Bool, saldo: Double?, bankCategory: String?)] = []
+        var skippedRows = 0
         for line in lines.dropFirst(headerIndex + 1) {
             let fields = splitCSV(line, delimiter: mapping.delimiter)
-            guard let date = field(fields, mapping.dateIdx).flatMap(parseDate) else { continue }
-            guard let payee = field(fields, mapping.payeeIdx), !payee.isEmpty else { continue }
+            guard let date = field(fields, mapping.dateIdx).flatMap(parseDate) else { skippedRows += 1; continue }
+            guard let payee = field(fields, mapping.payeeIdx), !payee.isEmpty else { skippedRows += 1; continue }
             let bankCategory = mapping.categoryIdx.flatMap { field(fields, $0) }
             // Signed amount: single column, or credit - debit from
             // split columns (both usually exported as positive values).
+            // `hadSign` marks amounts whose sign came from the file
+            // itself — only unsigned amounts get sign inference.
             var signed: Int?
+            var hadSign = true
             if let amountIdx = mapping.amountIdx {
-                signed = field(fields, amountIdx).flatMap(parseAmount)
+                let raw = field(fields, amountIdx)
+                signed = raw.flatMap(parseAmount)
+                hadSign = raw?.contains("-") ?? false || raw?.contains("(") ?? false
             } else if let debitIdx = mapping.debitIdx, let creditIdx = mapping.creditIdx {
                 let debitRaw = field(fields, debitIdx)
                 let creditRaw = field(fields, creditIdx)
-                guard debitRaw != nil || creditRaw != nil else { continue }
+                guard debitRaw != nil || creditRaw != nil else { skippedRows += 1; continue }
                 signed = (creditRaw.flatMap(parseAmount) ?? 0) - (debitRaw.flatMap(parseAmount) ?? 0)
             }
-            guard let amount = signed else { continue }
-            signed = amount
+            guard let amount = signed else { skippedRows += 1; continue }
             let saldo = mapping.saldoIdx.flatMap { field(fields, $0).flatMap(parseSaldo) }
-            // Nordea exports unsigned Belopp; infer the sign from the
-            // Saldo movement (expense = balance went down). Rows that
-            // are already signed keep their sign. First row without a
-            // previous balance falls back to the category heuristic.
-            if signed! >= 0, let saldo, let previousSaldo {
-                signed = saldo >= previousSaldo ? signed : -signed!
-            } else if signed! >= 0, saldo != nil, previousSaldo == nil, let bankCategory, !isIncomeCategory(bankCategory) {
-                signed = -signed!
-            }
-            if let saldo { previousSaldo = saldo }
-            transactions.append(StatementTransaction(date: date, payee: payee, amount: signed!, bankCategory: bankCategory))
+            pending.append((date, payee, amount, hadSign, saldo, bankCategory))
         }
-        return transactions
+        // Exports are often newest-first. Sort oldest-first first:
+        // sign inference compares consecutive Saldo values, which
+        // only makes sense in chronological order, and recurrence
+        // detection relies on firstDate < lastDate.
+        pending.sort { $0.date < $1.date }
+        var transactions: [StatementTransaction] = []
+        var previousSaldo: Double?
+        for row in pending {
+            var amount = row.amount
+            // Unsigned amounts (no sign marker in the file) get
+            // their sign from the bank category when available —
+            // saldo movement is unreliable within a day, since
+            // newest-first exports reverse same-day posting
+            // order. Saldo is the fallback when there's no
+            // category, and the first row (no previous balance)
+            // falls back to keeping the amount as written.
+            if !row.hadSign, amount >= 0, let bankCategory = row.bankCategory {
+                if !isIncomeCategory(bankCategory) { amount = -amount }
+            } else if !row.hadSign, amount >= 0, let saldo = row.saldo, let previousSaldo {
+                amount = saldo >= previousSaldo ? amount : -amount
+            }
+            if let saldo = row.saldo { previousSaldo = saldo }
+            transactions.append(StatementTransaction(date: row.date, payee: row.payee, amount: amount, bankCategory: row.bankCategory))
+        }
+        return ParseReport(transactions: transactions,
+                           skippedRows: skippedRows,
+                           dataRows: transactions.count + skippedRows)
     }
 
     public static func parse(_ data: Data) throws -> [StatementTransaction] {
+        try parseWithReport(data).transactions
+    }
+
+    public static func parseWithReport(_ data: Data) throws -> ParseReport {
         guard let text = decode(data) else { throw StatementParseError.empty }
-        return try parse(text)
+        return try parseWithReport(text)
     }
 
     private struct ColumnMapping {
@@ -245,9 +295,9 @@ public enum StatementImport {
         // Drop currency symbols / words, keeping digits and separators.
         s = s.filter { $0.isNumber || $0 == "." || $0 == "," }
         guard !s.isEmpty else { return nil }
-        if s.contains(",") && s.contains(".") {
+        if s.contains(","), s.contains("."), let comma = s.lastIndex(of: ","), let dot = s.lastIndex(of: ".") {
             // Last separator is the decimal one.
-            if s.lastIndex(of: ",")! > s.lastIndex(of: ".")! {
+            if comma > dot {
                 s = s.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
             } else {
                 s = s.replacingOccurrences(of: ",", with: "")
@@ -341,7 +391,16 @@ public enum StatementImport {
         if !singleMonthStatement {
             suggestions += amountDaySuggestions(in: transactions, calendar: calendar, excluding: suggestions)
         }
-        return suggestions.sorted { $0.firstDate < $1.firstDate }
+        let sorted = suggestions.sorted { $0.firstDate < $1.firstDate }
+        // Belt and braces: ids must be unique — ForEach and
+        // Dictionary(uniqueKeysWithValues:) both trap on duplicates.
+        var seen = Set<String>()
+        return sorted.map { suggestion in
+            if seen.insert(suggestion.payeeKey).inserted { return suggestion }
+            var copy = suggestion
+            copy.payeeKey += "-\(seen.count)"
+            return copy
+        }
     }
 
     private static func payeeKey(for payee: String) -> String {
@@ -358,7 +417,7 @@ public enum StatementImport {
         let monthlyGaps = gaps.filter { (20...45).contains($0) }
         let monthly = Double(monthlyGaps.count) >= Double(gaps.count) * 0.5
         let daysOfMonth = items.map { calendar.component(.day, from: $0.date) }
-        let sameDay = !daysOfMonth.isEmpty && daysOfMonth.max()! - daysOfMonth.min()! <= 3
+        let sameDay = daysOfMonth.count > 1 && (daysOfMonth.max() ?? 0) - (daysOfMonth.min() ?? 0) <= 3
         let withGap = !monthly && gaps.allSatisfy { (20...62).contains($0) } && sameDay
         return (monthly, withGap)
     }
@@ -366,7 +425,8 @@ public enum StatementImport {
     private static func confidenceFor(items: [StatementTransaction], monthlyWithGap: Bool) -> Suggestion.Confidence {
         if monthlyWithGap { return .medium }
         let amounts = items.map(\.amount).sorted()
-        let spread = amounts.last! - amounts.first!
+        guard let first = amounts.first, let last = amounts.last else { return .medium }
+        let spread = last - first
         return spread <= max(10, abs(amounts[amounts.count / 2]) / 20) ? .high : .medium
     }
 
@@ -389,8 +449,8 @@ public enum StatementImport {
         // Merge day buckets whose days differ by <= 3, smallest first.
         var merged: [[StatementTransaction]] = []
         for day in byDay.keys.sorted() {
-            if let last = merged.last, day - calendar.component(.day, from: last.first!.date) <= 3 {
-                merged[merged.count - 1].append(contentsOf: byDay[day]!)
+            if let last = merged.last, let firstItem = last.first, day - calendar.component(.day, from: firstItem.date) <= 3 {
+                merged[merged.count - 1].append(contentsOf: byDay[day] ?? [])
             } else {
                 merged.append(byDay[day] ?? [])
             }
@@ -407,13 +467,15 @@ public enum StatementImport {
                     let (isMonthly, isMonthlyWithGap) = monthlyPattern(items, calendar: calendar)
                     guard isMonthly || isMonthlyWithGap else { return }
                     let amounts = items.map(\.amount).sorted()
-                    let median = amounts[amounts.count / 2]
+                    guard let median = amounts.median, let firstItem = items.first else { return }
                     // Prefer the most common payee as display name; if
                     // all payees are identical the payee pass would
                     // already have found it, so this is a mixed-payee
                     // cluster — label it by amount and day.
                     let display = mostCommonPayee(in: items) ?? "\(abs(median)) kr"
-                    let key = "AMOUNT-\(abs(median))-DOM\(calendar.component(.day, from: items.first!.date))"
+                    // Signed median: +625 and -625 on the same day are
+                    // different suggestions and must not share an id.
+                    let key = "AMOUNT-\(median)-DOM\(calendar.component(.day, from: firstItem.date))"
                     results.append(makeSuggestion(key: key, display: display, items: items,
                                                   singleOccurrence: false,
                                                   confidence: confidenceFor(items: items, monthlyWithGap: isMonthlyWithGap && !isMonthly)))
@@ -451,14 +513,19 @@ public enum StatementImport {
         var counts: [String: Int] = [:]
         for item in items { if let c = item.bankCategory { counts[c, default: 0] += 1 } }
         let bankCategory = counts.max(by: { $0.value < $1.value })?.key
+        guard let firstItem = items.first, let lastItem = items.last else {
+            return Suggestion(payee: display, payeeKey: key, amount: 0, isIncome: true,
+                              occurrences: 0, firstDate: Date(), lastDate: Date(),
+                              bankCategory: nil, singleOccurrence: singleOccurrence, confidence: confidence)
+        }
         return Suggestion(
             payee: display,
             payeeKey: key,
             amount: median,
             isIncome: median >= 0,
             occurrences: items.count,
-            firstDate: items.first!.date,
-            lastDate: items.last!.date,
+            firstDate: firstItem.date,
+            lastDate: lastItem.date,
             bankCategory: bankCategory,
             singleOccurrence: singleOccurrence,
             confidence: confidence)

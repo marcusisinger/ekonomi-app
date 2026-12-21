@@ -17,6 +17,7 @@ struct StatementImportView: View {
     /// payeeKey -> existing category id, or nil for "new category".
     @State private var categoryChoice: [String: UUID?] = [:]
     @State private var errorMessage: String?
+    @State private var parseSummary: String?
     @State private var didApply = false
 
     private var sv: Bool { EconomyLocale.isSwedish }
@@ -35,6 +36,11 @@ struct StatementImportView: View {
                     .padding()
                 } else {
                     List {
+                        if let parseSummary {
+                            Text(parseSummary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                         ForEach(suggestions) { suggestion in
                             SuggestionRow(
                                 suggestion: suggestion,
@@ -92,8 +98,16 @@ struct StatementImportView: View {
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            let parsed = try StatementImport.parse(data)
-            let found = StatementImport.detectRecurring(in: parsed)
+            let report = try StatementImport.parseWithReport(data)
+            guard !report.transactions.isEmpty else {
+                errorMessage = sv ? "Filen innehåller inga rader som kunde tolkas." : "The file contained no rows that could be read."
+                return
+            }
+            parseSummary = report.dataRows > 0
+                ? (sv ? "Hittade \(report.transactions.count) av \(report.dataRows) rader\(report.skippedRows > 0 ? " (\(report.skippedRows) hoppades över)" : "")"
+                       : "Read \(report.transactions.count) of \(report.dataRows) rows\(report.skippedRows > 0 ? " (\(report.skippedRows) skipped)" : "")")
+                : nil
+            let found = StatementImport.detectRecurring(in: report.transactions)
             guard !found.isEmpty else {
                 errorMessage = sv ? "Inga återkommande poster hittades i filen." : "No recurring payees were found in the file."
                 return
@@ -103,7 +117,11 @@ struct StatementImportView: View {
                 return lhs.payee.localizedCaseInsensitiveCompare(rhs.payee) == .orderedAscending
             }
             selected = Set(suggestions.filter { $0.confidence != .low }.map(\.id))
-            categoryChoice = Dictionary(uniqueKeysWithValues: suggestions.map { ($0.id, nil as UUID?) })
+            // reduce, not Dictionary(uniqueKeysWithValues:) — a
+            // duplicate id must never crash the import.
+            categoryChoice = suggestions.reduce(into: [String: UUID?]()) { dict, suggestion in
+                dict[suggestion.id] = nil
+            }
             errorMessage = nil
         } catch {
             errorMessage = sv ? "Filen verkar inte vara ett kontoutdrag i CSV-format." : "The file does not look like a CSV bank statement."

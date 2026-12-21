@@ -168,4 +168,46 @@ final class StatementImportTests: XCTestCase {
         XCTAssertEqual(suggestions.count, 3)
         XCTAssertTrue(suggestions.contains { $0.payeeKey == "HYRESVARDEN AB" && $0.amount == -8500 })
     }
+
+    // MARK: - Crash regression: real newest-first signed export
+    // Duplicate suggestion ids trapped Dictionary(uniqueKeysWithValues:)
+    // in the import view. Signed amounts must be trusted as-is even
+    // when the file is newest-first.
+
+    func testNewestFirstSignedFileKeepsSignsAndUniqueIDs() throws {
+        let csv = """
+        Datum;Kategori;Text;Belopp;Saldo
+        2025-03-19;Övriga inkomster;BARNBDR;625,00;5 683,24
+        2025-03-19;Övriga inkomster;BARNBDR;625,00;5 058,24
+        2025-03-19;Övriga inkomster;KOSTNAD;625,00;4 433,24
+        2025-02-19;Övriga inkomster;BARNBDR;625,00;3 000,00
+        2025-02-19;Övriga inkomster;KOSTNAD;625,00;2 375,00
+        2025-01-19;Övriga inkomster;BARNBDR;625,00;1 500,00
+        2025-01-19;Övriga inkomster;KOSTNAD;625,00;875,00
+        """
+        let tx = try StatementImport.parse(csv)
+        XCTAssertEqual(tx.count, 7)
+        // Oldest first, and income stays positive.
+        XCTAssertEqual(tx.first?.amount, 625)
+        XCTAssertEqual(tx.filter { $0.payee == "BARNBDR" }.count, 4)
+        XCTAssertTrue(tx.filter { $0.payee == "BARNBDR" }.allSatisfy { $0.amount == 625 })
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        let ids = suggestions.map(\.id)
+        XCTAssertEqual(Set(ids).count, ids.count, "suggestion ids must be unique")
+    }
+
+    func testParseWithReportCountsSkippedRows() throws {
+        let csv = """
+        Datum;Text;Belopp
+        2025-01-15;HYRESVÄRDEN;-8500,00
+        not-a-date;BROKEN;-100,00
+        2025-02-15;HYRESVÄRDEN;-8500,00
+        2025-03-15;HYRESVÄRDEN;not-an-amount
+        2025-03-15;HYRESVÄRDEN;-8500,00
+        """
+        let report = try StatementImport.parseWithReport(csv)
+        XCTAssertEqual(report.transactions.count, 3)
+        XCTAssertEqual(report.skippedRows, 2)
+        XCTAssertEqual(report.dataRows, 5)
+    }
 }
