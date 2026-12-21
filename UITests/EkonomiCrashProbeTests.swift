@@ -49,12 +49,21 @@ final class EkonomiCrashProbeTests: XCTestCase {
     private func tapMenuItem(_ name: String, timeout: TimeInterval = 5) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
-                          app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
-                if query.exists { query.tap(); return true }
+            let candidates: [(String, XCUIElement)] = [
+                ("exact-button", app.buttons[name].firstMatch),
+                ("menuItem", app.menuItems[name].firstMatch),
+                ("contains-button", app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch),
+            ]
+            for (kind, query) in candidates {
+                if query.exists {
+                    print("DEBUG tapMenuItem(\(name)) matched via \(kind), frame=\(query.frame)")
+                    query.tap()
+                    return true
+                }
             }
             Thread.sleep(forTimeInterval: 0.2)
         }
+        print("DEBUG tapMenuItem(\(name)) timed out")
         return false
     }
 
@@ -66,14 +75,15 @@ final class EkonomiCrashProbeTests: XCTestCase {
     @discardableResult
     private func tapAddMenuItem(_ name: String) -> Bool {
         let menu = app.buttons["budget-add-menu"]
-        for _ in 0..<3 {
+        for attempt in 0..<3 {
             if !menu.exists {
                 for _ in 0..<3 {
                     (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
                     Thread.sleep(forTimeInterval: 0.3)
                 }
             }
-            guard menu.waitForExistence(timeout: 5) else { continue }
+            guard menu.waitForExistence(timeout: 5) else { print("DEBUG attempt \(attempt): menu missing"); continue }
+            print("DEBUG attempt \(attempt): tapping menu frame=\(menu.frame)")
             menu.tap()
             Thread.sleep(forTimeInterval: 0.5)
             if tapMenuItem(name, timeout: 3) { return true }
