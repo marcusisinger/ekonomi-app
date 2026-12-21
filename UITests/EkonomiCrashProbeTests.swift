@@ -41,6 +41,20 @@ final class EkonomiCrashProbeTests: XCTestCase {
         alive("tap tab \(name)")
     }
 
+    /// Leave a pushed detail view: nav-bar back button when present,
+    /// otherwise re-tap the Budget tab (NavigationSplitView on compact
+    /// devices shows the primary column again).
+    private func goBack() {
+        let back = app.navigationBars.buttons.firstMatch
+        if back.waitForExistence(timeout: 2) {
+            back.tap()
+        } else {
+            tapTab("Budget")
+        }
+        Thread.sleep(forTimeInterval: 0.8)
+        alive("goBack")
+    }
+
     /// Swipe-delete every swipeable row in the current list until none can
     /// be swiped anymore (or attempts run out).
     private func swipeDeleteAllRows(maxAttempts: Int = 8) {
@@ -81,16 +95,14 @@ final class EkonomiCrashProbeTests: XCTestCase {
         alive("add subcategory back")
 
         // 2. Open Balans (chart over all expense categories).
-        app.navigationBars.buttons.firstMatch.tap() // back
-        Thread.sleep(forTimeInterval: 0.8)
+        goBack()
         let balans = app.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Balans")).firstMatch
         if balans.waitForExistence(timeout: 5) {
             balans.tap()
             Thread.sleep(forTimeInterval: 1.0)
             alive("open Balans")
             snap("probe-03-balans")
-            app.navigationBars.buttons.firstMatch.tap() // back
-            Thread.sleep(forTimeInterval: 0.8)
+            goBack()
         }
 
         // 3. Link first loan as new category, then second loan into "Hem".
