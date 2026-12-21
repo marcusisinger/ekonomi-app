@@ -42,32 +42,40 @@ final class EkonomiCrashProbeTests: XCTestCase {
     }
 
     /// SwiftUI Menu items surface as buttons (not menuItems) in the
-    /// accessibility hierarchy here — try buttons first, menuItems second.
+    /// accessibility hierarchy here. Poll instead of blocking per query:
+    /// a waitForExistence on a type that never appears burns the whole
+    /// timeout and the menu can close in between.
     @discardableResult
     private func tapMenuItem(_ name: String, timeout: TimeInterval = 5) -> Bool {
-        for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch] {
-            if query.waitForExistence(timeout: timeout) {
-                query.tap()
-                return true
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
+                          app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
+                if query.exists { query.tap(); return true }
             }
+            Thread.sleep(forTimeInterval: 0.2)
         }
         return false
     }
 
-    /// Scroll the Budget list to the top so the + button is on screen,
-    /// open the add menu, and tap the named item. Retries a few times:
-    /// menu taps on the simulator are flaky right after navigation.
+    /// Open the add menu and tap the named item. The + button lives in a
+    /// safeAreaInset, so it stays on screen regardless of scroll — only
+    /// scroll back to the top if it is missing (e.g. still on a detail
+    /// view after navigation). Retries a few times: menu taps on the
+    /// simulator are flaky right after navigation.
     @discardableResult
     private func tapAddMenuItem(_ name: String) -> Bool {
+        let menu = app.buttons["budget-add-menu"]
         for _ in 0..<3 {
-            for _ in 0..<3 {
-                (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
-                Thread.sleep(forTimeInterval: 0.3)
+            if !menu.exists {
+                for _ in 0..<3 {
+                    (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
+                    Thread.sleep(forTimeInterval: 0.3)
+                }
             }
-            let menu = app.buttons["budget-add-menu"]
             guard menu.waitForExistence(timeout: 5) else { continue }
             menu.tap()
-            Thread.sleep(forTimeInterval: 0.8)
+            Thread.sleep(forTimeInterval: 0.5)
             if tapMenuItem(name, timeout: 3) { return true }
         }
         return false
@@ -84,6 +92,12 @@ final class EkonomiCrashProbeTests: XCTestCase {
             tapTab("Budget")
         }
         Thread.sleep(forTimeInterval: 0.8)
+        // If the back tap hit the wrong button (or the detail is sticky),
+        // fall back to re-tapping the Budget tab so the list is showing.
+        if !app.buttons["budget-add-menu"].exists {
+            tapTab("Budget")
+            Thread.sleep(forTimeInterval: 0.5)
+        }
         alive("goBack")
     }
 
