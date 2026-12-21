@@ -289,7 +289,9 @@ struct SubcategoryRow: View {
                     .focused(focusedSub, equals: subcategory)
                     .fontWeight(.bold)
                     .multilineTextAlignment(.trailing)
+                    #if canImport(UIKit)
                     .keyboardType(.numberPad)
+                    #endif
                     .frame(width: 84)
                 // Suffix label: "kr" as the field placeholder only shows
                 // when empty, so a filled field needs the unit beside it.
@@ -362,7 +364,7 @@ struct CategoryEditor: View {
                             .imageScale(.large)
                             .foregroundColor(Color(category.color))
                             .padding(8)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(EconomyLocale.isSwedish ? "Byt ikon" : "Change icon")
