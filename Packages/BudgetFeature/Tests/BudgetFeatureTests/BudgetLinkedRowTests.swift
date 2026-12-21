@@ -43,9 +43,8 @@ final class BudgetLinkedRowTests: XCTestCase {
 
     func testLinkedRowSurvivesCodableRoundTrip() throws {
         let linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
-        let data = try JSONEncoder().encode([linked])
-        let decoded = try JSONDecoder().decode([Category].self, from: data)
-        let decodedCategory = try XCTUnwrap(decoded.first)
+        let data = try JSONEncoder().encode(linked)
+        let decodedCategory: Category = try JSONDecoder().decode(Category.self, from: data)
         XCTAssert(decodedCategory.source == .parentalLeave)
         XCTAssertEqual(decodedCategory.sum, 22_000)
     }
