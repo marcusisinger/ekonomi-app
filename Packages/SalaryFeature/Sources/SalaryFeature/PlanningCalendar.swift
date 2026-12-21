@@ -3,11 +3,39 @@ import SwiftUI
 import EconomyKit
 
 struct PlanningCalendar: View {
-    @AppStorage("plannedDays") private var plannedDays = ""
     private let calendar = Calendar(identifier: .iso8601)
-    
+
     /// Helt dagsbelopp (100 %) från senaste beräkningen (nil = inte beräknad)
     var dagslön: Int? = nil
+    /// The plan belongs to one household member. Each member gets their own
+    /// stored plan; `nil` (previews, no member picked) uses the legacy key.
+    var memberID: UUID? = nil
+
+    private var plannedDaysKey: String {
+        memberID.map { "plannedDays.\($0.uuidString)" } ?? "plannedDays"
+    }
+
+    private var plannedDays: String {
+        if let memberID {
+            let key = "plannedDays.\(memberID.uuidString)"
+            if let value = UserDefaults.standard.string(forKey: key) { return value }
+            // One-time migration: the pre-person plan belongs to the
+            // first member who opens the calendar.
+            let legacy = UserDefaults.standard.string(forKey: "plannedDays") ?? ""
+            if !legacy.isEmpty {
+                UserDefaults.standard.set(legacy, forKey: key)
+                UserDefaults.standard.removeObject(forKey: "plannedDays")
+            }
+            return legacy
+        }
+        return UserDefaults.standard.string(forKey: "plannedDays") ?? ""
+    }
+
+    /// Non-mutating writer (a computed-property setter would require
+    /// `mutating` at every call site in this struct).
+    private func setPlannedDays(_ value: String) {
+        UserDefaults.standard.set(value, forKey: plannedDaysKey)
+    }
     
     @State private var selectedDate: Date = Date()
     @State private var weekdayPattern: Set<Int> = [] // kalender-veckodagar: 1=sön ... 7=lör
@@ -217,7 +245,7 @@ struct PlanningCalendar: View {
             }
             
             if dagslön == nil {
-                Text(EconomyLocale.isSwedish ? "Tryck \"Beräkna\" för att se uppskattad utbetalning" : "Tap \"Calculate\" to see the estimated payout")
+                Text(EconomyLocale.isSwedish ? "Beräknar automatiskt när underlaget finns" : "Calculates automatically once the basis is set")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -334,7 +362,7 @@ struct PlanningCalendar: View {
             return
         }
         byDate[date] = next
-        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+        setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
     /// Totalt uttag i procentenheter (en dag på 100 % = 100, på 50 % = 50)
@@ -356,13 +384,13 @@ struct PlanningCalendar: View {
             byDate[date] = level
             total += level
         }
-        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+        setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
     private func clearMonth() {
         var byDate = planByDate
         byDate = byDate.filter { !calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
-        plannedDays = DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar)
+        setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
     private func dayDate(day: Int) -> Date? {

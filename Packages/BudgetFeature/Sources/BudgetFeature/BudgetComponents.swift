@@ -190,22 +190,33 @@ struct CategoryRow: View {
                         // empty subcategory name and shows no subheading
                         // instead of a duplicated or blank line.
                         let activeNames = category.subcategories
-                            .filter { !$0.onParentalLeave && !$0.name.isEmpty }
+                            .filter { !$0.isPaused && !$0.name.isEmpty }
                             .map(\.name)
                         if !activeNames.isEmpty {
                             Text(activeNames.joined(separator: ", "))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        // Salary paused by a parental-leave link: still listed,
-                        // but marked so the missing amount is not a surprise.
-                        let pausedNames = category.subcategories
+                        // Paused rows: still listed, but marked so the
+                        // missing amount is not a surprise.
+                        let leaveNames = category.subcategories
                             .filter { $0.onParentalLeave && !$0.name.isEmpty }
                             .map(\.name)
-                        if !pausedNames.isEmpty {
+                        if !leaveNames.isEmpty {
                             Text(EconomyLocale.isSwedish
-                                 ? "\(pausedNames.joined(separator: ", ")) — föräldrapenning"
-                                 : "\(pausedNames.joined(separator: ", ")) — on parental leave")
+                                 ? "\(leaveNames.joined(separator: ", ")) — föräldrapenning"
+                                 : "\(leaveNames.joined(separator: ", ")) — on parental leave")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .italic()
+                        }
+                        let manualPausedNames = category.subcategories
+                            .filter { $0.paused && !$0.onParentalLeave && !$0.name.isEmpty }
+                            .map(\.name)
+                        if !manualPausedNames.isEmpty {
+                            Text(EconomyLocale.isSwedish
+                                 ? "\(manualPausedNames.joined(separator: ", ")) — pausad"
+                                 : "\(manualPausedNames.joined(separator: ", ")) — paused")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .italic()
@@ -229,11 +240,12 @@ struct CategoryRow: View {
 struct SubcategoryRow: View {
     @Binding var subcategory: Subcategory
     var focusedSub: FocusState<Subcategory?>.Binding
+    var onDuplicate: (() -> Void)? = nil
 
     /// Linked rows follow the shared store and paused salary rows keep their
     /// stored amount: neither is hand-editable here (the value would be
     /// overwritten by the next sync), so they render read-only instead.
-    private var isReadOnly: Bool { subcategory.source != nil || subcategory.onParentalLeave }
+    private var isReadOnly: Bool { subcategory.source != nil || subcategory.isPaused }
 
     var body: some View {
         if isReadOnly {
@@ -241,7 +253,7 @@ struct SubcategoryRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(subcategory.name.isEmpty ? "—" : subcategory.name)
                         .fontWeight(.medium)
-                        .foregroundStyle(subcategory.onParentalLeave ? .secondary : .primary)
+                        .foregroundStyle(subcategory.isPaused ? .secondary : .primary)
                         .lineLimit(1)
                     Text(subtitle)
                         .font(.caption)
@@ -257,9 +269,32 @@ struct SubcategoryRow: View {
                 }
                 Text("\(EconomyLocale.kr(subcategory.value)) kr")
                     .fontWeight(.bold)
-                    .foregroundStyle(subcategory.onParentalLeave ? .secondary : .primary)
+                    .foregroundStyle(subcategory.isPaused ? .secondary : .primary)
             }
             .padding(.vertical, 4)
+            .contextMenu {
+                if subcategory.source != nil {
+                    Button(action: { subcategory.source = nil }) {
+                        Label(EconomyLocale.isSwedish ? "Koppla från" : "Unlink", systemImage: "link.badge.minus")
+                    }
+                }
+                if subcategory.source == nil {
+                    if subcategory.paused {
+                        Button(action: { subcategory.paused = false }) {
+                            Label(EconomyLocale.isSwedish ? "Återuppta rad" : "Resume row", systemImage: "play")
+                        }
+                    } else if !subcategory.onParentalLeave {
+                        Button(action: { subcategory.paused = true }) {
+                            Label(EconomyLocale.isSwedish ? "Pausa rad" : "Pause row", systemImage: "pause")
+                        }
+                        if let onDuplicate {
+                            Button(action: onDuplicate) {
+                                Label(EconomyLocale.isSwedish ? "Duplicera" : "Duplicate", systemImage: "plus")
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             HStack(spacing: 12) {
                 TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
@@ -284,6 +319,9 @@ struct SubcategoryRow: View {
         if subcategory.onParentalLeave {
             return EconomyLocale.isSwedish ? "Pausad — föräldrapenning" : "Paused — parental leave"
         }
+        if subcategory.paused {
+            return EconomyLocale.isSwedish ? "Pausad — räknas inte med" : "Paused — not counted"
+        }
         if let source = subcategory.source {
             return source.sourceLabel
         }
@@ -295,9 +333,11 @@ struct SubcategoryRow: View {
 
 struct CategoryEditor: View {
     @Binding var category: Category
+    var onDeleteCategory: (() -> Void)? = nil
 
     @FocusState var focusedSubcategory: Subcategory?
     @State private var isPickingSymbol = false
+    @State private var confirmDeleteCategory = false
 
     var body: some View {
         List {
@@ -338,8 +378,10 @@ struct CategoryEditor: View {
             }
 
             Section {
-                ForEach($category.subcategories) { $item in
-                    SubcategoryRow(subcategory: $item, focusedSub: $focusedSubcategory)
+                ForEach(category.subcategories.indices, id: \.self) { index in
+                    SubcategoryRow(subcategory: $category.subcategories[index], focusedSub: $focusedSubcategory, onDuplicate: {
+                        category.subcategories.insert(duplicating(category.subcategories[index]), at: index + 1)
+                    })
                 }
                 .onDelete(perform: { indexSet in
                     category.subcategories.remove(atOffsets: indexSet)
@@ -370,6 +412,22 @@ struct CategoryEditor: View {
                 Section(EconomyLocale.isSwedish ? "Fördelning" : "Breakdown") {
                     BalanceView(category: category, categories: nil)
                         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                }
+            }
+
+            if onDeleteCategory != nil {
+                Section {
+                    Button(role: .destructive) {
+                        confirmDeleteCategory = true
+                    } label: {
+                        Text(EconomyLocale.isSwedish ? "Ta bort kategori" : "Delete category")
+                    }
+                }
+                .confirmationDialog(EconomyLocale.isSwedish ? "Ta bort kategorin?" : "Delete category?", isPresented: $confirmDeleteCategory) {
+                    Button(EconomyLocale.isSwedish ? "Ta bort" : "Delete", role: .destructive) { onDeleteCategory?() }
+                    Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+                } message: {
+                    Text(EconomyLocale.isSwedish ? "Kategorin och dess rader tas bort. Länkade rader kan läggas till igen." : "The category and its rows are removed. Linked rows can be added again.")
                 }
             }
         }

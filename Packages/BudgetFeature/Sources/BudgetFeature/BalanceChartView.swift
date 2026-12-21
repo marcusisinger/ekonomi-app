@@ -57,8 +57,8 @@ struct BalanceView: View {
             }
         }
 
-        if let subcats = category?.subcategories.filter({ !$0.onParentalLeave && !$0.name.isEmpty && $0.value != 0 }),
-           let sum = category?.sum, !subcats.isEmpty, sum != 0 {
+        if let subcats = category?.subcategories.filter({ !$0.isPaused && !$0.name.isEmpty && $0.value != 0 }),
+           let sum = category?.sum, subcats.count > 1, sum != 0 {
             // Donut + custom legend: name, share and amount per row.
             // (No in-chart title — the navigation bar already shows it.)
             let names = subcats.map(\.name)

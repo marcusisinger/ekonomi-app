@@ -51,8 +51,15 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     /// link exists for them: the stored amount is kept but excluded from the
     /// category sum until the link is removed. Missing in older saved data.
     public var onParentalLeave: Bool = false
+    /// Manually paused by the user (any row, any category): the amount is
+    /// kept stored but excluded from sums and the chart until resumed.
+    /// Missing in older saved data, which decodes as false.
+    public var paused: Bool = false
 
-    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil, part: BudgetRowPart? = nil, onParentalLeave: Bool = false) {
+    /// Effective pause: automatic (parental leave) or manual.
+    public var isPaused: Bool { onParentalLeave || paused }
+
+    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil, part: BudgetRowPart? = nil, onParentalLeave: Bool = false, paused: Bool = false) {
         self.id = id
         self.name = name
         self.value = value
@@ -61,6 +68,7 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
         self.sourcePersonID = sourcePersonID
         self.part = part
         self.onParentalLeave = onParentalLeave
+        self.paused = paused
     }
 }
 
@@ -101,10 +109,10 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
     }
 
     /// Expenses sum to a negative number, income to a positive one.
-    /// Salary rows paused by a parental-leave link (`onParentalLeave`) are
-    /// excluded — the amount stays stored but does not count.
+    /// Paused rows (`onParentalLeave` or manual `paused`) are excluded —
+    /// the amount stays stored but does not count.
     public var sum: Int {
-        let counted = subcategories.filter { !$0.onParentalLeave }
+        let counted = subcategories.filter { !$0.isPaused }
         switch categoryType {
         case .expense:
             return counted.reduce(0) { $0 - $1.value }
@@ -267,7 +275,22 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
         }
         return ids
     })
-    guard !linkedPersonIDs.isEmpty else {
+    // Pause names from two sources: the published store (by member id)
+    // and the leave rows themselves ("Föräldrapenning — Eléni"), so a
+    // freshly added link pauses the salary immediately even before the
+    // store republishes. Manual `paused` flags are never touched here.
+    var leaveNames = values.parentalLeaveByPerson
+        .filter { linkedPersonIDs.contains($0.id) }
+        .map(\.name)
+    for category in categories {
+        if category.source == .parentalLeave, let suffix = personSuffix(of: category.title) {
+            leaveNames.append(suffix)
+        }
+        for sub in category.subcategories where sub.source == .parentalLeave {
+            if let suffix = personSuffix(of: sub.name) { leaveNames.append(suffix) }
+        }
+    }
+    guard !leaveNames.isEmpty else {
         // No leave links: clear any stale flags from a removed link.
         return categories.map { category in
             guard category.subcategories.contains(where: \.onParentalLeave) else { return category }
@@ -278,9 +301,6 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
             return updated
         }
     }
-    let leaveNames = values.parentalLeaveByPerson
-        .filter { linkedPersonIDs.contains($0.id) }
-        .map(\.name)
     return categories.map { category in
         guard category.categoryType == .income, category.source == nil else { return category }
         var updated = category
@@ -298,6 +318,35 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
         }
         return changed ? updated : category
     }
+}
+
+/// The person part of a linked leave title ("Föräldrapenning — Eléni").
+private func personSuffix(of title: String) -> String? {
+    let parts = title.components(separatedBy: " \u{2014} ")
+    guard parts.count == 2 else { return nil }
+    return parts[1]
+}
+
+/// A copy of a row for the editor's Duplicate action: new identity, same
+/// data, marked as a copy in the name.
+public func duplicating(_ sub: Subcategory) -> Subcategory {
+    var copy = sub
+    copy.id = UUID()
+    copy.name += EconomyLocale.isSwedish ? " (kopia)" : " (copy)"
+    return copy
+}
+
+/// Drops blank placeholder rows (no name, 0 kr, unlinked) left behind when
+/// adding a row and backing out. Keeps at least one row so the editor
+/// always has something to edit.
+public func removingBlankSubcategories(_ category: Category) -> Category {
+    var updated = category
+    let kept = updated.subcategories.filter {
+        !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || $0.value != 0 || $0.source != nil
+    }
+    updated.subcategories = kept.isEmpty ? [Subcategory(name: "", value: 0)] : kept
+    return updated
 }
 
 /// Breaks any live salary link: salary is decoupled-only (added from the

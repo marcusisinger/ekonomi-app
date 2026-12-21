@@ -84,4 +84,40 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(CategoryType.expense.name, "Utgift")
         XCTAssertEqual(CategoryType.allCases.count, 2)
     }
+
+    func testPausedRowExcludedFromSumButKept() {
+        var category = Category(title: "Inkomst",
+                                subcategories: [Subcategory(name: "Lön", value: 28000),
+                                                Subcategory(name: "Bidrag", value: 1500, paused: true)],
+                                categoryType: .income)
+        XCTAssertEqual(category.sum, 28000)
+        XCTAssertEqual(category.subcategories.count, 2)
+        category.subcategories[1].paused = false
+        XCTAssertEqual(category.sum, 29500)
+    }
+
+    func testDuplicatingKeepsDataNewIdentity() {
+        let original = Subcategory(name: "Lön", value: 28000)
+        let copy = duplicating(original)
+        XCTAssertNotEqual(copy.id, original.id)
+        XCTAssertEqual(copy.value, 28000)
+        XCTAssertTrue(copy.name.hasPrefix("Lön"))
+        XCTAssertNotEqual(copy.name, original.name)
+    }
+
+    func testRemovingBlankSubcategoriesKeepsRealRowsAndOneBlank() {
+        let category = Category(title: "Hem",
+                                subcategories: [Subcategory(name: "El", value: 1500),
+                                                Subcategory(name: "", value: 0)],
+                                categoryType: .expense)
+        XCTAssertEqual(removingBlankSubcategories(category).subcategories.count, 1)
+        let onlyBlank = Category(title: "Hem",
+                                 subcategories: [Subcategory(name: "", value: 0)],
+                                 categoryType: .expense)
+        XCTAssertEqual(removingBlankSubcategories(onlyBlank).subcategories.count, 1)
+        let zeroNamed = Category(title: "Hem",
+                                 subcategories: [Subcategory(name: "El", value: 0)],
+                                 categoryType: .expense)
+        XCTAssertEqual(removingBlankSubcategories(zeroNamed).subcategories.count, 1)
+    }
 }

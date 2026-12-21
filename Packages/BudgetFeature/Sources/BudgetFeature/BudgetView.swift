@@ -33,6 +33,12 @@ public struct BudgetView: View {
                 publishBalance()
             }
             .onChange(of: categoryData.categories) {
+                // Adding/removing a parental-leave link must pause/unpause
+                // the person's salary right away, not only on relaunch or
+                // the next store publish. Suppression is idempotent, so
+                // assigning its result cannot loop.
+                let suppressed = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
+                if suppressed != categoryData.categories { categoryData.categories = suppressed }
                 categoryData.save()
                 publishBalance()
             }
@@ -194,7 +200,7 @@ struct CategoryList: View {
                             }
                             ToolbarItem {
                                 Button {
-                                    categoryData.add(newCategory)
+                                    categoryData.add(removingBlankSubcategories(newCategory))
                                     isAddingNewCategory = false
                                 } label: {
                                     Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
@@ -227,7 +233,14 @@ struct CategoryList: View {
             case .category(let id):
                 if let category = categoryData.categories.first(where: { $0.id == id }) {
                     if let categoryBinding = categoryData.getBindingToCategory(category) {
-                        CategoryEditor(category: categoryBinding)
+                        CategoryEditor(category: categoryBinding, onDeleteCategory: {
+                            newSelection = nil
+                            categoryData.remove(category)
+                            // Removing a parental-leave link must
+                            // immediately un-pause that person's salary.
+                            let restored = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
+                            if restored != categoryData.categories { categoryData.categories = restored }
+                        })
                     }
                 }
             default:

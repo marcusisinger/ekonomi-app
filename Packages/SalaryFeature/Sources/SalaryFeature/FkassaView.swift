@@ -14,13 +14,36 @@ public struct FkassaView: View {
     /// The member comes from the shared top-bar pick (HouseholdStore).
     private var selectedMember: HouseholdMember? { householdStore.selectedMember }
 
-    // Kalenderns plan (samma nyckel som PlanningCalendar)
-    @AppStorage("plannedDays") private var plannedDays = ""
+    // Kalenderns plan (samma nyckel som PlanningCalendar), per person.
     private let calendar = Calendar(identifier: .iso8601)
+
+    private var plannedDays: String {
+        if let id = selectedMember?.id {
+            let key = "plannedDays.\(id.uuidString)"
+            if let value = UserDefaults.standard.string(forKey: key) { return value }
+            // One-time migration: the pre-person plan belongs to the
+            // first member who opens this view.
+            let legacy = UserDefaults.standard.string(forKey: "plannedDays") ?? ""
+            if !legacy.isEmpty {
+                UserDefaults.standard.set(legacy, forKey: key)
+                UserDefaults.standard.removeObject(forKey: "plannedDays")
+            }
+            return legacy
+        }
+        return UserDefaults.standard.string(forKey: "plannedDays") ?? ""
+    }
+
+    /// Non-mutating writer for the current member's plan.
+    private func setPlannedDays(_ value: String) {
+        let key = selectedMember.map { "plannedDays.\($0.id.uuidString)" } ?? "plannedDays"
+        UserDefaults.standard.set(value, forKey: key)
+    }
     
     // Beräkningsstatus
     @State private var isCalculating = false
     @State private var isCalculated = false
+    /// Debounced auto-calculation task (the API calls are network-bound).
+    @State private var calcTask: Task<Void, Never>?
     @State private var showError = false
     @State private var errorMessage = ""
     
@@ -30,9 +53,6 @@ public struct FkassaView: View {
     /// Effective tax rate from the last calculation (skatt / lön), used to tax
     /// föräldralön. Falls back to 30 % before the first calculation.
     @State private var lastTaxRate: Double = 0.30
-    /// Snapshot of the inputs used for the last calculation. When the current
-    /// inputs differ, the shown result is stale and must be recalculated.
-    @State private var calcFingerprint: String?
     @State private var showResetConfirmation = false
 
     /// Weeks per month: 365.25 / 12 / 7 ≈ 4.348. One constant everywhere so
@@ -49,10 +69,7 @@ public struct FkassaView: View {
         "\(memberSalary)|\(settings.kommun)|\(settings.kyrka)|\(settings.kolumn)|\(settings.år)|\(settings.fack)|\(daysPerWeek)|\(uttag)"
     }
 
-    private var isStale: Bool {
-        isCalculated && calcFingerprint != currentFingerprint
-    }
-    
+
     private let skatteverket = Skatt()
     private let fkassa = Fkassa()
     
@@ -140,17 +157,15 @@ public struct FkassaView: View {
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
                     
-                    // Primär åtgärd fullbredd; rensa är sekundär
-                    Button(action: beräkna) {
-                        if isCalculating {
+                    // Beräkningen sker automatiskt när underlaget ändras.
+                    if isCalculating {
+                        HStack(spacing: 8) {
                             ProgressView()
-                        } else {
-                            Text(EconomyLocale.isSwedish ? "Beräkna" : "Calculate").fontWeight(.bold)
+                            Text(EconomyLocale.isSwedish ? "Beräknar…" : "Calculating…")
                         }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .disabled(isCalculating)
                     
                     Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", action: { showResetConfirmation = true })
                         .buttonStyle(.bordered)
@@ -167,18 +182,6 @@ public struct FkassaView: View {
 
                     // Resultat
                     if isCalculated {
-                        if isStale {
-                            HStack {
-                                Image(systemName: "exclamationmark.triangle")
-                                Text(EconomyLocale.isSwedish
-                                     ? "Inställningarna har ändrats sedan beräkningen – tryck Beräkna igen."
-                                     : "Settings have changed since this calculation – press Calculate again.")
-                            }
-                            .font(.footnote)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemBackground)))
-                        }
                         results
                         if store.isPro && !monthlyBreakdown.isEmpty {
                             monthlyCard
@@ -187,6 +190,8 @@ public struct FkassaView: View {
                 }
                 .padding()
             }
+            .onAppear { scheduleAutoCalculate() }
+            .onChange(of: currentFingerprint) { scheduleAutoCalculate() }
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .alert(EconomyLocale.isSwedish ? "Kunde inte beräkna" : "Could not calculate", isPresented: $showError) {
                 Button("OK", role: .cancel) {}
@@ -205,7 +210,7 @@ public struct FkassaView: View {
         let currency = Locale.current.currencySymbol ?? "kr"
         if memberSalary <= 0 {
             return EconomyLocale.isSwedish
-                ? "Ange lön i fliken Lön för att beräkna"
+                ? "Ange lön i fliken Lön"
                 : "Enter a salary in the Salary tab to calculate"
         }
         if settings.kommun.isEmpty {
@@ -359,11 +364,24 @@ public struct FkassaView: View {
     
     private var planering: some View {
         // No heading/hint here: the calendar legend explains tapping.
-        PlanningCalendar(dagslön: isCalculated ? dagslön : nil)
+        PlanningCalendar(dagslön: isCalculated ? dagslön : nil, memberID: selectedMember?.id)
     }
     
     // MARK: - Åtgärder
     
+    /// Auto-calculate (debounced) whenever the inputs or the calendar plan
+    /// change. Only runs when the basis is usable, so typing a salary or
+    /// tapping days never errors — the result just appears when ready.
+    private func scheduleAutoCalculate() {
+        calcTask?.cancel()
+        guard basisIsOK, !isCalculating else { return }
+        calcTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+            beräkna()
+        }
+    }
+
     @MainActor
     private func beräkna() {
         if memberSalary <= 0 {
@@ -395,7 +413,6 @@ public struct FkassaView: View {
                 self.netto = memberSalary - skatt
                 self.dagslön = dagslönRate
                 self.lastTaxRate = effectiveRate / 100
-                self.calcFingerprint = currentFingerprint
                 self.isCalculated = true
                 // Share the computed monthly parental benefit with the other tabs,
                 // tied to the selected household member when one is chosen.
@@ -419,10 +436,9 @@ public struct FkassaView: View {
         // Rensar resultatet och kalenderns planerade dagar – lönen påverkas inte
         netto = 0
         dagslön = 0
-        calcFingerprint = nil
         isCalculating = false
         isCalculated = false
-        plannedDays = ""
+        setPlannedDays("")
         EconomyStore.shared.update {
             $0.parentalLeaveMonthly = nil
             $0.parentalLeaveByPerson = []
