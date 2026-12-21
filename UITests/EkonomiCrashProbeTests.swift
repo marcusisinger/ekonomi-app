@@ -188,9 +188,11 @@ final class EkonomiCrashProbeTests: XCTestCase {
             // Pick the first loan in the choice list (loan rows are buttons,
             // labelled e.g. "Bostadslån, 14 500 kr/mån", not cells).
             let loanRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).firstMatch
-            guard loanRow.waitForExistence(timeout: 4) else { return }
+            print("DEBUG linkLoan(\(intoExisting)) loanRow exists=\(loanRow.exists) frame=\(loanRow.frame) label=\(loanRow.label)")
+            guard loanRow.waitForExistence(timeout: 4) else { print("DEBUG linkLoan: loanRow missing"); return }
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
+            print("DEBUG linkLoan(\(intoExisting)) after loan tap staticTexts=\(app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(6).map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.prefix(10).map(\.label))")
             if intoExisting {
                 let hemRow = rowContaining("Hem")
                 if hemRow.waitForExistence(timeout: 4) { hemRow.tap() }
