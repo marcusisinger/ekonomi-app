@@ -4,7 +4,7 @@ import Foundation
 // No SwiftUI here so it is unit-testable; the review UI lives in
 // StatementImportView.swift.
 
-public struct StatementTransaction: Equatable, Sendable {
+public struct StatementTransaction: Hashable, Sendable {
     public var date: Date
     public var payee: String
     /// Signed amount in whole kronor (rounded from öre).
@@ -371,6 +371,7 @@ public enum StatementImport {
         let singleMonthStatement = allMonths.count == 1
 
         var suggestions: [Suggestion] = []
+        var qualifying: [(key: String, display: String, items: [StatementTransaction])] = []
         for (key, group) in groups {
             let items = group.items.sorted { $0.date < $1.date }
             let distinctMonths = Set(items.map { monthKey($0.date, calendar: calendar) }).count
@@ -381,15 +382,36 @@ public enum StatementImport {
                 continue
             }
             guard distinctMonths >= 2, items.count >= 2 else { continue }
-
-            let (isMonthly, isMonthlyWithGap) = monthlyPattern(items, calendar: calendar)
+            qualifying.append((key: key, display: group.display, items: items))
+        }
+        // Same bill under two spellings ("Danske Guld" vs
+        // "Danske Guld Eléni…", "BARNBDR" vs "Barnbidrag")
+        // should be one suggestion, not two.
+        let mergedGroups = mergeGroups(qualifying, calendar: calendar)
+        var coveredItems = Set<StatementTransaction>()
+        for merged in mergedGroups {
+            let items = merged.items.sorted { $0.date < $1.date }
+            // Two spellings post on neighbouring days (5th and 6th),
+            // which breaks gap analysis — for merged groups only,
+            // check one item per month. A single group (e.g. a
+            // card with many payments) must be checked as-is.
+            var seenMonths = Set<DateComponents>()
+            let patternItems = merged.isMerged
+                ? items.filter { seenMonths.insert(monthKey($0.date, calendar: calendar)).inserted }
+                : items
+            let (isMonthly, isMonthlyWithGap) = monthlyPattern(patternItems, calendar: calendar)
             guard isMonthly || isMonthlyWithGap else { continue }
-            suggestions.append(makeSuggestion(key: key, display: group.display, items: items,
+            suggestions.append(makeSuggestion(key: merged.key, display: merged.display, items: items,
                                               singleOccurrence: false,
                                               confidence: confidenceFor(items: items, monthlyWithGap: isMonthlyWithGap && !isMonthly)))
+            // Exclude by identity, not payee key: a merged group
+            // covers several spellings under one suggestion key,
+            // and key-based exclusion leaked the other spelling
+            // into the amount/day pass as a duplicate.
+            coveredItems.formUnion(items)
         }
         if !singleMonthStatement {
-            suggestions += amountDaySuggestions(in: transactions, calendar: calendar, excluding: suggestions)
+            suggestions += amountDaySuggestions(in: transactions, calendar: calendar, excluding: coveredItems)
         }
         let sorted = suggestions.sorted { $0.firstDate < $1.firstDate }
         // Belt and braces: ids must be unique — ForEach and
@@ -400,6 +422,62 @@ public enum StatementImport {
             var copy = suggestion
             copy.payeeKey += "-\(seen.count)"
             return copy
+        }
+    }
+
+    /// Merge payee groups that look like the same recurring bill
+    /// written two ways. Two groups merge when they share sign,
+    /// median amount (within 25 kr or 3%), and typical day of
+    /// month (±3), plus a name link: one key is a token-prefix of
+    /// the other, they share a first token, or the amount and day
+    /// are identical. Display name is the most frequent spelling;
+    /// the key stays the first group's so ids stay stable.
+    private static func mergeGroups(_ groups: [(key: String, display: String, items: [StatementTransaction])], calendar: Calendar) -> [(key: String, display: String, items: [StatementTransaction], isMerged: Bool)] {
+        guard groups.count > 1 else { return groups.map { ($0.key, $0.display, $0.items, false) } }
+        func medianAmount(_ items: [StatementTransaction]) -> Int {
+            let sorted = items.map(\.amount).sorted()
+            return sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+        }
+        func medianDay(_ items: [StatementTransaction]) -> Int {
+            let days = items.map { calendar.component(.day, from: $0.date) }.sorted()
+            return days.isEmpty ? 0 : days[days.count / 2]
+        }
+        func tokens(_ key: String) -> [String] { key.split(separator: " ").map(String.init) }
+        func namesRelated(_ a: String, _ b: String) -> Bool {
+            let ta = tokens(a), tb = tokens(b)
+            guard !ta.isEmpty, !tb.isEmpty else { return false }
+            if ta.first == tb.first { return true }
+            let (short, long) = ta.count <= tb.count ? (ta, tb) : (tb, ta)
+            return zip(short, long).allSatisfy { $0 == $1 }
+        }
+        func shouldMerge(_ a: (key: String, display: String, items: [StatementTransaction]), _ b: (key: String, display: String, items: [StatementTransaction])) -> Bool {
+            let ma = medianAmount(a.items), mb = medianAmount(b.items)
+            guard (ma >= 0) == (mb >= 0) else { return false }
+            let amountDiff = abs(ma - mb)
+            guard amountDiff <= max(25, max(abs(ma), abs(mb)) * 3 / 100) else { return false }
+            let dayDiff = abs(medianDay(a.items) - medianDay(b.items))
+            guard dayDiff <= 3 else { return false }
+            if namesRelated(a.key, b.key) { return true }
+            // No name link: only merge on an identical amount
+            // landing within two days ("BARNBDR" / "Barnbidrag",
+            // both 625 kr around the 19th).
+            return amountDiff == 0 && dayDiff <= 2
+        }
+        // Union-find over groups.
+        var parent = Array(groups.indices)
+        func find(_ i: Int) -> Int { parent[i] == i ? i : { parent[i] = find(parent[i]); return parent[i] }() }
+        for i in groups.indices {
+            for j in groups.indices where j > i {
+                if shouldMerge(groups[i], groups[j]) { parent[find(i)] = find(j) }
+            }
+        }
+        var clusters: [Int: [(key: String, display: String, items: [StatementTransaction])]] = [:]
+        for (index, group) in groups.enumerated() { clusters[find(index), default: []].append(group) }
+        return clusters.values.map { members in
+            let allItems = members.flatMap(\.items)
+            let display = mostCommonPayee(in: allItems) ?? members.max(by: { $0.items.count < $1.items.count })?.display ?? members.first?.display ?? ""
+            let key = members.max(by: { $0.items.count < $1.items.count })?.key ?? members.first?.key ?? ""
+            return (key: key, display: display, items: allItems, isMerged: members.count > 1)
         }
     }
 
@@ -447,11 +525,10 @@ public enum StatementImport {
     /// cluster transactions by sign + day-of-month (±3) + similar
     /// amount (within 3% or 25 kr), then apply the same monthly-gap
     /// test. Clusters already covered by a payee suggestion are skipped.
-    private static func amountDaySuggestions(in transactions: [StatementTransaction], calendar: Calendar, excluding covered: [Suggestion]) -> [Suggestion] {
-        // Drop transactions whose payee already produced a
-        // suggestion — this pass targets payees that did not.
-        let coveredKeys = Set(covered.map(\.payeeKey))
-        let remaining = transactions.filter { !coveredKeys.contains(payeeKey(for: $0.payee)) }
+    private static func amountDaySuggestions(in transactions: [StatementTransaction], calendar: Calendar, excluding coveredItems: Set<StatementTransaction>) -> [Suggestion] {
+        // Drop transactions already covered by a payee suggestion
+        // — this pass targets the rest.
+        let remaining = transactions.filter { !coveredItems.contains($0) }
         guard remaining.count >= 2 else { return [] }
 
         var results: [Suggestion] = []

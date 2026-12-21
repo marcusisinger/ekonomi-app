@@ -169,6 +169,46 @@ final class StatementImportTests: XCTestCase {
         XCTAssertTrue(suggestions.contains { $0.payeeKey == "HYRESVARDEN AB" && $0.amount == -8500 })
     }
 
+    // MARK: - Merging duplicate spellings
+
+    private func monthlyTx(_ payee: String, amount: Int, day: Int, months: [Int] = [1, 2, 3, 4]) -> [StatementTransaction] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        return months.map {
+            StatementTransaction(date: cal.date(from: DateComponents(year: 2025, month: $0, day: day))!, payee: payee, amount: amount)
+        }
+    }
+
+    func testMergesSameBillUnderTwoSpellings() {
+        // "Danske Guld" and "Danske Guld Eléni…" are one bill:
+        // same amount, same day, one name is a token-prefix of the other.
+        let tx = monthlyTx("Danske Guld", amount: -1200, day: 5)
+            + monthlyTx("Danske Guld Eléni Isinger Zambas", amount: -1210, day: 6)
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        XCTAssertEqual(suggestions.count, 1)
+        XCTAssertEqual(suggestions.first?.occurrences, 8)
+        XCTAssertTrue(suggestions.first?.payee.contains("Danske Guld") == true)
+    }
+
+    func testMergesExactAmountAndDayDespiteDifferentNames() {
+        // "BARNBDR" and "Barnbidrag": no shared token, but both
+        // are exactly 625 kr on the 19th.
+        let tx = monthlyTx("BARNBDR", amount: 625, day: 19)
+            + monthlyTx("Barnbidrag", amount: 625, day: 19)
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        XCTAssertEqual(suggestions.count, 1)
+        XCTAssertEqual(suggestions.first?.occurrences, 8)
+    }
+
+    func testDoesNotMergeDifferentAmountsSameDay() {
+        // Same day, shared first token, but amounts far apart:
+        // two different bills.
+        let tx = monthlyTx("DNB Bank", amount: -2415, day: 10)
+            + monthlyTx("DNB Finans", amount: -1500, day: 10)
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        XCTAssertEqual(suggestions.count, 2)
+    }
+
     // MARK: - Crash regression: real newest-first signed export
     // Duplicate suggestion ids trapped Dictionary(uniqueKeysWithValues:)
     // in the import view. Signed amounts must be trusted as-is even
