@@ -32,8 +32,10 @@ public final class StoreManager: ObservableObject {
         #if canImport(StoreKit)
         Task { [weak self] in await self?.refreshEntitlements() }
         Task.detached { [weak self] in
-            for await update in Transaction.updates {
-                await update.finish()
+            for await result in Transaction.updates {
+                if case .verified(let transaction) = result {
+                    await transaction.finish()
+                }
                 await self?.refreshEntitlements()
             }
         }
