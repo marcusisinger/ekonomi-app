@@ -305,11 +305,7 @@ struct CategoryList: View {
             Image(systemName: "plus")
                 .font(.title3)
                 .padding(6)
-                #if canImport(UIKit)
-                .background(Color(.secondarySystemBackground), in: Circle())
-                #elseif canImport(AppKit)
-                .background(Color(NSColor.secondarySystemBackground), in: Circle())
-                #endif
+                .background(Color.secondary.opacity(0.15), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
