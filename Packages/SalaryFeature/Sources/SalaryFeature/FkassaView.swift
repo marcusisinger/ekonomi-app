@@ -27,6 +27,31 @@ public struct FkassaView: View {
     // Resultat (nettolön och dagslön hämtas från Skatteverket/SCB)
     @State private var netto = 0
     @State private var dagslön = 0   // dagpenning 8h, efter skatt
+    /// Effective tax rate from the last calculation (skatt / lön), used to tax
+    /// föräldralön. Falls back to 30 % before the first calculation.
+    @State private var lastTaxRate: Double = 0.30
+    /// Snapshot of the inputs used for the last calculation. When the current
+    /// inputs differ, the shown result is stale and must be recalculated.
+    @State private var calcFingerprint: String?
+    @State private var showResetConfirmation = false
+
+    /// Weeks per month: 365.25 / 12 / 7 ≈ 4.348. One constant everywhere so
+    /// the pattern estimate and the "home" estimate cannot drift apart.
+    private static let weeksPerMonth = 365.25 / 12.0 / 7.0
+
+    /// Gross monthly salary of the picked member (legacy shared value when
+    /// no member is picked or the member has no own salary yet).
+    private var memberSalary: Int {
+        settings.salary(forMemberID: selectedMember?.id)
+    }
+
+    private var currentFingerprint: String {
+        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka)|\(settings.kolumn)|\(settings.år)|\(settings.fack)|\(daysPerWeek)|\(uttag)"
+    }
+
+    private var isStale: Bool {
+        isCalculated && calcFingerprint != currentFingerprint
+    }
     
     private let skatteverket = Skatt()
     private let fkassa = Fkassa()
@@ -48,24 +73,24 @@ public struct FkassaView: View {
         DayPlans.averageCoverage(plans)
     }
     
-    // Högsta möjliga månad (100 % uttag för hela månaden)
+    // Högsta möjliga månad (100 % uttag för hela månaden, 31 dagar)
     private var maxPerMånad: Int {
         var m = Double(dagslön) * 31
-        if settings.fack { m += Double(settings.salary) / 10 }
+        if settings.fack { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
         return Int(m)
     }
-    
-    // En vanlig månad enligt kalenderns mönster (dagar/vecka × uttag)
+
+    // En vanlig månad enligt kalenderns mönster (dagar/vecka × uttag).
+    // 7 dagar/vecka × 100 % = 30.44 dagar — aldrig fler än en månad rymmer.
     private var mönsterPerMånad: Int {
-        var m = Double(dagslön) * Double(daysPerWeek) * Double(uttag) / 100 * 4.33
-        if daysPerWeek == 7 && uttag == 100 { m += Double(dagslön) * 3 }
-        if settings.fack { m += Double(settings.salary) / 10 }
+        var m = Double(dagslön) * Double(daysPerWeek) * Double(uttag) / 100 * Self.weeksPerMonth
+        if settings.fack { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
         return Int(m)
     }
-    
+
     private var månader: Double {
         guard daysPerWeek > 0, uttag > 0 else { return 0 }
-        return 195.0 / Double(daysPerWeek) / (Double(uttag) / 100) / 4.34
+        return 195.0 / Double(daysPerWeek) / (Double(uttag) / 100) / Self.weeksPerMonth
     }
     
     public var body: some View {
@@ -127,12 +152,33 @@ public struct FkassaView: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .disabled(isCalculating)
                     
-                    Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", action: reset)
+                    Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", action: { showResetConfirmation = true })
                         .buttonStyle(.bordered)
                         .foregroundStyle(.secondary)
-                    
+                    .confirmationDialog(EconomyLocale.isSwedish ? "Rensa allt?" : "Clear everything?",
+                                        isPresented: $showResetConfirmation, titleVisibility: .visible) {
+                        Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", role: .destructive, action: reset)
+                        Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+                    } message: {
+                        Text(EconomyLocale.isSwedish
+                             ? "Resultatet och alla dagar i kalendern raderas. Lönen påverkas inte."
+                             : "The result and all days in the calendar are deleted. Your salary is not affected.")
+                    }
+
                     // Resultat
                     if isCalculated {
+                        if isStale {
+                            HStack {
+                                Image(systemName: "exclamationmark.triangle")
+                                Text(EconomyLocale.isSwedish
+                                     ? "Inställningarna har ändrats sedan beräkningen – tryck Beräkna igen."
+                                     : "Settings have changed since this calculation – press Calculate again.")
+                            }
+                            .font(.footnote)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color(.tertiarySystemBackground)))
+                        }
                         results
                         if store.isPro && !monthlyBreakdown.isEmpty {
                             monthlyCard
@@ -152,12 +198,12 @@ public struct FkassaView: View {
     // MARK: - Underlag
     
     private var basisIsOK: Bool {
-        settings.salary > 0 && !settings.kommun.isEmpty
+        memberSalary > 0 && !settings.kommun.isEmpty
     }
-    
+
     private var basisText: String {
         let currency = Locale.current.currencySymbol ?? "kr"
-        if settings.salary <= 0 {
+        if memberSalary <= 0 {
             return EconomyLocale.isSwedish
                 ? "Ange lön i fliken Lön för att beräkna"
                 : "Enter a salary in the Salary tab to calculate"
@@ -166,13 +212,17 @@ public struct FkassaView: View {
             return EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings"
         }
         if plans.isEmpty {
-            return EconomyLocale.isSwedish
-                ? "Beräknas på \(kr(settings.salary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
-                : "Based on \(kr(settings.salary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · no days planned (7 days/week, 100 % used)"
+            return store.isPro
+                ? (EconomyLocale.isSwedish
+                    ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
+                    : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · no days planned (7 days/week, 100 % used)")
+                : (EconomyLocale.isSwedish
+                    ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · kalender låst (7 dagar/vecka, 100 % används)"
+                    : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · calendar locked (7 days/week, 100 % used)")
         }
         return EconomyLocale.isSwedish
-            ? "Beräknas på \(kr(settings.salary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
-            : "Based on \(kr(settings.salary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · \(daysPerWeek) days/week · \(uttag) % coverage (from the calendar)"
+            ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
+            : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · \(daysPerWeek) days/week · \(uttag) % coverage (from the calendar)"
     }
     
     // MARK: - Resultat
@@ -207,6 +257,20 @@ public struct FkassaView: View {
                  : "Daily rate \(kr(dagslön)) \(Locale.current.currencySymbol ?? "kr") · home \(svenskDecimal(månader)) months · salary after tax \(kr(netto)) \(Locale.current.currencySymbol ?? "kr")/month")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+
+            Divider()
+
+            // Utöver de 390 dagarna på sjukpenningnivå finns 90 dagar på
+            // lägstanivå (45 per förälder, 180 kr/dag) — SFS 2010:110 2 kap. 19 §.
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "info.circle")
+                Text(EconomyLocale.isSwedish
+                     ? "Dessutom finns 90 dagar på lägstanivå (45 per förälder, 180 kr/dag före skatt) utöver de 195 dagarna här."
+                     : "Plus 90 days at the minimum level (45 per parent, 180 kr/day before tax) beyond the 195 days here.")
+                Spacer()
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
         .padding()
         .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
@@ -302,7 +366,7 @@ public struct FkassaView: View {
     
     @MainActor
     private func beräkna() {
-        if settings.salary <= 0 {
+        if memberSalary <= 0 {
             errorMessage = EconomyLocale.isSwedish
                 ? "Ange lön i fliken Lön först."
                 : "Enter a salary in the Salary tab first."
@@ -322,12 +386,16 @@ public struct FkassaView: View {
         Task {
             do {
                 let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
-                let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: settings.salary, år: settings.år, kolumn: settings.kolumn)
-                // Dagslönet är oberoende av dagar/uttag – hämta det från Fkassa-modellen
-                let (_, dagslönRate) = try await fkassa.getUtbetalning(lön: settings.salary, dagar: daysPerWeek, omfattning: uttag, facklig: settings.fack, år: settings.år)
-                
-                self.netto = settings.salary - skatt
+                let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: memberSalary, år: settings.år, kolumn: settings.kolumn)
+                // Use the effective rate from this kommun's tax table — not a
+                // flat 30 % — for the dagpenning (SFS 2010:110 2 kap. 22 §).
+                let effectiveRate = memberSalary > 0 ? Double(skatt) / Double(memberSalary) * 100 : 30.0
+                let dagslönRate = try await fkassa.getUtbetalning(lön: memberSalary, år: settings.år, skattesats: effectiveRate)
+
+                self.netto = memberSalary - skatt
                 self.dagslön = dagslönRate
+                self.lastTaxRate = effectiveRate / 100
+                self.calcFingerprint = currentFingerprint
                 self.isCalculated = true
                 // Share the computed monthly parental benefit with the other tabs,
                 // tied to the selected household member when one is chosen.
@@ -351,6 +419,7 @@ public struct FkassaView: View {
         // Rensar resultatet och kalenderns planerade dagar – lönen påverkas inte
         netto = 0
         dagslön = 0
+        calcFingerprint = nil
         isCalculating = false
         isCalculated = false
         plannedDays = ""

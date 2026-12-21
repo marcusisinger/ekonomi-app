@@ -104,17 +104,19 @@ struct CategoryList: View {
                         balance: categoryData.getBalance().absolute,
                         loanPaymentMonthly: economy.values.loanPaymentMonthly
                     ) {
-                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: "Lån")
+                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: EconomyLocale.isSwedish ? "Lån" : "Loans")
                     }
                 }, header: {
-                    Text("Balans").font(.callout)
+                    Text(EconomyLocale.isSwedish ? "Balans" : "Balance").font(.callout)
                         .foregroundColor(.secondary)
                         .fontWeight(.bold)
                 })
 
                 if categoryData.categories.isEmpty {
                     Section {
-                        Text("Inga kategorier ännu. Tryck på + för att lägga till en kategori, eller länka din nettolön och dina lån.")
+                        Text(EconomyLocale.isSwedish
+                             ? "Inga kategorier ännu. Tryck på + för att lägga till en kategori, eller länka din nettolön och dina lån."
+                             : "No categories yet. Tap + to add a category, or link your net salary and your loans.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -167,7 +169,7 @@ struct CategoryList: View {
                     CategoryEditor(category: $newCategory)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Avbryt") {
+                                Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
                                     isAddingNewCategory = false
                                 }
                             }
@@ -176,7 +178,7 @@ struct CategoryList: View {
                                     categoryData.add(newCategory)
                                     isAddingNewCategory = false
                                 } label: {
-                                    Text("Lägg till")
+                                    Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
                                 }
                                 .disabled(newCategory.title.isEmpty)
                             }
@@ -189,11 +191,11 @@ struct CategoryList: View {
                     LinkCategoryPicker(source: source, economy: economy, categoryData: categoryData) {
                         pendingLink = nil
                     }
-                    .navigationTitle("Lägg \(source.displayName) i…")
+                    .navigationTitle(EconomyLocale.isSwedish ? "Lägg \(source.displayName) i…" : "Add \(source.displayName) to…")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Avbryt") { pendingLink = nil }
+                            Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") { pendingLink = nil }
                         }
                     }
                 }
@@ -210,7 +212,7 @@ struct CategoryList: View {
                     }
                 }
             default:
-                Text("Välj en kategori")
+                Text(EconomyLocale.isSwedish ? "Välj en kategori" : "Choose a category")
             }
         }.navigationSplitViewStyle(.balanced)
     }
@@ -231,22 +233,22 @@ struct CategoryList: View {
                 newCategory = Category(color: ColorOptions.random().rgbaColor)
                 isAddingNewCategory = true
             } label: {
-                Label("Ny kategori", systemImage: "plus")
+                Label(EconomyLocale.isSwedish ? "Ny kategori" : "New category", systemImage: "plus")
             }
 
-            Section("Lägg till") {
+            Section(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
                 // Linked rows are Pro. Tapping them without Pro opens the paywall.
                 Button {
                     if store.isPro { pendingLink = .loan } else { showPaywall = true }
                 } label: {
-                    Label("Lånebelopp", systemImage: "house.fill")
+                    Label(EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment", systemImage: "house.fill")
                 }
                 .disabled(economy.values.loanPayments.isEmpty)
 
                 Button {
                     if store.isPro { pendingLink = .parentalLeave } else { showPaywall = true }
                 } label: {
-                    Label("Föräldrapenning", systemImage: "figure.and.child.holdinghands")
+                    Label(EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave", systemImage: "figure.and.child.holdinghands")
                 }
                 .disabled(economy.values.parentalLeaveByPerson.isEmpty)
             }
@@ -311,9 +313,11 @@ struct LinkCategoryPicker: View {
                     .disabled(isLinkedLoan(payment.id, in: categoryData.categories))
                 }
             } header: {
-                Text("Välj lån")
+                Text(EconomyLocale.isSwedish ? "Välj lån" : "Choose a loan")
             } footer: {
-                Text("Varje lån länkas separat, med sitt eget namn och belopp.")
+                Text(EconomyLocale.isSwedish
+                     ? "Varje lån länkas separat, med sitt eget namn och belopp."
+                     : "Each loan is linked separately, with its own name and amount.")
             }
         }
     }
@@ -335,9 +339,11 @@ struct LinkCategoryPicker: View {
                     .disabled(isLinkedPerson(benefit.id, in: categoryData.categories))
                 }
             } header: {
-                Text("Välj person")
+                Text(EconomyLocale.isSwedish ? "Välj person" : "Choose a person")
             } footer: {
-                Text("Beloppet länkas till den här personen och uppdateras när beräkningen görs om.")
+                Text(EconomyLocale.isSwedish
+                     ? "Beloppet länkas till den här personen och uppdateras när beräkningen görs om."
+                     : "The amount is linked to this person and updates when the calculation is redone.")
             }
         }
     }
@@ -349,13 +355,15 @@ struct LinkCategoryPicker: View {
                     categoryData.add(linkedCategory(for: source, values: economy.values, loanID: loanID, memberID: personID))
                     onDone()
                 } label: {
-                    Label("Ny kategori", systemImage: "plus.circle.fill")
+                    Label(EconomyLocale.isSwedish ? "Ny kategori" : "New category", systemImage: "plus.circle.fill")
                 }
             } footer: {
-                Text("Skapar en egen rad för \(linkedTitle(for: source, values: economy.values, loanID: loanID, memberID: personID)) (\(source.sourceLabel)).")
+                Text(EconomyLocale.isSwedish
+                     ? "Skapar en egen rad för \(linkedTitle(for: source, values: economy.values, loanID: loanID, memberID: personID)) (\(source.sourceLabel))."
+                     : "Creates a separate row for \(linkedTitle(for: source, values: economy.values, loanID: loanID, memberID: personID)) (\(source.sourceLabel)).")
             }
             if !matchingCategories.isEmpty {
-                Section("Befintliga kategorier") {
+                Section(EconomyLocale.isSwedish ? "Befintliga kategorier" : "Existing categories") {
                     ForEach(matchingCategories) { category in
                         Button {
                             if let index = categoryData.categories.firstIndex(where: { $0.id == category.id }) {

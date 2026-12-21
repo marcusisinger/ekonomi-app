@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var newMemberName = ""
     @State private var newHouseholdName = ""
+    @State private var showDeleteHouseholdConfirmation = false
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
     @State private var tabellnr: Int? = nil
@@ -54,7 +55,7 @@ struct SettingsView: View {
             .sheet(isPresented: $showPaywall) { PaywallView() }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
-                Picker("Hushåll", selection: Binding(
+                Picker(EconomyLocale.isSwedish ? "Hushåll" : "Household", selection: Binding(
                     get: { householdStore.selectedHouseholdID },
                     set: { householdStore.selectHousehold(id: $0) })) {
                     ForEach(householdStore.households) { household in
@@ -62,23 +63,34 @@ struct SettingsView: View {
                     }
                 }
                 HStack {
-                    TextField("Nytt hushåll", text: $newHouseholdName)
+                    TextField(EconomyLocale.isSwedish ? "Nytt hushåll" : "New household", text: $newHouseholdName)
                         .onSubmit(addHousehold)
-                    Button("Lägg till", action: addHousehold)
+                    Button(EconomyLocale.isSwedish ? "Lägg till" : "Add", action: addHousehold)
                         .disabled(newHouseholdName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                Button("Ta bort hushåll", role: .destructive) {
-                    if let id = householdStore.selectedHouseholdID {
-                        householdStore.removeHousehold(id: id)
-                    }
+                Button(EconomyLocale.isSwedish ? "Ta bort hushåll" : "Delete household", role: .destructive) {
+                    showDeleteHouseholdConfirmation = true
                 }
                 .disabled(householdStore.households.count <= 1)
-                TextField("Hushållsnamn", text: Binding(
+                .confirmationDialog(EconomyLocale.isSwedish ? "Ta bort hushållet?" : "Delete this household?",
+                                    isPresented: $showDeleteHouseholdConfirmation, titleVisibility: .visible) {
+                    Button(EconomyLocale.isSwedish ? "Ta bort" : "Delete", role: .destructive) {
+                        if let id = householdStore.selectedHouseholdID {
+                            householdStore.removeHousehold(id: id)
+                        }
+                    }
+                    Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+                } message: {
+                    Text(EconomyLocale.isSwedish
+                         ? "Hushållet och dess medlemmar raderas. Det går inte att ångra."
+                         : "The household and its members are deleted. This cannot be undone.")
+                }
+                TextField(EconomyLocale.isSwedish ? "Hushållsnamn" : "Household name", text: Binding(
                     get: { householdStore.household.name },
                     set: { householdStore.renameHousehold(to: $0) }))
                 ForEach(householdStore.household.members) { member in
                     HStack {
-                        TextField("Namn", text: Binding(
+                        TextField(EconomyLocale.isSwedish ? "Namn" : "Name", text: Binding(
                             get: { member.name },
                             set: { householdStore.renameMember(id: member.id, to: $0) }))
                         Button(role: .destructive) {
@@ -89,20 +101,22 @@ struct SettingsView: View {
                     }
                 }
                 HStack {
-                    TextField("Ny medlem", text: $newMemberName)
+                    TextField(EconomyLocale.isSwedish ? "Ny medlem" : "New member", text: $newMemberName)
                         .onSubmit(addMember)
-                    Button("Lägg till", action: addMember)
+                    Button(EconomyLocale.isSwedish ? "Lägg till" : "Add", action: addMember)
                         .disabled(newMemberName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
-                Text("Hushåll")
+                Text(EconomyLocale.isSwedish ? "Hushåll" : "Household")
             } footer: {
-                Text("Välj hushåll för att se dess medlemmar. Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten.")
+                Text(EconomyLocale.isSwedish
+                     ? "Välj hushåll för att se dess medlemmar. Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten."
+                     : "Choose a household to see its members. Members are used in Salary and Parental Leave, so amounts can be linked to a person. Stored on the device.")
             }
 
-            Section("Lön & skatt") {
-                Picker("Kommun", selection: $settings.kommun) {
-                    Text("Välj kommun").tag("")
+            Section(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax") {
+                Picker(EconomyLocale.isSwedish ? "Kommun" : "Municipality", selection: $settings.kommun) {
+                    Text(EconomyLocale.isSwedish ? "Välj kommun" : "Choose municipality").tag("")
                     ForEach(CalcSettings.kommunlista(), id: \.self) { opt in
                         Text(opt).tag(opt)
                     }
@@ -110,7 +124,7 @@ struct SettingsView: View {
                 if let tabellnr {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Total skattesats")
+                            Text(EconomyLocale.isSwedish ? "Total skattesats" : "Total tax rate")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -124,8 +138,8 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
                 HStack {
-                    Text("Kolumn:").bold().frame(width: 75, alignment: .leading)
-                    Picker("Kolumn", selection: $settings.kolumn) {
+                    Text(EconomyLocale.isSwedish ? "Kolumn:" : "Column:").bold().frame(width: 75, alignment: .leading)
+                    Picker(EconomyLocale.isSwedish ? "Kolumn" : "Column", selection: $settings.kolumn) {
                         ForEach(1...6, id: \.self) { k in
                             Text("\(k)").tag(k)
                         }
@@ -134,15 +148,16 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
                 HStack(spacing: 8) {
-                    Toggle("Kyrkoavgift", isOn: $settings.kyrka)
-                    InfoButton(title: "Kyrkoavgift", text: "Om du betalar kyrkoavgift ingår den i skattetabellen. Kyrkoavgiften dras direkt från lönen, så nettolönen blir lägre än utan den.")
+                    Toggle(EconomyLocale.isSwedish ? "Kyrkoavgift" : "Church tax", isOn: $settings.kyrka)
+                    InfoButton(title: EconomyLocale.isSwedish ? "Kyrkoavgift" : "Church tax",
+                               text: EconomyLocale.isSwedish
+                                   ? "Om du betalar kyrkoavgift ingår den i skattetabellen. Kyrkoavgiften dras direkt från lönen, så nettolönen blir lägre än utan den."
+                                   : "If you pay church tax it is included in the tax table. Church tax is deducted directly from your salary, so net pay is lower than without it.")
                 }
-                HStack(spacing: 8) {
-                    Toggle("Föräldralön (10%)", isOn: $settings.fack)
-                    InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om arbetsgivaren betalar 10 % extra i form av föräldralön utöver föräldrapenningen från F-kassan.")
-                }
+                // Föräldralön (fack) lives only on the Föräldrapenning tab —
+                // one place for one flag. It is shared via CalcSettings.fack.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
-                Stepper("Inkomstår: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
+                Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
             }
 
             Section {
@@ -156,7 +171,7 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Testa") {
+                        Button(EconomyLocale.isSwedish ? "Testa" : "Test") {
                             testing.insert(endpoint.id)
                             Task {
                                 _ = await ApiStatus.probe(endpoint.id, urlString: endpoint.url)
@@ -167,12 +182,14 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("Anslutningar")
+                Text(EconomyLocale.isSwedish ? "Anslutningar" : "Connections")
             } footer: {
-                Text("Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop.")
+                Text(EconomyLocale.isSwedish
+                     ? "Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
+                     : "The app fetches tax rates, the base amount and the reference rate from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
             }
         }
-        .navigationTitle("Inställningar")
+        .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
         .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
             await refetchTax()
         }
@@ -207,8 +224,12 @@ struct SettingsView: View {
             totalSats = settings.kyrka ? sats : komm + lant
             let kyrko = max(0, sats - komm - lant)
             taxFootnote = settings.kyrka
-                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
-                : "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
+                ? (EconomyLocale.isSwedish
+                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
+                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")
+                : (EconomyLocale.isSwedish
+                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
+                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) % (excl. church tax)")
         } catch {
             tabellnr = nil
         }
@@ -230,9 +251,9 @@ struct SettingsView: View {
     @ViewBuilder
     private func lastFetchedText(_ id: String) -> some View {
         if let last = ApiStatus.lastSuccess(id) {
-            Text("Senast hämtad " + last.formatted(.relative(presentation: .named)))
+            Text((EconomyLocale.isSwedish ? "Senast hämtad " : "Last fetched ") + last.formatted(.relative(presentation: .named)))
         } else {
-            Text("Aldrig hämtad")
+            Text(EconomyLocale.isSwedish ? "Aldrig hämtad" : "Never fetched")
         }
     }
 }

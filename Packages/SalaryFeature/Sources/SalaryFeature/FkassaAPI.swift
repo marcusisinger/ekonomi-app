@@ -86,33 +86,29 @@ class Fkassa: ObservableObject {
         }
     }
     
-    func getUtbetalning(lön: Int, dagar: Int, omfattning: Int, facklig: Bool, år: Int, skattesats: Double = 30.0) async throws -> (Int, Int)
-    {
-        print("fetching pbb")
-        var netto = 0
+    /// Net daily benefit (dagpenning, 8h) for a gross monthly salary.
+    ///
+    /// Law: Socialförsäkringsbalken (2010:110) 2 kap. 22 § — sjukpenningnivå
+    /// equals the 28 kap. 7 § 1 beräkningsunderlag: 80 % of SGI × 0.97, per day
+    /// (SGI/365). §26 caps SGI at 10 prisbasbelopp. §22: if full benefit does
+    /// not exceed 250 kr/day, grundnivån (250 kr/day, §23) applies instead.
+    /// Tax is applied by the caller with the effective rate from the chosen
+    /// municipality's tax table (not a flat rate).
+    public static func dagpenningBrutto(lön: Int, maxSgi: Int) -> Double {
+        let sgi = min(12 * lön, maxSgi)
+        return max(0.97 * 0.8 / 365 * Double(sgi), 250)
+    }
+
+    /// Net dagpenning (8h) after tax. `skattesats` is the effective rate in
+    /// percent (e.g. 32.5), derived from the municipality's tax table.
+    public static func dagpenning(lön: Int, maxSgi: Int, skattesats: Double) -> Int {
+        Int(round(dagpenningBrutto(lön: lön, maxSgi: maxSgi) * (1 - skattesats / 100)))
+    }
+
+    /// Fetches the prisbasbelopp and returns the net dagpenning (8h).
+    func getUtbetalning(lön: Int, år: Int, skattesats: Double) async throws -> Int {
         let pbb = try await getPBB(år: år)
-        let maxSgi = 10*pbb
-        var dagslön = 0
-        if (12 * lön > maxSgi)
-        {
-            dagslön = Int(round(0.97*0.8/365 * (1.0 - skattesats/100.0) * Double(maxSgi)))
-        }
-        else 
-        {
-            dagslön = Int(round(12*0.97*0.8/365 * (1 - skattesats/100.0) * Double(lön)))
-        }
-        print(dagslön)
-        netto = dagslön * dagar * omfattning / 100 * 4
-        
-        if (dagar == 7 && omfattning == 100)
-        {
-            netto += dagslön * 3
-        }
-        if (facklig)
-        {
-            netto += lön / 10
-        }
-        return (netto, dagslön)
+        return Self.dagpenning(lön: lön, maxSgi: 10 * pbb, skattesats: skattesats)
     }
 }
 

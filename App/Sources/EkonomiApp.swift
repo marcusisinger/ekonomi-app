@@ -64,16 +64,16 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             IncomeView()
-                .tabItem { Label("Inkomst", systemImage: "banknote") }
+                .tabItem { Label(EconomyLocale.isSwedish ? "Inkomst" : "Income", systemImage: "banknote") }
                 .tag(0)
             BudgetView()
-                .tabItem { Label("Budget", systemImage: "chart.pie") }
+                .tabItem { Label(EconomyLocale.isSwedish ? "Budget" : "Budget", systemImage: "chart.pie") }
                 .tag(1)
             SkuldfriView()
-                .tabItem { Label("Lån", systemImage: "checkmark.seal") }
+                .tabItem { Label(EconomyLocale.isSwedish ? "Lån" : "Loans", systemImage: "checkmark.seal") }
                 .tag(2)
             NavigationStack { SettingsView() }
-                .tabItem { Label("Inställningar", systemImage: "gearshape") }
+                .tabItem { Label(EconomyLocale.isSwedish ? "Inställningar" : "Settings", systemImage: "gearshape") }
                 .tag(3)
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }

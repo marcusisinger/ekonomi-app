@@ -18,6 +18,7 @@ public final class CalcSettings {
     }
     private enum Keys {
         static let salary = "salary"
+        static let salaryByMember = "salaryByMember"
         static let kyrka  = "kyrka"
         static let fack   = "fack"
         static let kommun = "kommun"
@@ -26,7 +27,37 @@ public final class CalcSettings {
     }
 
     /// Månadslön (brutto), shared between the Lön-tab and the Föräldrapenning-tab.
+    /// Legacy single value: used when no member is picked, and as the fallback
+    /// for a member who has not had their own salary set yet.
     public var salary: Int = 0 { didSet { UserDefaults.standard.set(salary, forKey: Keys.salary) } }
+
+    /// Per-member gross monthly salary, keyed by member UUID string.
+    /// The member pick in the top bar is only meaningful because each member
+    /// now carries their own salary (used by Lön and Föräldrapenning).
+    public var salaryByMember: [String: Int] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(salaryByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.salaryByMember)
+            }
+        }
+    }
+
+    /// Gross monthly salary for a member. Falls back to the legacy shared
+    /// `salary` when the member has no own value stored yet.
+    public func salary(forMemberID id: UUID?) -> Int {
+        if let id, let value = salaryByMember[id.uuidString] { return value }
+        return salary
+    }
+
+    /// Stores a gross monthly salary for a member (or the legacy shared value
+    /// when `id` is nil).
+    public func setSalary(_ value: Int, forMemberID id: UUID?) {
+        if let id {
+            salaryByMember[id.uuidString] = value
+        } else {
+            salary = value
+        }
+    }
     public var kyrka: Bool = false { didSet { UserDefaults.standard.set(kyrka, forKey: Keys.kyrka) } }
     public var fack: Bool = false { didSet { UserDefaults.standard.set(fack, forKey: Keys.fack) } }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
@@ -36,6 +67,10 @@ public final class CalcSettings {
     public init() {
         let d = UserDefaults.standard
         salary = d.object(forKey: Keys.salary) != nil ? d.integer(forKey: Keys.salary) : 0
+        if let data = d.data(forKey: Keys.salaryByMember),
+           let saved = try? JSONDecoder().decode([String: Int].self, from: data) {
+            salaryByMember = saved
+        }
         kyrka  = d.bool(forKey: Keys.kyrka)
         fack   = d.bool(forKey: Keys.fack)
         kommun = d.string(forKey: Keys.kommun) ?? ""

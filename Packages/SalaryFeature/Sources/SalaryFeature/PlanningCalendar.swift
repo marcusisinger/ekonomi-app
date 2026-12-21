@@ -154,16 +154,16 @@ struct PlanningCalendar: View {
             
             HStack(spacing: 8) {
                 Menu {
-                    Button("Vardagar (mån–fre)") { weekdayPattern = [2, 3, 4, 5, 6] }
-                    Button("Hela veckan (7 dagar)") { weekdayPattern = [1, 2, 3, 4, 5, 6, 7] }
-                    Button("Bara helger (lör–sön)") { weekdayPattern = [1, 7] }
+                    Button(EconomyLocale.isSwedish ? "Vardagar (mån–fre)" : "Weekdays (Mon–Fri)") { weekdayPattern = [2, 3, 4, 5, 6] }
+                    Button(EconomyLocale.isSwedish ? "Hela veckan (7 dagar)" : "Whole week (7 days)") { weekdayPattern = [1, 2, 3, 4, 5, 6, 7] }
+                    Button(EconomyLocale.isSwedish ? "Bara helger (lör–sön)" : "Weekends only (Sat–Sun)") { weekdayPattern = [1, 7] }
                 } label: {
-                    Label("Mönster", systemImage: "calendar.badge.clock")
+                    Label(EconomyLocale.isSwedish ? "Mönster" : "Pattern", systemImage: "calendar.badge.clock")
                         .font(.footnote)
                 }
                 
                 Button(action: fillMonth) {
-                    Text("Fyll månad")
+                    Text(EconomyLocale.isSwedish ? "Fyll månad" : "Fill month")
                         .font(.footnote)
                         .bold()
                 }
@@ -171,7 +171,7 @@ struct PlanningCalendar: View {
                 .disabled(weekdayPattern.isEmpty)
                 
                 Button(action: clearMonth) {
-                    Text("Rensa")
+                    Text(EconomyLocale.isSwedish ? "Rensa" : "Clear")
                         .font(.footnote)
                         .bold()
                         .foregroundStyle(.pink)
@@ -192,11 +192,11 @@ struct PlanningCalendar: View {
         
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Planerade dagar")
+                Text(EconomyLocale.isSwedish ? "Planerade dagar" : "Planned days")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(daysText(monthDagar)) denna månad · \(daysText(totalDagar)) totalt")
+                Text(EconomyLocale.isSwedish ? "\(daysText(monthDagar)) denna månad · \(daysText(totalDagar)) totalt" : "\(daysText(monthDagar)) this month · \(daysText(totalDagar)) total")
                     .font(.footnote)
                     .bold()
             }
@@ -205,19 +205,19 @@ struct PlanningCalendar: View {
                 .tint(full ? .red : .accentColor)
             
             HStack {
-                Text("\(daysText(Double(budget) - totalDagar)) dagar kvar av \(budget)")
+                Text(EconomyLocale.isSwedish ? "\(daysText(Double(budget) - totalDagar)) dagar kvar av \(budget)" : "\(daysText(Double(budget) - totalDagar)) days left of \(budget)")
                     .font(.caption)
                     .foregroundStyle(full ? .red : .secondary)
                 Spacer()
                 if let dagslön = dagslön, dagslön > 0, !monthDays.isEmpty {
-                    Text("≈ \(kr(projectedMonth(dagslön: dagslön, monthDays: monthDays))) kr denna månad")
+                    Text("≈ \(kr(projectedMonth(dagslön: dagslön, monthDays: monthDays))) \(Locale.current.currencySymbol ?? "kr") \(EconomyLocale.isSwedish ? "denna månad" : "this month")")
                         .font(.caption)
                         .bold()
                 }
             }
             
             if dagslön == nil {
-                Text("Tryck \"Beräkna\" för att se uppskattad utbetalning")
+                Text(EconomyLocale.isSwedish ? "Tryck \"Beräkna\" för att se uppskattad utbetalning" : "Tap \"Calculate\" to see the estimated payout")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -253,7 +253,7 @@ struct PlanningCalendar: View {
                     }
                 }
             }
-            Text("Tryck flera gånger på en dag för att ändra")
+            Text(EconomyLocale.isSwedish ? "Tryck flera gånger på en dag för att ändra" : "Tap a day several times to change it")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -268,13 +268,21 @@ struct PlanningCalendar: View {
     
     /// Mån–sön, med kalender-veckodagsnummer (1 = söndag)
     private var weekdayChips: [WeekdayChip] {
-        [WeekdayChip(weekday: 2, label: "Mån"),
-         WeekdayChip(weekday: 3, label: "Tis"),
-         WeekdayChip(weekday: 4, label: "Ons"),
-         WeekdayChip(weekday: 5, label: "Tor"),
-         WeekdayChip(weekday: 6, label: "Fre"),
-         WeekdayChip(weekday: 7, label: "Lör"),
-         WeekdayChip(weekday: 1, label: "Sön")]
+        EconomyLocale.isSwedish
+            ? [WeekdayChip(weekday: 2, label: "Mån"),
+               WeekdayChip(weekday: 3, label: "Tis"),
+               WeekdayChip(weekday: 4, label: "Ons"),
+               WeekdayChip(weekday: 5, label: "Tor"),
+               WeekdayChip(weekday: 6, label: "Fre"),
+               WeekdayChip(weekday: 7, label: "Lör"),
+               WeekdayChip(weekday: 1, label: "Sön")]
+            : [WeekdayChip(weekday: 2, label: "Mon"),
+               WeekdayChip(weekday: 3, label: "Tue"),
+               WeekdayChip(weekday: 4, label: "Wed"),
+               WeekdayChip(weekday: 5, label: "Thu"),
+               WeekdayChip(weekday: 6, label: "Fri"),
+               WeekdayChip(weekday: 7, label: "Sat"),
+               WeekdayChip(weekday: 1, label: "Sun")]
     }
     
     private var displayedMonth: Date {
@@ -284,7 +292,7 @@ struct PlanningCalendar: View {
     private var monthYearString: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMMM yyyy"
-        formatter.locale = Locale(identifier: "sv_SE")
+        formatter.locale = Locale.autoupdatingCurrent
         return formatter.string(from: displayedMonth)
     }
     

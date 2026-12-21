@@ -110,18 +110,18 @@ extension BudgetRowSource {
     /// Row title shown in the budget and in the "Lägg till" menu.
     public var displayName: String {
         switch self {
-        case .salary: return "Nettolön"
-        case .loan: return "Lånebelopp"
-        case .parentalLeave: return "Föräldrapenning"
+        case .salary: return EconomyLocale.isSwedish ? "Nettolön" : "Net salary"
+        case .loan: return EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment"
+        case .parentalLeave: return EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave"
         }
     }
 
     /// Subtitle naming where the amount comes from.
     public var sourceLabel: String {
         switch self {
-        case .salary: return "från Lön"
-        case .loan: return "från Lån"
-        case .parentalLeave: return "från F-kassan"
+        case .salary: return EconomyLocale.isSwedish ? "från Lön" : "from Salary"
+        case .loan: return EconomyLocale.isSwedish ? "från Lån" : "from Loans"
+        case .parentalLeave: return EconomyLocale.isSwedish ? "från F-kassan" : "from Parental Leave"
         }
     }
 
