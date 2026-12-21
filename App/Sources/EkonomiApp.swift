@@ -30,7 +30,7 @@ struct RootTabView: View {
                 // the legacy scalar above — seed one payment or "Lånebelopp"
                 // stays disabled (and UI tests probing it fail).
                 $0.loanPayments = [
-                    EconomyStore.LoanPayment(
+                    EconomyStore.EconomyValues.LoanPayment(
                         id: UUID(), title: "Bostadslån", monthly: 14_500,
                         monthlyInterest: 2_400, monthlyMortgage: 12_100)
                 ]
