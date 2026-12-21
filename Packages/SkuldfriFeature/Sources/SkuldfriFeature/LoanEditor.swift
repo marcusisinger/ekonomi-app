@@ -27,6 +27,31 @@ struct PercentSlidingRuler: View {
     }
 }
 
+/// Signed percentage-point delta ruler for the interest simulator:
+/// -3...3 with 0.01 resolution (step 0.1, 10 fractions).
+struct DeltaSlidingRuler: View {
+    @Binding var value: Double
+
+    private var formatter: NumberFormatter {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 2
+        f.minimumFractionDigits = 2
+        f.alwaysUsesDecimalPoint = true
+        return f
+    }
+
+    var body: some View {
+        SlidingRuler(value: $value,
+                     in: -3...3,
+                     step: 0.1,
+                     tick: .fraction,
+                     formatter: formatter).mask(
+                        LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing)
+                     )
+    }
+}
+
 struct LoanEditor: View {
     @Binding var loan: Loan
     
@@ -39,6 +64,9 @@ struct LoanEditor: View {
     /// to all of them with "Tillämpa".
     @State private var selectedInterestYears: Set<Int> = []
     @State private var pendingApplyRate: Double = 0
+    /// Interest simulator: percentage-point delta applied on top of
+    /// every saved rate for preview only. Never writes to `loan`.
+    @State private var simDelta: Double = 0
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
 
@@ -96,6 +124,29 @@ struct LoanEditor: View {
             loan.interestByYear[year] = pendingApplyRate
         }
     }
+
+    /// Copy of the loan with `simDelta` added to the base rate and
+    /// every per-year override (clamped at 0). Used only to preview
+    /// what a rate change would cost.
+    private var simulatedLoan: Loan {
+        var copy = loan
+        copy.interest = max(0, loan.interest + simDelta)
+        copy.interestByYear = loan.interestByYear.mapValues { max(0, $0 + simDelta) }
+        return copy
+    }
+
+    private var simMonthlyDiff: Double { simulatedLoan.firstMonthly - loan.firstMonthly }
+    private var simTotalInterestDiff: Double { simulatedLoan.totalInterestCost - loan.totalInterestCost }
+
+    /// "-1 200 kr" / "+1 200 kr" — always signed, no decimals.
+    private func signedCurrency(_ amount: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency
+        f.maximumFractionDigits = 0
+        f.currencySymbol = Locale.current.currencySymbol ?? "kr"
+        let s = f.string(from: NSNumber(value: amount)) ?? "0"
+        return amount > 0 ? "+" + s : s
+    }
     private let step = 1
     private let range = 1...50
     
@@ -152,15 +203,49 @@ struct LoanEditor: View {
              Text(String(format: "%.2f %%", loan.interest)).bold().font(.title2)
              }.padding(5)
              */
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(EconomyLocale.isSwedish ? "Ränta" : "Interest").font(.footnote).multilineTextAlignment(/*@START_MENU_TOKEN@*/.leading/*@END_MENU_TOKEN@*/)
-                    
-                    Text(String(format: "%.2f %%", loan.interest)).bold().font(.title2)
-                }.padding(5)
-                
-                PercentSlidingRuler(value: $loan.interest)
-            }
+            // Interest simulator: preview what a rate change costs
+            // without touching any saved rate. The base rate itself
+            // is edited below in "Ränta per år" (Alla år).
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Simulera ränteändring" : "Simulate rate change").font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    if simDelta != 0 {
+                        Button(EconomyLocale.isSwedish ? "Återställ" : "Reset") { simDelta = 0 }
+                            .font(.footnote)
+                    }
+                }
+                Text(String(format: "%+.2f %%", simDelta)).bold().font(.title2)
+                DeltaSlidingRuler(value: $simDelta)
+                if simDelta != 0 {
+                    VStack(spacing: 2) {
+                        HStack {
+                            Text(EconomyLocale.isSwedish ? "Månadskostnad (första månaden)" : "Monthly cost (first month)").font(.footnote).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(loan.firstMonthly, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)))
+                                .font(.footnote)
+                            Text("→", font: .footnote).foregroundStyle(.secondary)
+                            Text(simulatedLoan.firstMonthly, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().font(.footnote)
+                            Text(signedCurrency(simMonthlyDiff))
+                                .font(.footnote).bold()
+                                .foregroundStyle(simMonthlyDiff > 0 ? .red : .green)
+                        }
+                        HStack {
+                            Text(EconomyLocale.isSwedish ? "Total räntekostnad" : "Total interest cost").font(.footnote).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(loan.totalInterestCost, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)))
+                                .font(.footnote)
+                            Text("→", font: .footnote).foregroundStyle(.secondary)
+                            Text(simulatedLoan.totalInterestCost, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().font(.footnote)
+                            Text(signedCurrency(simTotalInterestDiff))
+                                .font(.footnote).bold()
+                                .foregroundStyle(simTotalInterestDiff > 0 ? .red : .green)
+                        }
+                    }
+                    .padding(.top, 4)
+                    Text(EconomyLocale.isSwedish ? "Endrar inte de sparade räntorna." : "Doesn't change the saved rates.").font(.caption2).foregroundStyle(.tertiary)
+                }
+            }.padding(5)
             if store.isPro {
             Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
                 // Tap one year to edit its rate live, or several years
