@@ -33,9 +33,12 @@ struct LoanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPickingSymbol = false
     @State private var isShowingPopover = false
-    /// Year the interest ruler edits; nil = "Alla år" (the base rate
-    /// used for every year without an override).
-    @State private var selectedInterestYear: Int? = nil
+    /// Years the interest ruler edits. Empty = "Alla år" (the base
+    /// rate used for every year without an override). One year edits
+    /// live; several years stage a rate on the ruler that is written
+    /// to all of them with "Tillämpa".
+    @State private var selectedInterestYears: Set<Int> = []
+    @State private var pendingApplyRate: Double = 0
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
 
@@ -49,24 +52,49 @@ struct LoanEditor: View {
     }
 
     private var selectedInterestRate: Double {
-        guard let year = selectedInterestYear else { return loan.interest }
-        return loan.interestByYear[year] ?? loan.interest
+        if selectedInterestYears.count == 1, let year = selectedInterestYears.first {
+            return loan.interestByYear[year] ?? loan.interest
+        }
+        if selectedInterestYears.count > 1 { return pendingApplyRate }
+        return loan.interest
     }
 
-    /// Ruler binding for the selected year: nil ("Alla år") writes the
-    /// base rate; a year creates/updates its override, seeded from the
-    /// base rate so picking a year never jumps the value.
+    /// Ruler binding: no selection ("Alla år") writes the base rate;
+    /// one year creates/updates its override live, seeded from the
+    /// base rate so picking a year never jumps the value; several
+    /// years only stage `pendingApplyRate` until "Tillämpa".
     private var selectedInterestRateBinding: Binding<Double> {
         Binding(
             get: { self.selectedInterestRate },
             set: { newValue in
-                guard let year = self.selectedInterestYear else {
+                if self.selectedInterestYears.count == 1, let year = self.selectedInterestYears.first {
+                    self.loan.interestByYear[year] = newValue
+                } else if self.selectedInterestYears.isEmpty {
                     self.loan.interest = newValue
-                    return
+                } else {
+                    self.pendingApplyRate = newValue
                 }
-                self.loan.interestByYear[year] = newValue
             }
         )
+    }
+
+    private func toggleInterestYear(_ year: Int) {
+        if selectedInterestYears.contains(year) {
+            selectedInterestYears.remove(year)
+        } else {
+            // Seed the staged rate from the year being added so
+            // switching to multi-select never jumps the ruler.
+            if !selectedInterestYears.isEmpty {
+                pendingApplyRate = loan.interestByYear[year] ?? loan.interest
+            }
+            selectedInterestYears.insert(year)
+        }
+    }
+
+    private func applyPendingRateToSelectedYears() {
+        for year in selectedInterestYears {
+            loan.interestByYear[year] = pendingApplyRate
+        }
     }
     private let step = 1
     private let range = 1...50
@@ -131,39 +159,62 @@ struct LoanEditor: View {
             }
             if store.isPro {
             Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
-                // Choose a year and set its rate on the ruler. "Alla år"
-                // (default) edits the base rate that every year without
-                // an override falls back to.
+                // Tap one year to edit its rate live, or several years
+                // and apply one rate to all of them. "Alla år" (default)
+                // edits the base rate that every year without an
+                // override falls back to.
                 if !validInterestYears.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button {
-                                selectedInterestYear = nil
+                                selectedInterestYears = []
                             } label: {
                                 Text(EconomyLocale.isSwedish ? "Alla år" : "All years")
                                     .padding(.horizontal, 12).padding(.vertical, 6)
-                                    .background(selectedInterestYear == nil ? Color.accentColor : Color.gray.opacity(0.2))
-                                    .foregroundStyle(selectedInterestYear == nil ? .white : .primary)
+                                    .background(selectedInterestYears.isEmpty ? Color.accentColor : Color.gray.opacity(0.2))
+                                    .foregroundStyle(selectedInterestYears.isEmpty ? .white : .primary)
                                     .clipShape(Capsule())
                             }.buttonStyle(.plain)
                             ForEach(validInterestYears, id: \.self) { year in
-                                Button {
-                                    selectedInterestYear = year
-                                } label: {
+                                Button { toggleInterestYear(year) } label: {
                                     Text(String(year))
                                         .padding(.horizontal, 12).padding(.vertical, 6)
-                                        .background(selectedInterestYear == year ? Color.accentColor : Color.gray.opacity(0.2))
-                                        .foregroundStyle(selectedInterestYear == year ? .white : .primary)
+                                        .background(selectedInterestYears.contains(year) ? Color.accentColor : Color.gray.opacity(0.2))
+                                        .foregroundStyle(selectedInterestYears.contains(year) ? .white : .primary)
                                         .clipShape(Capsule())
                                 }.buttonStyle(.plain)
                             }
                         }
                     }
+                    HStack {
+                        Button(EconomyLocale.isSwedish ? "Välj alla" : "Select all") {
+                            selectedInterestYears = Set(validInterestYears)
+                            pendingApplyRate = loan.interest
+                        }
+                        Spacer()
+                        if !selectedInterestYears.isEmpty {
+                            Button(EconomyLocale.isSwedish ? "Rensa" : "Clear") {
+                                selectedInterestYears = []
+                            }
+                        }
+                    }.font(.footnote)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(selectedInterestYear.map(String.init) ?? (EconomyLocale.isSwedish ? "Alla år" : "All years"))
+                        Text(selectedInterestYears.count == 1 ? String(selectedInterestYears.first!)
+                            : selectedInterestYears.isEmpty ? (EconomyLocale.isSwedish ? "Alla år" : "All years")
+                            : (EconomyLocale.isSwedish ? "\(selectedInterestYears.count) år valda" : "\(selectedInterestYears.count) years selected"))
                             .font(.footnote).foregroundStyle(.secondary)
                         Text(String(format: "%.2f %%", selectedInterestRate)).bold().font(.title2)
                         PercentSlidingRuler(value: selectedInterestRateBinding)
+                        if selectedInterestYears.count > 1 {
+                            Button {
+                                applyPendingRateToSelectedYears()
+                            } label: {
+                                Text(EconomyLocale.isSwedish
+                                     ? String(format: "Tillämpa %.2f %% på \(selectedInterestYears.count) år", pendingApplyRate)
+                                     : String(format: "Apply %.2f %% to \(selectedInterestYears.count) years", pendingApplyRate))
+                                    .frame(maxWidth: .infinity)
+                            }.buttonStyle(.borderedProminent)
+                        }
                     }.padding(.vertical, 4)
                 }
                 ForEach(sortedOverrideYears, id: \.self) { year in
@@ -173,7 +224,7 @@ struct LoanEditor: View {
                         Text(String(format: "%.2f %%", loan.interestByYear[year] ?? loan.interest)).bold()
                         Button(role: .destructive) {
                             loan.interestByYear.removeValue(forKey: year)
-                            if selectedInterestYear == year { selectedInterestYear = nil }
+                            selectedInterestYears.remove(year)
                         } label: {
                             Image(systemName: "trash")
                         }

@@ -175,14 +175,15 @@ public struct SlidingRuler<V>: View where V: BinaryFloatingPoint, V.Stride: Bina
 
         switch self.state {
         case .flicking, .springing:
-            // The bound value can be quantized by the binding (e.g. an
-            // Int-backed salary), so the value read back from the binding may
-            // differ from the one we just set by less than one quantum. That
-            // must not be treated as an external change, otherwise the
-            // inertia animation is cancelled on the very first frame.
-            // Only react to changes that are significant relative to the step.
+            // The bound value can be quantized by the binding (e.g. the
+            // loan year ruler is Int-backed), so the value read back from
+            // the binding may differ from the one we just set by up to
+            // one quantum. That must not be treated as an external change,
+            // otherwise the inertia animation is cancelled on the very
+            // first frame. Quantization error is always < one quantum
+            // (<= step), so only react to changes beyond a full step.
             let externalDelta = abs(self.value - self.lastValueSet)
-            if externalDelta > max(self.step / 1000, 0.001) {
+            if externalDelta > self.step {
                 self.animationTimer?.cancel()
                 NextLoop { self.state = .idle }
                 value = clampedValue
