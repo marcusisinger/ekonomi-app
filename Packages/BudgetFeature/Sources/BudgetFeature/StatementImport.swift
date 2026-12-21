@@ -428,11 +428,19 @@ public enum StatementImport {
     }
 
     private static func confidenceFor(items: [StatementTransaction], monthlyWithGap: Bool) -> Suggestion.Confidence {
-        if monthlyWithGap { return .medium }
+        // Two hits a month apart prove almost nothing (two shoe
+        // purchases look identical) — never call them likely.
+        if items.count <= 2 { return .low }
+        if monthlyWithGap || items.count <= 4 { return .medium }
         let amounts = items.map(\.amount).sorted()
-        guard let first = amounts.first, let last = amounts.last else { return .medium }
-        let spread = last - first
-        return spread <= max(10, abs(amounts[amounts.count / 2]) / 20) ? .high : .medium
+        guard let median = amounts.median else { return .medium }
+        // Salaries drift and have occasional overtime/bonus spikes,
+        // so min/max is the wrong test: high when most payments sit
+        // within 15% of the median. Electricity swings by a factor
+        // of two and fails this.
+        let tolerance = max(10, abs(median) * 15 / 100)
+        let nearMedian = amounts.filter { abs($0 - median) <= tolerance }.count
+        return Double(nearMedian) >= Double(amounts.count) * 0.75 ? .high : .medium
     }
 
     /// Second pass for statements without useful payees/categories:
@@ -466,7 +474,9 @@ public enum StatementImport {
                 let signed = bucket.filter { ($0.amount >= 0) == isPositive }.sorted { $0.amount < $1.amount }
                 var cluster: [StatementTransaction] = []
                 func flush(_ cluster: [StatementTransaction]) {
-                    guard cluster.count >= 2 else { return }
+                    // Two same-amount hits on the same day-of-month
+                    // are usually coincidence, not a bill.
+                    guard cluster.count >= 3 else { return }
                     let items = cluster.sorted { $0.date < $1.date }
                     guard Set(items.map { monthKey($0.date, calendar: calendar) }).count >= 2 else { return }
                     let (isMonthly, isMonthlyWithGap) = monthlyPattern(items, calendar: calendar)

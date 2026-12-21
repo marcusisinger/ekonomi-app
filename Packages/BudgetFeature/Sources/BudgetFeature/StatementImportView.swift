@@ -14,6 +14,7 @@ struct StatementImportView: View {
     @State private var showingPicker = false
     @State private var suggestions: [StatementImport.Suggestion] = []
     @State private var selected: Set<String> = []
+    @State private var searchText = ""
     /// payeeKey -> existing category id, or nil for "new category".
     @State private var categoryChoice: [String: UUID?] = [:]
     @State private var errorMessage: String?
@@ -41,22 +42,35 @@ struct StatementImportView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        ForEach(suggestions) { suggestion in
-                            SuggestionRow(
-                                suggestion: suggestion,
-                                isSelected: selected.contains(suggestion.id),
-                                categoryChoice: Binding(
-                                    get: { categoryChoice[suggestion.id] ?? nil },
-                                    set: { categoryChoice[suggestion.id] = $0 }
-                                ),
-                                categories: categoryData.categories.filter {
-                                    $0.categoryType == (suggestion.isIncome ? .income : .expense)
+                        ForEach(confidenceSections) { section in
+                            Section {
+                                ForEach(section.items) { suggestion in
+                                    SuggestionRow(
+                                        suggestion: suggestion,
+                                        isSelected: selected.contains(suggestion.id),
+                                        categoryChoice: Binding(
+                                            get: { categoryChoice[suggestion.id] ?? nil },
+                                            set: { categoryChoice[suggestion.id] = $0 }
+                                        ),
+                                        categories: categoryData.categories.filter {
+                                            $0.categoryType == (suggestion.isIncome ? .income : .expense)
+                                        }
+                                    ) { isOn in
+                                        if isOn { selected.insert(suggestion.id) } else { selected.remove(suggestion.id) }
+                                    }
                                 }
-                            ) { isOn in
-                                if isOn { selected.insert(suggestion.id) } else { selected.remove(suggestion.id) }
+                            } header: {
+                                SectionHeader(title: section.title,
+                                              count: section.items.count,
+                                              selectedCount: section.items.filter { selected.contains($0.id) }.count,
+                                              onSelectAll: { section.items.forEach { selected.insert($0.id) } },
+                                              onSelectNone: { section.items.forEach { selected.remove($0.id) } })
+                                    .textCase(nil)
                             }
                         }
                     }
+                    .searchable(text: $searchText,
+                                prompt: sv ? "Sök mottagare" : "Search payee")
                 }
             }
             .navigationTitle(sv ? "Importera" : "Import")
@@ -70,7 +84,7 @@ struct StatementImportView: View {
                 }
                 if !suggestions.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(sv ? "Lägg till" : "Add") { apply() }
+                        Button(sv ? "Lägg till (\(selected.count))" : "Add (\(selected.count))") { apply() }
                             .disabled(selected.isEmpty)
                     }
                 }
@@ -87,6 +101,37 @@ struct StatementImportView: View {
                 Text(errorMessage ?? "")
             }
         }
+    }
+
+    /// Suggestions grouped by confidence, most frequent first.
+    /// Empty groups are dropped; the search field filters within
+    /// the groups instead of replacing them.
+    private struct ConfidenceSection: Identifiable {
+        let id: StatementImport.Suggestion.Confidence
+        let title: String
+        let items: [StatementImport.Suggestion]
+    }
+
+    private var confidenceSections: [ConfidenceSection] {
+        let needle = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let filtered = suggestions.filter { suggestion in
+            guard !needle.isEmpty else { return true }
+            return suggestion.payee.lowercased().contains(needle)
+                || (suggestion.bankCategory?.lowercased().contains(needle) ?? false)
+        }
+        func ranked(_ confidence: StatementImport.Suggestion.Confidence, _ title: String) -> ConfidenceSection? {
+            let items = filtered.filter { $0.confidence == confidence }
+                .sorted {
+                    if $0.occurrences != $1.occurrences { return $0.occurrences > $1.occurrences }
+                    return abs($0.amount) > abs($1.amount)
+                }
+            return items.isEmpty ? nil : ConfidenceSection(id: confidence, title: title, items: items)
+        }
+        return [
+            ranked(.high, sv ? "Troligen återkommande" : "Likely recurring"),
+            ranked(.medium, sv ? "Möjligen återkommande" : "Possibly recurring"),
+            ranked(.low, sv ? "Osäker — bara 2 gånger" : "Uncertain — only twice"),
+        ].compactMap { $0 }
     }
 
     private func handlePick(_ result: Result<[URL], Error>) {
@@ -112,11 +157,10 @@ struct StatementImportView: View {
                 errorMessage = sv ? "Inga återkommande poster hittades i filen." : "No recurring payees were found in the file."
                 return
             }
-            suggestions = found.sorted { lhs, rhs in
-                if lhs.isIncome != rhs.isIncome { return lhs.isIncome }
-                return lhs.payee.localizedCaseInsensitiveCompare(rhs.payee) == .orderedAscending
-            }
-            selected = Set(suggestions.filter { $0.confidence != .low }.map(\.id))
+            suggestions = found
+            // Only the likely ones start checked — the rest are a
+            // review list, not a decision already made.
+            selected = Set(suggestions.filter { $0.confidence == .high }.map(\.id))
             // reduce, not Dictionary(uniqueKeysWithValues:) — a
             // duplicate id must never crash the import.
             categoryChoice = suggestions.reduce(into: [String: UUID?]()) { dict, suggestion in
@@ -149,6 +193,34 @@ struct StatementImportView: View {
         categoryData.categories = updated
         didApply = true
         dismiss()
+    }
+}
+
+/// Section header with a select-all / clear pair, so a whole
+/// confidence tier can be accepted or rejected in one tap.
+private struct SectionHeader: View {
+    let title: String
+    let count: Int
+    let selectedCount: Int
+    let onSelectAll: () -> Void
+    let onSelectNone: () -> Void
+
+    var body: some View {
+        HStack {
+            Text("\(title) (\(count))")
+                .font(.headline)
+                .foregroundStyle(.primary)
+            Spacer()
+            if selectedCount != count {
+                Button(EconomyLocale.isSwedish ? "Alla" : "All", action: onSelectAll)
+                    .font(.caption)
+            }
+            if selectedCount > 0 {
+                Button(EconomyLocale.isSwedish ? "Inga" : "None", action: onSelectNone)
+                    .font(.caption)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 
