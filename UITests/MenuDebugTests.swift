@@ -13,6 +13,8 @@ final class MenuDebugTests: XCTestCase {
         let menu = app.buttons["budget-add-menu"]
         print("DEBUG menu exists: \(menu.exists)")
         print("DEBUG tables: \(app.tables.count), collectionViews: \(app.collectionViews.count)")
+        print("DEBUG cells: \(app.cells.allElementsBoundByIndex.map(\.label))")
+        print("DEBUG staticTexts: \(app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(12).map(\.label))")
         guard menu.exists else { return }
         menu.tap()
         Thread.sleep(forTimeInterval: 1.0)
