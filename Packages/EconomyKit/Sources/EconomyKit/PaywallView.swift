@@ -67,7 +67,9 @@ public struct PaywallView: View {
                 }
             }
             .navigationTitle(EconomyLocale.isSwedish ? "Pro" : "Pro")
+            #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(EconomyLocale.isSwedish ? "Stäng" : "Close") { dismiss() }

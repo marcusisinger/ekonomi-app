@@ -221,7 +221,9 @@ struct CategoryList: View {
                         pendingLink = nil
                     }
                     .navigationTitle(EconomyLocale.isSwedish ? "Lägg \(source.displayName) i…" : "Add \(source.displayName) to…")
+                    #if !os(macOS)
                     .navigationBarTitleDisplayMode(.inline)
+                    #endif
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") { pendingLink = nil }

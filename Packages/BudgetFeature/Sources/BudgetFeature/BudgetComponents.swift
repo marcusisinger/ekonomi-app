@@ -440,7 +440,9 @@ struct CategoryEditor: View {
                         ? (EconomyLocale.isSwedish ? "Ny kategori" : "New category")
                         : category.title)
 #if os(iOS)
+        #if !os(macOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
 #endif
         .sheet(isPresented: $isPickingSymbol) {
             SymbolPicker(category: $category)

@@ -83,7 +83,9 @@ struct StatementImportView: View {
                 }
             }
             .navigationTitle(sv ? "Importera" : "Import")
+            #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(sv ? "Avbryt" : "Cancel") { dismiss() }
