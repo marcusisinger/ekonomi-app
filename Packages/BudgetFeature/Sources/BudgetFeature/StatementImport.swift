@@ -412,7 +412,12 @@ public enum StatementImport {
     /// Monthly check: most successive gaps 20...45 days, or all gaps
     /// 20...62 days on the same day of month (±3, a missed month).
     private static func monthlyPattern(_ items: [StatementTransaction], calendar: Calendar) -> (monthly: Bool, withGap: Bool) {
-        guard items.count >= 2 else { return (false, false) }
+        // Multiple postings on the same day (e.g. two child-benefit
+        // credits) count as one monthly occurrence, not a 0-day gap.
+        var seenDates: Set<Date> = []
+        let uniqueItems = items.filter { seenDates.insert($0.date).inserted }
+        guard uniqueItems.count >= 2 else { return (false, false) }
+        let items = uniqueItems
         let gaps = zip(items, items.dropFirst()).map { pair in calendar.dateComponents([.day], from: pair.0.date, to: pair.1.date).day ?? 0 }
         let monthlyGaps = gaps.filter { (20...45).contains($0) }
         let monthly = Double(monthlyGaps.count) >= Double(gaps.count) * 0.5
