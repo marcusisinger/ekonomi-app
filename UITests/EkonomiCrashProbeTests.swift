@@ -55,17 +55,22 @@ final class EkonomiCrashProbeTests: XCTestCase {
     }
 
     /// Scroll the Budget list to the top so the + button is on screen,
-    /// then open the add menu.
-    private func openAddMenu() {
+    /// open the add menu, and tap the named item. Retries a few times:
+    /// menu taps on the simulator are flaky right after navigation.
+    @discardableResult
+    private func tapAddMenuItem(_ name: String) -> Bool {
         for _ in 0..<3 {
-            (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        let menu = app.buttons["budget-add-menu"]
-        if menu.waitForExistence(timeout: 5) {
+            for _ in 0..<3 {
+                (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            let menu = app.buttons["budget-add-menu"]
+            guard menu.waitForExistence(timeout: 5) else { continue }
             menu.tap()
             Thread.sleep(forTimeInterval: 0.8)
+            if tapMenuItem(name, timeout: 3) { return true }
         }
+        return false
     }
 
     /// Leave a pushed detail view: nav-bar back button when present,
@@ -134,8 +139,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
 
         // 3. Link first loan as new category, then second loan into "Hem".
         func linkLoan(intoExisting: Bool) {
-            openAddMenu()
-            guard tapMenuItem("Lånebelopp") else {
+            guard tapAddMenuItem("Lånebelopp") else {
                 XCTFail("Lånebelopp menu item missing")
                 return
             }
@@ -159,8 +163,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
         snap("probe-04-linked-loans")
 
         // 4. New category with ZERO subcategories.
-        openAddMenu()
-        guard tapMenuItem("Ny kategori") else {
+        guard tapAddMenuItem("Ny kategori") else {
             XCTFail("Ny kategori menu item missing")
             return
         }
