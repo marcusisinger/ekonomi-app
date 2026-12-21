@@ -119,10 +119,14 @@ struct LoanEditor: View {
                 TextField(EconomyLocale.isSwedish ? "Typ av lån" : "Name of loan", text: $loan.title)
                     .font(.title2)
                 VStack{
+                    // Keep amount + suffix on one line: the currency
+                    // format appends "kr", and letting "/ mån" wrap
+                    // grows the row's height while the ruler changes
+                    // the amount, making the view jump.
                     HStack {
                         Text(loan.monthlyAtYear(year: 0), format:
-                                .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold()
-                        Text(EconomyLocale.isSwedish ? "/ mån" : " / month").font(.footnote).bold().offset(x:-5)
+                                .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().lineLimit(1)
+                        Text(EconomyLocale.isSwedish ? "/ mån" : " / month").font(.footnote).bold().offset(x:-5).lineLimit(1)
                     }
                     if EconomyLocale.isSwedish {
                         Text(loan.annuitet ? "varje månad" : loan.start == 0 ? "första månaden" : "denna månad").font(.footnote)
