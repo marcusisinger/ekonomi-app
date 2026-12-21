@@ -12,6 +12,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "BudgetFeature", dependencies: ["EconomyKit"]),
-        .testTarget(name: "BudgetFeatureTests", dependencies: ["BudgetFeature"])
+        .testTarget(name: "BudgetFeatureTests", dependencies: ["BudgetFeature"], resources: [.process("Fixtures")])
     ]
 )

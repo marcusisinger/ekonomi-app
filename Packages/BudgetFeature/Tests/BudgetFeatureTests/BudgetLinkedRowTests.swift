@@ -45,8 +45,9 @@ final class BudgetLinkedRowTests: XCTestCase {
         let linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
         let data = try JSONEncoder().encode([linked])
         let decoded = try JSONDecoder().decode([Category].self, from: data)
-        XCTAssertEqual(decoded.first?.source, .parentalLeave)
-        XCTAssertEqual(decoded.first?.sum, 22_000)
+        let decodedCategory = try XCTUnwrap(decoded.first)
+        XCTAssertEqual(decodedCategory.source, .parentalLeave)
+        XCTAssertEqual(decodedCategory.sum, 22_000)
     }
 
     func testLinkedSubcategoryInsideManualCategoryUpdatesOnlyThatRow() {

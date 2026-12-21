@@ -1,0 +1,14 @@
+Datum;Kategori;Underkategori;Text;Belopp;Saldo;Status;Avstämnt
+2024-03-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;42150,00;Utförd;Nej
+2024-03-02;Lön & pension;Lön;ACME AB;42500,00;84650,00;Utförd;Nej
+2024-03-05;El & värme;El;ELBOLAGET;1245,50;83404,50;Utförd;Nej
+2024-03-06;Mat & dryck;Matbutik;ICA MAXI;1234,90;82169,60;Utförd;Nej
+2024-03-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;82050,60;Utförd;Nej
+2024-03-09;Transport;Bensin;OKQ8;890,00;81160,60;Utförd;Nej
+2024-03-12;Övriga utgifter;Kortköp;INTERSPORT;1499,00;79661,60;Utförd;Nej
+2024-03-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;79162,60;Utförd;Nej
+2024-03-18;Mat & dryck;Matbutik;ICA MAXI;876,40;78286,20;Utförd;Nej
+2024-03-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;77887,20;Utförd;Nej
+2024-03-22;Mat & dryck;Kiosk;Ahlgrens Konfektyr;-119,00;77768,20;Utförd;Nej
+2024-03-27;Övriga inkomster;Kontoöverföringar;Swish från ANN-CHRISTIN ANDERSSON;1300,00;79068,20;Utförd;Nej
+2024-03-31;Bank & försäkring;Bankavgift;KONTOAVGIFTER;45,00;79023,20;Utförd;Nej

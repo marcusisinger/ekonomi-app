@@ -1,0 +1,73 @@
+Datum;Kategori;Underkategori;Text;Belopp;Saldo;Status;Avstämnt
+2024-01-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;50000,00;Utförd;Nej
+2024-01-02;Lön & pension;Lön;ACME AB;42500,00;92500,00;Utförd;Nej
+2024-01-05;El & värme;El;ELBOLAGET;1890,40;90609,60;Utförd;Nej
+2024-01-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;90490,60;Utförd;Nej
+2024-01-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;89991,60;Utförd;Nej
+2024-01-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;89592,60;Utförd;Nej
+2024-02-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;81092,60;Utförd;Nej
+2024-02-02;Lön & pension;Lön;ACME AB;42500,00;123592,60;Utförd;Nej
+2024-02-05;El & värme;El;ELBOLAGET;1420,75;122171,85;Utförd;Nej
+2024-02-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;122052,85;Utförd;Nej
+2024-02-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;121553,85;Utförd;Nej
+2024-02-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;121154,85;Utförd;Nej
+2024-03-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;112654,85;Utförd;Nej
+2024-03-02;Lön & pension;Lön;ACME AB;42500,00;155154,85;Utförd;Nej
+2024-03-05;El & värme;El;ELBOLAGET;1245,50;153909,35;Utförd;Nej
+2024-03-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;153790,35;Utförd;Nej
+2024-03-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;153291,35;Utförd;Nej
+2024-03-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;152892,35;Utförd;Nej
+2024-04-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;144392,35;Utförd;Nej
+2024-04-02;Lön & pension;Lön;ACME AB;42500,00;186892,35;Utförd;Nej
+2024-04-05;El & värme;El;ELBOLAGET;980,20;185912,15;Utförd;Nej
+2024-04-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;185793,15;Utförd;Nej
+2024-04-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;185294,15;Utförd;Nej
+2024-04-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;184895,15;Utförd;Nej
+2024-05-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;176395,15;Utförd;Nej
+2024-05-02;Lön & pension;Lön;ACME AB;42500,00;218895,15;Utförd;Nej
+2024-05-05;El & värme;El;ELBOLAGET;760,00;218135,15;Utförd;Nej
+2024-05-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;218016,15;Utförd;Nej
+2024-05-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;217517,15;Utförd;Nej
+2024-05-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;217118,15;Utförd;Nej
+2024-06-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;208618,15;Utförd;Nej
+2024-06-02;Lön & pension;Lön;ACME AB;42500,00;251118,15;Utförd;Nej
+2024-06-05;El & värme;El;ELBOLAGET;720,30;250397,85;Utförd;Nej
+2024-06-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;250278,85;Utförd;Nej
+2024-06-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;249779,85;Utförd;Nej
+2024-06-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;249380,85;Utförd;Nej
+2024-07-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;240880,85;Utförd;Nej
+2024-07-02;Lön & pension;Lön;ACME AB;42500,00;283380,85;Utförd;Nej
+2024-07-05;El & värme;El;ELBOLAGET;695,00;282685,85;Utförd;Nej
+2024-07-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;282566,85;Utförd;Nej
+2024-07-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;282067,85;Utförd;Nej
+2024-07-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;281668,85;Utförd;Nej
+2024-08-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;273168,85;Utförd;Nej
+2024-08-02;Lön & pension;Lön;ACME AB;42500,00;315668,85;Utförd;Nej
+2024-08-05;El & värme;El;ELBOLAGET;710,60;314958,25;Utförd;Nej
+2024-08-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;314839,25;Utförd;Nej
+2024-08-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;314340,25;Utförd;Nej
+2024-08-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;313941,25;Utförd;Nej
+2024-09-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;305441,25;Utförd;Nej
+2024-09-02;Lön & pension;Lön;ACME AB;42500,00;347941,25;Utförd;Nej
+2024-09-05;El & värme;El;ELBOLAGET;890,10;347051,15;Utförd;Nej
+2024-09-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;346932,15;Utförd;Nej
+2024-09-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;346433,15;Utförd;Nej
+2024-09-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;346034,15;Utförd;Nej
+2024-10-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;337534,15;Utförd;Nej
+2024-10-02;Lön & pension;Lön;ACME AB;42500,00;380034,15;Utförd;Nej
+2024-10-05;El & värme;El;ELBOLAGET;1120,00;378914,15;Utförd;Nej
+2024-10-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;378795,15;Utförd;Nej
+2024-10-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;378296,15;Utförd;Nej
+2024-10-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;377897,15;Utförd;Nej
+2024-11-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;369397,15;Utförd;Nej
+2024-11-02;Lön & pension;Lön;ACME AB;42500,00;411897,15;Utförd;Nej
+2024-11-05;El & värme;El;ELBOLAGET;1480,90;410416,25;Utförd;Nej
+2024-11-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;410297,25;Utförd;Nej
+2024-11-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;409798,25;Utförd;Nej
+2024-11-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;409399,25;Utförd;Nej
+2024-12-01;Hyra;Bostadshyra;HYRESVÄRDEN AB;8500,00;400899,25;Utförd;Nej
+2024-12-02;Lön & pension;Lön;ACME AB;42500,00;443399,25;Utförd;Nej
+2024-12-05;El & värme;El;ELBOLAGET;1750,20;441649,05;Utförd;Nej
+2024-12-07;Övriga utgifter;Prenumerationer;SPOTIFY;119,00;441530,05;Utförd;Nej
+2024-12-15;Hälsa;Friskvård;GYM & WELLNESS;499,00;441031,05;Utförd;Nej
+2024-12-20;Kommunikation;Bredband;FIBERBOLAGET;399,00;440632,05;Utförd;Nej
