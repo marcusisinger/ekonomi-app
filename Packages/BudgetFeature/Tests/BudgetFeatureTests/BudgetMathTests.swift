@@ -27,6 +27,18 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(balance.fraction, 0.2, accuracy: 0.0001)
     }
 
+    func testMonthProgressCountsDaysInMonth() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let feb = calendar.date(from: DateComponents(year: 2026, month: 2, day: 15))!
+        let p = monthProgress(for: feb, calendar: calendar)
+        XCTAssertEqual(p.day, 15)
+        XCTAssertEqual(p.daysInMonth, 28) // 2026 is not a leap year
+        XCTAssertEqual(p.fractionElapsed, 15.0 / 28.0, accuracy: 0.0001)
+        let jan = calendar.date(from: DateComponents(year: 2026, month: 1, day: 31))!
+        XCTAssertEqual(monthProgress(for: jan, calendar: calendar).daysInMonth, 31)
+    }
+
     func testBalanceWithZeroIncome() {
         let balance = Balance(income: 0, expenses: -100)
         XCTAssertEqual(balance.absolute, -100)

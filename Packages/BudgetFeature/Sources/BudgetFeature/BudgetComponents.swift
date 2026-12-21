@@ -70,6 +70,52 @@ extension UIColor {
     }
 }
 
+// MARK: - Current month card
+
+/// Month-framed projection of the household budget: the same category sums
+/// as the Balans section, presented as this month's expected income,
+/// expenses and leftover, with a day-of-month progress bar. Projections
+/// only — the budget holds monthly estimates, not actuals.
+struct CurrentMonthCard: View {
+    let balance: Balance
+    let progress: MonthProgress
+    let monthTitle: String
+
+    private var swedish: Bool { EconomyLocale.isSwedish }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(monthTitle).font(.headline)
+                Spacer()
+                Text(swedish ? "Dag \(progress.day) av \(progress.daysInMonth)" : "Day \(progress.day) of \(progress.daysInMonth)")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ProgressView(value: progress.fractionElapsed)
+                .tint(balance.absolute < 0 ? .red : .green)
+            VStack(spacing: 6) {
+                monthRow(swedish ? "Förväntade inkomster" : "Expected income", value: balance.income, color: .green)
+                monthRow(swedish ? "Förväntade utgifter" : "Expected expenses", value: balance.expenses, color: .red)
+                Divider()
+                monthRow(swedish ? "Beräknat överskott" : "Projected leftover", value: balance.absolute, color: balance.absolute < 0 ? .red : .primary, bold: true)
+            }
+            Text(swedish
+                 ? "Baserat på dina månatliga belopp — en prognos, inte faktiska transaktioner."
+                 : "Based on your monthly amounts — a projection, not actual transactions.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func monthRow(_ title: String, value: Int, color: Color, bold: Bool = false) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.secondary)
+            Spacer()
+            Text("\(value) kr").foregroundColor(color).fontWeight(bold ? .bold : .regular)
+        }
+    }
+}
+
 // MARK: - Balance row (ported from budget-app's BalanceRow)
 
 struct BalanceRow: View {
@@ -143,12 +189,26 @@ struct CategoryRow: View {
                         // row with no person (e.g. plain "Nettolön") has an
                         // empty subcategory name and shows no subheading
                         // instead of a duplicated or blank line.
-                        let subheading = category.subcategories.map(\.name)
-                            .filter { !$0.isEmpty }.joined(separator: ", ")
-                        if !subheading.isEmpty {
-                            Text(subheading)
+                        let activeNames = category.subcategories
+                            .filter { !$0.onParentalLeave && !$0.name.isEmpty }
+                            .map(\.name)
+                        if !activeNames.isEmpty {
+                            Text(activeNames.joined(separator: ", "))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
+                        }
+                        // Salary paused by a parental-leave link: still listed,
+                        // but marked so the missing amount is not a surprise.
+                        let pausedNames = category.subcategories
+                            .filter { $0.onParentalLeave && !$0.name.isEmpty }
+                            .map(\.name)
+                        if !pausedNames.isEmpty {
+                            Text(EconomyLocale.isSwedish
+                                 ? "\(pausedNames.joined(separator: ", ")) — föräldrapenning"
+                                 : "\(pausedNames.joined(separator: ", ")) — on parental leave")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .italic()
                         }
                     }
                 }
@@ -169,17 +229,61 @@ struct CategoryRow: View {
 struct SubcategoryRow: View {
     @Binding var subcategory: Subcategory
     var focusedSub: FocusState<Subcategory?>.Binding
+
+    /// Linked rows follow the shared store and paused salary rows keep their
+    /// stored amount: neither is hand-editable here (the value would be
+    /// overwritten by the next sync), so they render read-only instead.
+    private var isReadOnly: Bool { subcategory.source != nil || subcategory.onParentalLeave }
+
     var body: some View {
-        HStack {
-            TextField("Beskrivning", text: $subcategory.name)
-                .focused(focusedSub, equals: subcategory)
-            Divider()
-            TextField("kr", value: $subcategory.value, formatter: NumberFormatter())
-                .focused(focusedSub, equals: subcategory)
-                .fontWeight(.bold)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.numberPad)
+        if isReadOnly {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(subcategory.name.isEmpty ? "—" : subcategory.name)
+                        .fontWeight(.medium)
+                        .foregroundStyle(subcategory.onParentalLeave ? .secondary : .primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if subcategory.onParentalLeave {
+                    InfoButton(
+                        title: EconomyLocale.isSwedish ? "Pausad lön" : "Paused salary",
+                        text: EconomyLocale.isSwedish
+                            ? "Den här personen har föräldrapenning kopplad i budgeten, så lönen räknas inte in just nu. Ta bort föräldrapenningen för att slå på lönen igen."
+                            : "This person has parental leave linked in the budget, so their salary is not counted right now. Remove the parental leave link to turn the salary back on.")
+                }
+                Text("\(subcategory.value) kr")
+                    .fontWeight(.bold)
+                    .foregroundStyle(subcategory.onParentalLeave ? .secondary : .primary)
+            }
+            .padding(.vertical, 4)
+        } else {
+            HStack(spacing: 12) {
+                TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
+                    .focused(focusedSub, equals: subcategory)
+                Divider()
+                TextField("kr", value: $subcategory.value, formatter: NumberFormatter())
+                    .focused(focusedSub, equals: subcategory)
+                    .fontWeight(.bold)
+                    .multilineTextAlignment(.trailing)
+                    .keyboardType(.numberPad)
+                    .frame(width: 90)
+            }
+            .padding(.vertical, 4)
         }
+    }
+
+    private var subtitle: String {
+        if subcategory.onParentalLeave {
+            return EconomyLocale.isSwedish ? "Pausad — föräldrapenning" : "Paused — parental leave"
+        }
+        if let source = subcategory.source {
+            return source.sourceLabel
+        }
+        return EconomyLocale.isSwedish ? "Manuell rad" : "Manual row"
     }
 }
 
@@ -188,69 +292,87 @@ struct SubcategoryRow: View {
 struct CategoryEditor: View {
     @Binding var category: Category
 
-    @Environment(\.dismiss) private var dismiss
     @FocusState var focusedSubcategory: Subcategory?
     @State private var isPickingSymbol = false
 
     var body: some View {
         List {
-            HStack {
-                Button {
-                    isPickingSymbol.toggle()
-                } label: {
-                    Image(systemName: category.symbol)
-                        .imageScale(.large)
-                        .foregroundColor(Color(category.color))
+            Section {
+                HStack(spacing: 12) {
+                    Button {
+                        isPickingSymbol.toggle()
+                    } label: {
+                        Image(systemName: category.symbol)
+                            .imageScale(.large)
+                            .foregroundColor(Color(category.color))
+                            .padding(8)
+                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(EconomyLocale.isSwedish ? "Byt ikon" : "Change icon")
+
+                    TextField(EconomyLocale.isSwedish ? "Ny kategori" : "New category", text: $category.title)
+                        .font(.title2.weight(.semibold))
+                    Spacer()
+                    Text("\(category.sum) kr")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 10)
-
-                TextField("Ny kategori", text: $category.title)
-                    .font(.title2)
-                Spacer()
-                Text("\(category.sum) kr").fontWeight(.bold)
+                .padding(.vertical, 4)
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Kategori" : "Category")
             }
-            .padding(.top, 5)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
 
-            HStack {
-                Picker("Expense", selection: $category.categoryType) {
+            Section(EconomyLocale.isSwedish ? "Typ" : "Type") {
+                Picker(EconomyLocale.isSwedish ? "Typ" : "Type", selection: $category.categoryType) {
                     ForEach(CategoryType.allCases) { value in
-                        Text(value.name)
-                            .tag(value)
+                        Text(value.displayName).tag(value)
                     }
                 }
                 .pickerStyle(.segmented)
-
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             }
 
-            ForEach($category.subcategories) { $item in
-                SubcategoryRow(subcategory: $item, focusedSub: $focusedSubcategory)
-            }
-            .onDelete(perform: { indexSet in
-                category.subcategories.remove(atOffsets: indexSet)
-            })
+            Section {
+                ForEach($category.subcategories) { $item in
+                    SubcategoryRow(subcategory: $item, focusedSub: $focusedSubcategory)
+                }
+                .onDelete(perform: { indexSet in
+                    category.subcategories.remove(atOffsets: indexSet)
+                })
 
-            Button {
-                let newSubcat = Subcategory(name: "", value: 0)
-                category.subcategories.append(newSubcat)
-                focusedSubcategory = newSubcat
-            } label: {
-                HStack {
-                    Image(systemName: "plus")
-                    Text(category.categoryType == .expense ? "Ny utgift" : "Ny inkomst")
+                Button {
+                    let newSubcat = Subcategory(name: "", value: 0)
+                    category.subcategories.append(newSubcat)
+                    focusedSubcategory = newSubcat
+                } label: {
+                    Label(category.categoryType == .expense
+                          ? (EconomyLocale.isSwedish ? "Ny utgift" : "New expense")
+                          : (EconomyLocale.isSwedish ? "Ny inkomst" : "New income"),
+                          systemImage: "plus")
+                }
+                .buttonStyle(.borderless)
+            } header: {
+                Text(category.categoryType == .expense
+                     ? (EconomyLocale.isSwedish ? "Utgifter" : "Expenses")
+                     : (EconomyLocale.isSwedish ? "Inkomster" : "Income"))
+            } footer: {
+                Text(EconomyLocale.isSwedish
+                     ? "Länkade rader uppdateras automatiskt från Lön, F-kassan eller Lån. En person med föräldrapenning pausar sin lön här tills länken tas bort."
+                     : "Linked rows update automatically from Salary, Parental Leave, or Loans. A person with parental leave pauses their salary here until the link is removed.")
+            }
+
+            if category.sum != 0 && !category.subcategories.isEmpty {
+                Section(EconomyLocale.isSwedish ? "Fördelning" : "Breakdown") {
+                    BalanceView(category: category, categories: nil)
+                        .frame(height: 240)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 }
             }
-            .buttonStyle(.borderless)
-
-            if (category.sum != 0) {
-                Section(content: {
-                    BalanceView(category: category, categories: nil)
-                })
-            }
-        }.listRowSeparator(.hidden, edges: .all)
-
+        }
+        .navigationTitle(category.title.isEmpty
+                        ? (EconomyLocale.isSwedish ? "Ny kategori" : "New category")
+                        : category.title)
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -278,7 +400,7 @@ struct SymbolPicker: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("Klar")
+                    Text(EconomyLocale.isSwedish ? "Klar" : "Done")
                 }
                 .padding()
             }

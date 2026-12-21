@@ -10,7 +10,7 @@ struct BalanceView: View {
 
     var body: some View {
         if let cats = categories {
-            Text("Utgifter").font(.title)
+            Text(EconomyLocale.isSwedish ? "Utgifter" : "Expenses").font(.title)
             Chart(cats) { cat in
                 SectorMark(
                     angle: .value(
@@ -28,12 +28,13 @@ struct BalanceView: View {
                     )
                 )
             }
-            .padding(20)
+            .frame(height: 280)
+            .padding(.top, 8)
             .chartBackground { proxy in
                 GeometryReader { geo in
                     let frame = geo[proxy.plotFrame!]
                     VStack {
-                        Text("Totalt")
+                        Text(EconomyLocale.isSwedish ? "Totalt" : "Total")
                             .font(.callout)
                         Text("\(categories!.reduce(0) { $0 + abs($1.sum) } ) kr")
                             .font(.title2.bold())
@@ -43,7 +44,8 @@ struct BalanceView: View {
             }
         }
 
-        if let subcats = category?.subcategories, let sum = category?.sum {
+        if let subcats = category?.subcategories.filter({ !$0.onParentalLeave && !$0.name.isEmpty }), let sum = category?.sum, !subcats.isEmpty {
+            Text(category?.title ?? "").font(.title)
             Chart(subcats) { subcat in
                 SectorMark(
                     angle: .value(

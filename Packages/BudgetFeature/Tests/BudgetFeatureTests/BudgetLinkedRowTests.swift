@@ -150,6 +150,41 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(normalizingSnapshotRows(normalized), normalized)
     }
 
+    func testParentalLeavePausesSalaryOfSamePerson() {
+        let personID = UUID()
+        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000),
+                                                                Subcategory(name: "Eléni", value: 30_000)],
+                              categoryType: .income)
+        let leave = Category(title: "Föräldrapenning", subcategories: [Subcategory(name: "Eléni", value: 12_000, source: .parentalLeave, sourcePersonID: personID)],
+                             categoryType: .income)
+        let values = EconomyValues(parentalLeaveByPerson: [.init(id: personID, name: "Eléni", monthly: 12_000)])
+        let result = applyingParentalLeaveSuppression([salary, leave], to: values)
+        // Eléni's salary is paused (kept but excluded from the sum); Marcus untouched.
+        XCTAssertEqual(result[0].subcategories.map(\.onParentalLeave), [false, true])
+        XCTAssertEqual(result[0].subcategories[1].value, 30_000)
+        XCTAssertEqual(result[0].sum, 32_000)
+    }
+
+    func testRemovingParentalLeaveRestoresSalary() {
+        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Eléni", value: 30_000, onParentalLeave: true)],
+                              categoryType: .income)
+        let result = applyingParentalLeaveSuppression([salary], to: EconomyValues())
+        XCTAssertEqual(result[0].subcategories[0].onParentalLeave, false)
+        XCTAssertEqual(result[0].sum, 30_000)
+    }
+
+    func testParentalLeaveForOtherPersonLeavesSalaryAlone() {
+        let personID = UUID()
+        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000)],
+                              categoryType: .income)
+        let leave = Category(title: "Föräldrapenning", subcategories: [Subcategory(name: "Eléni", value: 12_000, source: .parentalLeave, sourcePersonID: personID)],
+                             categoryType: .income)
+        let values = EconomyValues(parentalLeaveByPerson: [.init(id: personID, name: "Eléni", monthly: 12_000)])
+        let result = applyingParentalLeaveSuppression([salary, leave], to: values)
+        XCTAssertEqual(result[0].subcategories[0].onParentalLeave, false)
+        XCTAssertEqual(result[0].sum, 32_000)
+    }
+
     func testOldSavedDataWithoutSourceDecodesAsNil() throws {
         // Simulate a category saved before the `source` field existed:
         // encode one, strip the "source" key, then decode.

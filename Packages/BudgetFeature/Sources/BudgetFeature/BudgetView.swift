@@ -28,6 +28,8 @@ public struct BudgetView: View {
                 if normalized != categoryData.categories { categoryData.categories = normalized }
                 addDemoRowsIfNeeded()
                 consumeIncomeSnapshots()
+                let suppressed = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
+                if suppressed != categoryData.categories { categoryData.categories = suppressed }
                 publishBalance()
             }
             .onChange(of: categoryData.categories) {
@@ -38,7 +40,8 @@ public struct BudgetView: View {
             // decoupled income snapshots added from the Lön tab.
             .onChange(of: economy.values) { _, values in
                 consumeIncomeSnapshots()
-                let updated = applyingLinkedValues(categoryData.categories, to: values)
+                var updated = applyingLinkedValues(categoryData.categories, to: values)
+                updated = applyingParentalLeaveSuppression(updated, to: values)
                 if updated != categoryData.categories {
                     categoryData.categories = updated
                 }
@@ -97,6 +100,16 @@ struct CategoryList: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $newSelection) {
                 Section(content: {
+                    CurrentMonthCard(balance: categoryData.getBalance(),
+                                     progress: monthProgress(),
+                                     monthTitle: monthTitle)
+                }, header: {
+                    Text(EconomyLocale.isSwedish ? "Den här månaden" : "This month").font(.callout)
+                        .foregroundColor(.secondary)
+                        .fontWeight(.bold)
+                })
+
+                Section(content: {
                     BalanceRow(balance: categoryData.getBalance())
                         .tag(Selection.balance(id: categoryData.getBalance().id))
 
@@ -130,13 +143,17 @@ struct CategoryList: View {
                                     Button(role: .destructive) {
                                         selection = nil
                                         categoryData.remove(category)
+                                        // Removing a parental-leave link must
+                                        // immediately un-pause that person's salary.
+                                        let restored = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
+                                        if restored != categoryData.categories { categoryData.categories = restored }
                                     } label: {
                                         Label(EconomyLocale.isSwedish ? "Ta bort" : "Delete", systemImage: "trash")
                                     }
                                 }
                         }
                     }, header: {
-                        Text(typ.name)
+                        Text(typ.displayName)
                             .font(.callout)
                             .foregroundColor(.secondary)
                             .fontWeight(.bold)
@@ -215,6 +232,13 @@ struct CategoryList: View {
                 Text(EconomyLocale.isSwedish ? "Välj en kategori" : "Choose a category")
             }
         }.navigationSplitViewStyle(.balanced)
+    }
+
+    private var monthTitle: String {
+        let f = DateFormatter()
+        f.locale = EconomyLocale.isSwedish ? Locale(identifier: "sv_SE") : Locale(identifier: "en_US")
+        f.dateFormat = "MMMM yyyy"
+        return f.string(from: Date())
     }
 
     private var householdTitle: String {
@@ -342,8 +366,8 @@ struct LinkCategoryPicker: View {
                 Text(EconomyLocale.isSwedish ? "Välj person" : "Choose a person")
             } footer: {
                 Text(EconomyLocale.isSwedish
-                     ? "Beloppet länkas till den här personen och uppdateras när beräkningen görs om."
-                     : "The amount is linked to this person and updates when the calculation is redone.")
+                     ? "Beloppet länkas till den här personen och uppdateras när beräkningen görs om. Personens lön pausas i budgeten så länge länken finns."
+                     : "The amount is linked to this person and updates when the calculation is redone. The person's salary is paused in the budget while the link exists.")
             }
         }
     }

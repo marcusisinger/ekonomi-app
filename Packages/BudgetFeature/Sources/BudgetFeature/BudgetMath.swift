@@ -10,6 +10,13 @@ public enum CategoryType: String, CaseIterable, Codable, Identifiable, Sendable 
     public var id: String { rawValue }
     /// Display name as shown in the original app ("Inkomst" / "Utgift").
     public var name: String { rawValue }
+    /// Locale-aware display name for UI ("Income" / "Expense" in English).
+    public var displayName: String {
+        switch self {
+        case .income: return EconomyLocale.isSwedish ? "Inkomst" : "Income"
+        case .expense: return EconomyLocale.isSwedish ? "Utgift" : "Expense"
+        }
+    }
 }
 
 /// Stored color of a category (ported from budget-app's RGBAColor).
@@ -40,8 +47,12 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     public var sourcePersonID: UUID?
     /// For a `.loan` row: interest or principal. Missing in older saved data.
     public var part: BudgetRowPart?
+    /// True while this person's salary row is paused because a parental-leave
+    /// link exists for them: the stored amount is kept but excluded from the
+    /// category sum until the link is removed. Missing in older saved data.
+    public var onParentalLeave: Bool = false
 
-    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil, part: BudgetRowPart? = nil) {
+    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil, part: BudgetRowPart? = nil, onParentalLeave: Bool = false) {
         self.id = id
         self.name = name
         self.value = value
@@ -49,6 +60,7 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
         self.sourceLoanID = sourceLoanID
         self.sourcePersonID = sourcePersonID
         self.part = part
+        self.onParentalLeave = onParentalLeave
     }
 }
 
@@ -89,12 +101,15 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
     }
 
     /// Expenses sum to a negative number, income to a positive one.
+    /// Salary rows paused by a parental-leave link (`onParentalLeave`) are
+    /// excluded — the amount stays stored but does not count.
     public var sum: Int {
+        let counted = subcategories.filter { !$0.onParentalLeave }
         switch categoryType {
         case .expense:
-            return subcategories.reduce(0) { $0 - $1.value }
+            return counted.reduce(0) { $0 - $1.value }
         case .income:
-            return subcategories.reduce(0) { $0 + $1.value }
+            return counted.reduce(0) { $0 + $1.value }
         }
     }
 }
@@ -229,6 +244,55 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
         for index in updated.subcategories.indices {
             if let subSource = updated.subcategories[index].source {
                 updated.subcategories[index].value = linkedAmount(for: subSource, loanID: updated.subcategories[index].sourceLoanID, memberID: updated.subcategories[index].sourcePersonID, in: values) ?? 0
+                changed = true
+            }
+        }
+        return changed ? updated : category
+    }
+}
+
+/// Pauses a person's salary row while a parental-leave link exists for
+/// them — the toggle behind "add parental leave to budget": linking the
+/// benefit switches that person's salary off (kept stored, excluded from
+/// sums), and removing the link switches it back on. A person counts as
+/// on leave only when a `.parentalLeave` row for their member id exists
+/// in `categories`; salary rows are manual (unlinked) and matched to a
+/// person by subcategory name, since snapshots carry no member id.
+public func applyingParentalLeaveSuppression(_ categories: [Category], to values: EconomyValues) -> [Category] {
+    let linkedPersonIDs = Set(categories.flatMap { category -> [UUID] in
+        var ids: [UUID] = []
+        if category.source == .parentalLeave, let personID = category.sourcePersonID { ids.append(personID) }
+        ids += category.subcategories.compactMap {
+            ($0.source == .parentalLeave) ? $0.sourcePersonID : nil
+        }
+        return ids
+    })
+    guard !linkedPersonIDs.isEmpty else {
+        // No leave links: clear any stale flags from a removed link.
+        return categories.map { category in
+            guard category.subcategories.contains(where: \.onParentalLeave) else { return category }
+            var updated = category
+            updated.subcategories = updated.subcategories.map { sub in
+                var copy = sub; copy.onParentalLeave = false; return copy
+            }
+            return updated
+        }
+    }
+    let leaveNames = values.parentalLeaveByPerson
+        .filter { linkedPersonIDs.contains($0.id) }
+        .map(\.name)
+    return categories.map { category in
+        guard category.categoryType == .income, category.source == nil else { return category }
+        var updated = category
+        var changed = false
+        for index in updated.subcategories.indices {
+            guard updated.subcategories[index].source == nil,
+                  !updated.subcategories[index].name.isEmpty else { continue }
+            let paused = leaveNames.contains {
+                $0.caseInsensitiveCompare(updated.subcategories[index].name) == .orderedSame
+            }
+            if updated.subcategories[index].onParentalLeave != paused {
+                updated.subcategories[index].onParentalLeave = paused
                 changed = true
             }
         }
@@ -375,6 +439,23 @@ public func normalizingSnapshotRows(_ categories: [Category]) -> [Category] {
         }
     }
     return result
+}
+
+/// How far through the current calendar month a date falls — drives the
+/// "current month" card's progress indicator.
+public struct MonthProgress: Equatable, Sendable {
+    public let day: Int
+    public let daysInMonth: Int
+    public var fractionElapsed: Double {
+        guard daysInMonth > 0 else { return 0 }
+        return Double(day) / Double(daysInMonth)
+    }
+}
+
+public func monthProgress(for date: Date = Date(), calendar: Calendar = .current) -> MonthProgress {
+    let day = calendar.component(.day, from: date)
+    let days = calendar.range(of: .day, in: .month, for: date)?.count ?? 30
+    return MonthProgress(day: day, daysInMonth: days)
 }
 
 public struct Balance: Hashable, Codable, Sendable, Identifiable {

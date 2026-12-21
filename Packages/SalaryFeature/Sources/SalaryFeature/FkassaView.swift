@@ -261,12 +261,12 @@ public struct FkassaView: View {
             Divider()
 
             // Utöver de 390 dagarna på sjukpenningnivå finns 90 dagar på
-            // lägstanivå (45 per förälder, 180 kr/dag) — SFS 2010:110 2 kap. 19 §.
+            // lägstanivå (45 per förälder, 250 kr/dag) — SFS 2010:110 2 kap. 19 §.
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle")
                 Text(EconomyLocale.isSwedish
-                     ? "Dessutom finns 90 dagar på lägstanivå (45 per förälder, 180 kr/dag före skatt) utöver de 195 dagarna här."
-                     : "Plus 90 days at the minimum level (45 per parent, 180 kr/day before tax) beyond the 195 days here.")
+                     ? "Dessutom finns 90 dagar på lägstanivå (45 per förälder, 250 kr/dag före skatt) utöver de 195 dagarna här."
+                     : "Plus 90 days at the minimum level (45 per parent, 250 kr/day before tax) beyond the 195 days here.")
                 Spacer()
             }
             .font(.footnote)

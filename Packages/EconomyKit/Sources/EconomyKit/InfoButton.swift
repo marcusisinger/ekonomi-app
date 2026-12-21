@@ -26,18 +26,25 @@ public struct InfoButton: View {
             Image(systemName: "info.circle")
                 .font(.subheadline)
                 .foregroundStyle(.tint)
-                .padding(4)
+                .padding(8)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .popover(isPresented: $isPresented) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.headline)
-                Text(text).font(.body)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Divider()
+                Text(text)
+                    .font(.body)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(14)
-            .frame(maxWidth: 340)
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(20)
+            // Fixed width + generous padding: a maxWidth-only frame let the
+            // popover shrink to the narrowest line on small phones.
+            .frame(width: 320, alignment: .leading)
             .presentationCompactAdaptation(.popover)
         }
     }
