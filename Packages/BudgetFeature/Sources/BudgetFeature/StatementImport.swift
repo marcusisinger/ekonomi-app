@@ -34,7 +34,8 @@ public enum StatementImport {
     /// (what many Swedish banks still export, e.g. Nordea).
     public static func decode(_ data: Data) -> String? {
         if let s = String(data: data, encoding: .utf8) { return s }
-        let windows1252 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windows1252)))
+        // CFStringEncoding.windows1252 == 0x0500
+        let windows1252 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(0x0500)))
         return String(data: data, encoding: windows1252)
     }
 
