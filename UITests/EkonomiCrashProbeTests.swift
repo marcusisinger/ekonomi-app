@@ -121,7 +121,8 @@ final class EkonomiCrashProbeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
 
         // 1. Open the "Hem" category and delete ALL its subcategories.
-        let hem = app.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
+        // Rows report empty cell labels; the category name is a staticText inside.
+        let hem = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
         XCTAssertTrue(hem.waitForExistence(timeout: 8), "Hem cell missing")
         hem.tap()
         Thread.sleep(forTimeInterval: 1.0)
@@ -142,7 +143,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
 
         // 2. Open Balans (chart over all expense categories).
         goBack()
-        let balans = app.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Balans")).firstMatch
+        let balans = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Balans")).firstMatch
         if balans.waitForExistence(timeout: 5) {
             balans.tap()
             Thread.sleep(forTimeInterval: 1.0)
@@ -163,7 +164,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
             if intoExisting {
-                let hemRow = app.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
+                let hemRow = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
                 if hemRow.waitForExistence(timeout: 4) { hemRow.tap() }
             } else {
                 let newCat = app.buttons["Ny kategori"].firstMatch
