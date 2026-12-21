@@ -89,14 +89,15 @@ def make_master():
     # inner ring
     d.ellipse([cx - R * 0.78, cy - R * 0.78, cx + R * 0.78, cy + R * 0.78],
               outline=GOLD_DARK, width=int(SIZE * 0.007))
-    # highlight arc, upper left -- drawn on its own layer, softened with a
-    # light blur and lower opacity so it reads as light, not a painted line
+    # highlight arc, upper left -- drawn thick and pale-yellow on its own
+    # layer, then blurred heavily so it diffuses into the gold like light
+    # catching the rim, not a painted neon line
     arc = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     ImageDraw.Draw(arc).arc(
         [cx - R * 0.82, cy - R * 0.82, cx + R * 0.82, cy + R * 0.82],
-        start=200, end=320, fill=(255, 240, 190, 120),
-        width=int(SIZE * 0.009))
-    bg = Image.alpha_composite(bg, arc.filter(ImageFilter.GaussianBlur(SIZE * 0.003)))
+        start=200, end=320, fill=(255, 226, 140, 90),
+        width=int(SIZE * 0.014))
+    bg = Image.alpha_composite(bg, arc.filter(ImageFilter.GaussianBlur(SIZE * 0.014)))
     d = ImageDraw.Draw(bg, "RGBA")
 
     # the R
