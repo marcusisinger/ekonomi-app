@@ -37,7 +37,6 @@ struct DeltaSlidingRuler: View {
         f.numberStyle = .decimal
         f.maximumFractionDigits = 2
         f.minimumFractionDigits = 2
-        f.alwaysUsesDecimalPoint = true
         return f
     }
 
@@ -224,7 +223,7 @@ struct LoanEditor: View {
                             Spacer()
                             Text(loan.firstMonthly, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)))
                                 .font(.footnote)
-                            Text("→", font: .footnote).foregroundStyle(.secondary)
+                            Text("→").font(.footnote).foregroundStyle(.secondary)
                             Text(simulatedLoan.firstMonthly, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().font(.footnote)
                             Text(signedCurrency(simMonthlyDiff))
                                 .font(.footnote).bold()
@@ -235,7 +234,7 @@ struct LoanEditor: View {
                             Spacer()
                             Text(loan.totalInterestCost, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)))
                                 .font(.footnote)
-                            Text("→", font: .footnote).foregroundStyle(.secondary)
+                            Text("→").font(.footnote).foregroundStyle(.secondary)
                             Text(simulatedLoan.totalInterestCost, format: .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().font(.footnote)
                             Text(signedCurrency(simTotalInterestDiff))
                                 .font(.footnote).bold()
