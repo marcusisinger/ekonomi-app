@@ -70,5 +70,6 @@ schemes:
     test:
       targets:
         - EkonomiUITests
+        - BudgetFeatureTests
     run:
       config: Debug
