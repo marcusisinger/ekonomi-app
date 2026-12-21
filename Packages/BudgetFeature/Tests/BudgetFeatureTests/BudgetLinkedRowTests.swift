@@ -8,13 +8,13 @@ final class BudgetLinkedRowTests: XCTestCase {
         let income = linkedCategory(for: .salary, values: values)
         XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Nettolön" : "Net salary")
         XCTAssertEqual(income.categoryType, .income)
-        XCTAssertEqual(income.source, .salary)
+        XCTAssert(income.source == .salary)
         XCTAssertEqual(income.sum, 32_000)
 
         let expense = linkedCategory(for: .loan, values: values)
         XCTAssertEqual(expense.title, EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment")
         XCTAssertEqual(expense.categoryType, .expense)
-        XCTAssertEqual(expense.source, .loan)
+        XCTAssert(expense.source == .loan)
         XCTAssertEqual(expense.sum, -14_550) // expenses sum negative
     }
 
@@ -38,7 +38,7 @@ final class BudgetLinkedRowTests: XCTestCase {
         let linked = linkedCategory(for: .loan, values: EconomyValues(loanPaymentMonthly: 14_550))
         let updated = applyingLinkedValues([linked], to: EconomyValues())
         XCTAssertEqual(updated[0].sum, 0)
-        XCTAssertEqual(updated[0].source, .loan) // stays linked
+        XCTAssert(updated[0].source == .loan) // stays linked
     }
 
     func testLinkedRowSurvivesCodableRoundTrip() throws {
@@ -46,7 +46,7 @@ final class BudgetLinkedRowTests: XCTestCase {
         let data = try JSONEncoder().encode([linked])
         let decoded = try JSONDecoder().decode([Category].self, from: data)
         let decodedCategory = try XCTUnwrap(decoded.first)
-        XCTAssertEqual(decodedCategory.source, .parentalLeave)
+        XCTAssert(decodedCategory.source == .parentalLeave)
         XCTAssertEqual(decodedCategory.sum, 22_000)
     }
 
