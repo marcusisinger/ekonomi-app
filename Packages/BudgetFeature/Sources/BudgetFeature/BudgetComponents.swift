@@ -270,7 +270,11 @@ struct SubcategoryRow: View {
                     .fontWeight(.bold)
                     .multilineTextAlignment(.trailing)
                     .keyboardType(.numberPad)
-                    .frame(width: 90)
+                    .frame(width: 84)
+                // Suffix label: "kr" as the field placeholder only shows
+                // when empty, so a filled field needs the unit beside it.
+                Text("kr")
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }
