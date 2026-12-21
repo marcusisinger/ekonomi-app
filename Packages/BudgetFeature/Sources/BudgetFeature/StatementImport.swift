@@ -34,7 +34,8 @@ public enum StatementImport {
     /// (what many Swedish banks still export, e.g. Nordea).
     public static func decode(_ data: Data) -> String? {
         if let s = String(data: data, encoding: .utf8) { return s }
-        return String(data: data, encoding: .windows1252)
+        let windows1252 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windows1252)))
+        return String(data: data, encoding: windows1252)
     }
 
     // MARK: - CSV parsing
@@ -207,7 +208,7 @@ public enum StatementImport {
             }
             guard distinctMonths >= 2, items.count >= 2 else { continue }
 
-            let gaps = zip(items.dropFirst(), items.dropLast()).map { calendar.dateComponents([.day], from: $0, to: $1).day ?? 0 }
+            let gaps = zip(items.dropFirst(), items.dropLast()).map { pair in calendar.dateComponents([.day], from: pair.0.date, to: pair.1.date).day ?? 0 }
             let monthlyGaps = gaps.filter { (20...45).contains($0) }
             guard gaps.count == 0 || Double(monthlyGaps.count) >= Double(gaps.count) * 0.5 else { continue }
 
