@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 
 /// Paywall for the one-time Pro purchase. Shown from Settings and from
@@ -89,3 +90,4 @@ public struct PaywallView: View {
         }
     }
 }
+#endif

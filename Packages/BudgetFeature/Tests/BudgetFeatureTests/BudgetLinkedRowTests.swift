@@ -6,13 +6,13 @@ final class BudgetLinkedRowTests: XCTestCase {
     func testLinkedCategoryCarriesSourceAndAmount() {
         let values = EconomyValues(netSalaryMonthly: 32_000, loanPaymentMonthly: 14_550)
         let income = linkedCategory(for: .salary, values: values)
-        XCTAssertEqual(income.title, "Nettolön")
+        XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Nettolön" : "Net salary")
         XCTAssertEqual(income.categoryType, .income)
         XCTAssertEqual(income.source, .salary)
         XCTAssertEqual(income.sum, 32_000)
 
         let expense = linkedCategory(for: .loan, values: values)
-        XCTAssertEqual(expense.title, "Lånebelopp")
+        XCTAssertEqual(expense.title, EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment")
         XCTAssertEqual(expense.categoryType, .expense)
         XCTAssertEqual(expense.source, .loan)
         XCTAssertEqual(expense.sum, -14_550) // expenses sum negative
