@@ -31,6 +31,17 @@ struct LoanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPickingSymbol = false
     @State private var isShowingPopover = false
+    @State private var newInterestYear: Int = loanReferenceYear
+    @State private var newInterestRate: Double = 2.0
+
+    private var validInterestYears: [Int] {
+        guard loan.years > 0 else { return [] }
+        return Array(loan.startYear...(loan.startYear + loan.years - 1))
+    }
+
+    private var sortedOverrideYears: [Int] {
+        loan.interestByYear.keys.sorted()
+    }
     private let step = 1
     private let range = 1...50
     
@@ -91,6 +102,43 @@ struct LoanEditor: View {
                 }.padding(5)
                 
                 PercentSlidingRuler(value: $loan.interest)
+            }
+            Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
+                ForEach(sortedOverrideYears, id: \.self) { year in
+                    HStack {
+                        Text(String(year))
+                        Stepper(value: Binding(
+                            get: { loan.interestByYear[year] ?? loan.interest },
+                            set: { loan.interestByYear[year] = $0 }
+                        ), in: rangeInterest, step: stepInterest) {
+                            Text(String(format: "%.2f %%", loan.interestByYear[year] ?? loan.interest)).bold()
+                        }
+                        Spacer()
+                        Button(role: .destructive) {
+                            loan.interestByYear.removeValue(forKey: year)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                    }
+                }
+                if !validInterestYears.isEmpty {
+                    HStack {
+                        Picker(EconomyLocale.isSwedish ? "År" : "Year", selection: $newInterestYear) {
+                            ForEach(validInterestYears, id: \.self) { year in
+                                Text(String(year)).tag(year)
+                            }
+                        }
+                        Stepper(value: $newInterestRate, in: rangeInterest, step: stepInterest) {
+                            Text(String(format: "%.2f %%", newInterestRate)).bold()
+                        }
+                        Spacer()
+                        Button(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
+                            loan.interestByYear[newInterestYear] = newInterestRate
+                        }
+                        .disabled(!validInterestYears.contains(newInterestYear)
+                                  || loan.interestByYear[newInterestYear] != nil)
+                    }
+                }
             }
             VStack {
                 Stepper(value: $loan.startYear, in: loanReferenceYear-49...loanReferenceYear+49, step: step) {

@@ -85,6 +85,58 @@ final class LoanMathTests: XCTestCase {
     }
 }
 extension LoanMathTests {
+    func testPerYearInterestFallsBackToBaseRate() {
+        var loan = makeLoan()
+        loan.interest = 2.0
+        loan.interestByYear = [2026: 4.0]
+        XCTAssertEqual(loan.interest(forYear: 2024), 2.0)
+        XCTAssertEqual(loan.interest(forYear: 2026), 4.0)
+        XCTAssertEqual(loan.interest(forYear: 2027), 2.0)
+    }
+
+    func testPerYearInterestChangesOnlyThatYearForFlatLoan() {
+        var loan = makeLoan()
+        loan.interest = 0
+        let base = loan.paybackSchedule
+        loan.interestByYear = [2025: 12.0] // schedule offset 1
+        let changed = loan.paybackSchedule
+        // Year 0 (2024) untouched: still 0 % interest.
+        XCTAssertEqual(changed[0].monthlyInterest, base[0].monthlyInterest, accuracy: 0.001)
+        XCTAssertEqual(changed[0].owed, base[0].owed, accuracy: 0.001)
+        // Year 1 (2025) at 12 % on the 960 000 remaining: 115 200 interest.
+        XCTAssertEqual(changed[1].monthlyInterest * 12, 115_200, accuracy: 0.001)
+        // Flat loan: next year's payment uses the 0 % fallback again.
+        XCTAssertEqual(changed[2].due, 40_000, accuracy: 0.001)
+    }
+
+    func testPerYearInterestKeepsAnnuitetPaymentConstant() {
+        var loan = makeLoan(annuitet: true)
+        loan.interest = 2.0
+        loan.interestByYear = [2026: 6.0]
+        let schedule = loan.paybackSchedule
+        for bill in schedule {
+            XCTAssertEqual(bill.due, schedule[0].due, accuracy: 0.001)
+        }
+        // Higher rate in 2026 means more interest and less principal that year.
+        XCTAssertGreaterThan(schedule[2].monthlyInterest, schedule[1].monthlyInterest)
+        XCTAssertLessThan(schedule[2].monthlyMortgage, schedule[1].monthlyMortgage)
+    }
+
+    func testOldSavedLoanWithoutInterestByYearDecodes() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","symbol":"house","color":{"r":1,"g":1,"b":1,"a":1},"title":"Hem","annuitet":false,"size":600000,"interest":2.0,"years":25,"deductible":false,"showSchema":false,"includeDownPayment":false,"downPayment":0,"includeRest":false,"restPercent":0,"startYear":2024}"#
+        let loan = try JSONDecoder().decode(Loan.self, from: Data(json.utf8))
+        XCTAssertEqual(loan.interestByYear, [:])
+        XCTAssertEqual(loan.interest, 2.0)
+    }
+
+    func testInterestByYearRoundTrips() throws {
+        var loan = makeLoan()
+        loan.interestByYear = [2027: 4.25]
+        let data = try JSONEncoder().encode(loan)
+        let decoded = try JSONDecoder().decode(Loan.self, from: data)
+        XCTAssertEqual(decoded.interestByYear, [2027: 4.25])
+    }
+
     func testRemainingDebtUsesFirstScheduledYear() {
         let cost = Cost(bills: [
             Bill(owed: 900_000, due: 100_000, year: 0, monthlyInterest: 3_000, monthlyMortgage: 8_000),

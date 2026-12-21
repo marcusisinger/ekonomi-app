@@ -162,6 +162,9 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public var includeRest: Bool = false       // restskuld / ballong
     public var restPercent: Int = 0
     public var startYear: Int = loanReferenceYear
+    /// Per-calendar-year interest overrides (absolute year -> percent).
+    /// Years not listed use the base `interest` rate.
+    public var interestByYear: [Int: Double] = [:]
 
     public init(id: UUID = UUID(),
                 symbol: String = CategorySymbols.randomName(),
@@ -177,7 +180,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
                 downPayment: Int = 0,
                 includeRest: Bool = false,
                 restPercent: Int = 0,
-                startYear: Int = loanReferenceYear) {
+                startYear: Int = loanReferenceYear,
+                interestByYear: [Int: Double] = [:]) {
         self.id = id
         self.symbol = symbol
         self.color = color
@@ -193,6 +197,59 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         self.includeRest = includeRest
         self.restPercent = restPercent
         self.startYear = startYear
+        self.interestByYear = interestByYear
+    }
+
+    // Custom Codable: synthesized decoding rejects old saves that predate
+    // `interestByYear` (missing key), so every field decodes with a fallback.
+    private enum CodingKeys: String, CodingKey {
+        case id, symbol, color, title, annuitet, size, interest, years, deductible,
+             showSchema, includeDownPayment, downPayment, includeRest, restPercent,
+             startYear, interestByYear
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
+            symbol: try c.decodeIfPresent(String.self, forKey: .symbol) ?? CategorySymbols.randomName(),
+            color: try c.decodeIfPresent(RGBAColor.self, forKey: .color) ?? RGBAColor(r: 1, g: 1, b: 1, a: 1),
+            title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
+            annuitet: try c.decodeIfPresent(Bool.self, forKey: .annuitet) ?? false,
+            size: c.contains(.size) ? try c.decodeIfPresent(Int.self, forKey: .size) : 600_000,
+            interest: try c.decodeIfPresent(Double.self, forKey: .interest) ?? 2.0,
+            years: try c.decodeIfPresent(Int.self, forKey: .years) ?? 25,
+            deductible: try c.decodeIfPresent(Bool.self, forKey: .deductible) ?? false,
+            showSchema: try c.decodeIfPresent(Bool.self, forKey: .showSchema) ?? false,
+            includeDownPayment: try c.decodeIfPresent(Bool.self, forKey: .includeDownPayment) ?? false,
+            downPayment: try c.decodeIfPresent(Int.self, forKey: .downPayment) ?? 0,
+            includeRest: try c.decodeIfPresent(Bool.self, forKey: .includeRest) ?? false,
+            restPercent: try c.decodeIfPresent(Int.self, forKey: .restPercent) ?? 0,
+            startYear: try c.decodeIfPresent(Int.self, forKey: .startYear) ?? loanReferenceYear,
+            interestByYear: try c.decodeIfPresent([Int: Double].self, forKey: .interestByYear) ?? [:]
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(symbol, forKey: .symbol)
+        try c.encode(color, forKey: .color)
+        try c.encode(title, forKey: .title)
+        try c.encode(annuitet, forKey: .annuitet)
+        try c.encodeIfPresent(size, forKey: .size)
+        try c.encode(interest, forKey: .interest)
+        try c.encode(years, forKey: .years)
+        try c.encode(deductible, forKey: .deductible)
+        try c.encode(showSchema, forKey: .showSchema)
+        try c.encode(includeDownPayment, forKey: .includeDownPayment)
+        try c.encode(downPayment, forKey: .downPayment)
+        try c.encode(includeRest, forKey: .includeRest)
+        try c.encode(restPercent, forKey: .restPercent)
+        try c.encode(startYear, forKey: .startYear)
+        if !interestByYear.isEmpty {
+            try c.encode(interestByYear, forKey: .interestByYear)
+        }
     }
 
     /// Placeholder loan used by bindings when a loan was removed.
@@ -229,6 +286,16 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     }
 
     public var interestFraction: Double { interest / 100.0 }
+
+    /// Effective interest rate (percent) for a calendar year, falling back
+    /// to the base rate when no override was set for that year.
+    public func interest(forYear absoluteYear: Int) -> Double {
+        interestByYear[absoluteYear] ?? interest
+    }
+
+    public func interestFraction(forYear absoluteYear: Int) -> Double {
+        interest(forYear: absoluteYear) / 100.0
+    }
 
     /// Flat yearly principal repayment (non-annuitet loans).
     public var mortgage: Double { Double(owed - restOwed) / Double(years) }
@@ -267,9 +334,13 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         var yearly = firstYearly
 
         for year in start...start + years - 1 {
-            let interestPart = interestFraction * leftover
+            // Annuity loans keep a constant total payment (set from the base
+            // rate); per-year rates only change the interest/principal split.
+            // Flat loans recompute the yearly payment with next year's rate.
+            let f = interestFraction(forYear: loanReferenceYear + year)
+            let interestPart = f * leftover
             let mortgagePart = yearly - interestPart
-            leftover = leftover * (1 + interestFraction) - yearly
+            leftover = leftover * (1 + f) - yearly
             if leftover < 0 { leftover = 0.0 }
             bills.append(Bill(owed: leftover,
                               due: yearly,
@@ -277,8 +348,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
                               monthlyInterest: interestPart / 12.0,
                               monthlyMortgage: mortgagePart / 12.0))
             if !annuitet {
-                // Flat loans keep the principal part fixed and let interest shrink.
-                yearly = interestFraction * Double(leftover) + mortgage
+                yearly = interestFraction(forYear: loanReferenceYear + year + 1) * Double(leftover) + mortgage
             }
         }
         return bills
