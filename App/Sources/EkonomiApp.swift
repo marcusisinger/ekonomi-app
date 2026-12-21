@@ -26,6 +26,14 @@ struct RootTabView: View {
             EconomyStore.shared.update {
                 $0.netSalaryMonthly = 32_000
                 $0.loanPaymentMonthly = 14_500
+                // The add menu and linked budget rows read `loanPayments`, not
+                // the legacy scalar above — seed one payment or "Lånebelopp"
+                // stays disabled (and UI tests probing it fail).
+                $0.loanPayments = [
+                    EconomyStore.LoanPayment(
+                        id: UUID(), title: "Bostadslån", monthly: 14_500,
+                        monthlyInterest: 2_400, monthlyMortgage: 12_100)
+                ]
                 $0.remainingDebt = 950_000
                 $0.budgetBalance = 31_700
             }
