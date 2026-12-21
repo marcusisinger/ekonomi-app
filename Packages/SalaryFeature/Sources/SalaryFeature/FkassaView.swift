@@ -51,7 +51,7 @@ public struct FkassaView: View {
     
     // En vanlig månad enligt kalenderns mönster (dagar/vecka × uttag)
     private var mönsterPerMånad: Int {
-        var m = Double(dagslön) * Double(daysPerWeek) * Double(uttag) / 100 * 4
+        var m = Double(dagslön) * Double(daysPerWeek) * Double(uttag) / 100 * 4.33
         if daysPerWeek == 7 && uttag == 100 { m += Double(dagslön) * 3 }
         if settings.fack { m += Double(settings.salary) / 10 }
         return Int(m)
@@ -78,10 +78,13 @@ public struct FkassaView: View {
                         // not on its own line below it (easy to miss).
                         HStack {
                             Toggle(isOn: $settings.fack) {
-                                Label("Föräldralön (10%)", systemImage: "person.badge.shield.checkmark")
+                                Label(EconomyLocale.isSwedish ? "Föräldralön (10%)" : "Parental pay (10%)", systemImage: "person.badge.shield.checkmark")
                             }
                             .toggleStyle(.button)
-                            InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön.")
+                            InfoButton(title: EconomyLocale.isSwedish ? "Föräldralön (10%)" : "Parental pay (10%)",
+                                       text: EconomyLocale.isSwedish
+                                           ? "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön."
+                                           : "Turn this on if the person gets an extra 10 % from their employer as parental pay.")
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,14 +96,14 @@ public struct FkassaView: View {
                         if isCalculating {
                             ProgressView()
                         } else {
-                            Text("Beräkna").fontWeight(.bold)
+                            Text(EconomyLocale.isSwedish ? "Beräkna" : "Calculate").fontWeight(.bold)
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .disabled(isCalculating)
                     
-                    Button("Rensa", action: reset)
+                    Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", action: reset)
                         .buttonStyle(.bordered)
                         .foregroundStyle(.secondary)
                     
@@ -114,7 +117,7 @@ public struct FkassaView: View {
                 }
                 .padding()
             }
-            .alert("Kunde inte beräkna", isPresented: $showError) {
+            .alert(EconomyLocale.isSwedish ? "Kunde inte beräkna" : "Could not calculate", isPresented: $showError) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage)
@@ -128,16 +131,23 @@ public struct FkassaView: View {
     }
     
     private var basisText: String {
+        let currency = Locale.current.currencySymbol ?? "kr"
         if settings.salary <= 0 {
-            return "Ange lön i fliken Lön för att beräkna"
+            return EconomyLocale.isSwedish
+                ? "Ange lön i fliken Lön för att beräkna"
+                : "Enter a salary in the Salary tab to calculate"
         }
         if settings.kommun.isEmpty {
-            return "Välj kommun i Inställningar"
+            return EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings"
         }
         if plans.isEmpty {
-            return "Beräknas på \(kr(settings.salary)) kr/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
+            return EconomyLocale.isSwedish
+                ? "Beräknas på \(kr(settings.salary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
+                : "Based on \(kr(settings.salary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · no days planned (7 days/week, 100 % used)"
         }
-        return "Beräknas på \(kr(settings.salary)) kr/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
+        return EconomyLocale.isSwedish
+            ? "Beräknas på \(kr(settings.salary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
+            : "Based on \(kr(settings.salary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · \(daysPerWeek) days/week · \(uttag) % coverage (from the calendar)"
     }
     
     // MARK: - Resultat
@@ -146,13 +156,13 @@ public struct FkassaView: View {
         VStack(alignment: .leading, spacing: 12) {
             // Högsta möjliga månad – tydligt märkt
             VStack(alignment: .leading, spacing: 2) {
-                Text("Max per månad")
+                Text(EconomyLocale.isSwedish ? "Max per månad" : "Max per month")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("\(kr(maxPerMånad)) kr")
+                Text("\(kr(maxPerMånad)) \(Locale.current.currencySymbol ?? "kr")")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .foregroundStyle(.green)
-                Text("Högsta uttag: 100 % för hela månaden")
+                Text(EconomyLocale.isSwedish ? "Högsta uttag: 100 % för hela månaden" : "Highest coverage: 100 % for the whole month")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -160,14 +170,16 @@ public struct FkassaView: View {
             Divider()
             
             HStack {
-                Text("Med ditt mönster")
+                Text(EconomyLocale.isSwedish ? "Med ditt mönster" : "With your pattern")
                 Spacer()
-                Text("≈ \(kr(mönsterPerMånad)) kr/mån").bold()
+                Text("≈ \(kr(mönsterPerMånad)) \(Locale.current.currencySymbol ?? "kr")/\(EconomyLocale.isSwedish ? "mån" : "month")").bold()
             }
             .font(.subheadline)
             
             // Sekundära detaljer på en rad istället för tre rader
-            Text("Dagslön \(kr(dagslön)) kr · hemma \(svenskDecimal(månader)) mån · lön efter skatt \(kr(netto)) kr/mån")
+            Text(EconomyLocale.isSwedish
+                 ? "Dagslön \(kr(dagslön)) kr · hemma \(svenskDecimal(månader)) mån · lön efter skatt \(kr(netto)) kr/mån"
+                 : "Daily rate \(kr(dagslön)) \(Locale.current.currencySymbol ?? "kr") · home \(svenskDecimal(månader)) months · salary after tax \(kr(netto)) \(Locale.current.currencySymbol ?? "kr")/month")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -184,12 +196,12 @@ public struct FkassaView: View {
         let amount: Int       // beräknad utbetalning
     }
     
-    private static let monthFormatter: DateFormatter = {
+    private var monthFormatter: DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "sv_SE")
+        f.locale = EconomyLocale.isSwedish ? Locale(identifier: "sv_SE") : Locale(identifier: "en_US")
         f.dateFormat = "MMMM yyyy"
         return f
-    }()
+    }
     
     /// Månader som faktiskt är ifyllda i kalendern, med beräknad utbetalning
     private var monthlyBreakdown: [MonthRow] {
@@ -198,8 +210,9 @@ public struct FkassaView: View {
         var actual: [String: (ref: Date, days: Double, amount: Int)] = [:]
         for plan in plans {
             let comps = calendar.dateComponents([.year, .month], from: plan.date)
-            guard let ref = calendar.date(from: comps) else { continue }
-            let key = String(format: "%04d-%02d", comps.year!, comps.month!)
+            guard let year = comps.year, let month = comps.month,
+                  let ref = calendar.date(from: comps) else { continue }
+            let key = String(format: "%04d-%02d", year, month)
             let entry = actual[key] ?? (ref, 0, 0)
             actual[key] = (entry.ref,
                            entry.days + Double(plan.coverage) / 100,
@@ -210,7 +223,7 @@ public struct FkassaView: View {
             .sorted { $0.value.ref < $1.value.ref }
             .map { key, value in
                 MonthRow(id: key,
-                         label: Self.monthFormatter.string(from: value.ref),
+                         label: monthFormatter.string(from: value.ref),
                          fullDays: value.days,
                          amount: value.amount)
             }
@@ -218,7 +231,7 @@ public struct FkassaView: View {
     
     private var monthlyCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Planerade månader")
+            Text(EconomyLocale.isSwedish ? "Planerade månader" : "Planned months")
                 .font(.headline)
             
             ForEach(monthlyBreakdown) { row in
@@ -227,7 +240,7 @@ public struct FkassaView: View {
                     Spacer()
                     Text("\(svenskDecimal(row.fullDays)) d")
                         .foregroundStyle(.secondary)
-                    Text("≈ \(kr(row.amount)) kr")
+                    Text("≈ \(kr(row.amount)) \(Locale.current.currencySymbol ?? "kr")")
                         .bold()
                         .frame(minWidth: 110, alignment: .trailing)
                 }
@@ -239,11 +252,11 @@ public struct FkassaView: View {
             
             Divider()
             HStack {
-                Text("Total").bold()
+                Text(EconomyLocale.isSwedish ? "Total" : "Total").bold()
                 Spacer()
                 Text("\(svenskDecimal(monthlyBreakdown.reduce(0) { $0 + $1.fullDays })) d")
                     .foregroundStyle(.secondary)
-                Text("≈ \(kr(monthlyBreakdown.reduce(0) { $0 + $1.amount })) kr")
+                Text("≈ \(kr(monthlyBreakdown.reduce(0) { $0 + $1.amount })) \(Locale.current.currencySymbol ?? "kr")")
                     .bold()
                     .frame(minWidth: 110, alignment: .trailing)
             }
@@ -265,12 +278,16 @@ public struct FkassaView: View {
     @MainActor
     private func beräkna() {
         if settings.salary <= 0 {
-            errorMessage = "Ange lön i fliken Lön först."
+            errorMessage = EconomyLocale.isSwedish
+                ? "Ange lön i fliken Lön först."
+                : "Enter a salary in the Salary tab first."
             showError = true
             return
         }
         if settings.kommun == "" {
-            errorMessage = "Välj kommun i fliken Lön först."
+            errorMessage = EconomyLocale.isSwedish
+                ? "Välj kommun i Inställningar först."
+                : "Choose a municipality in Settings first."
             showError = true
             return
         }
@@ -296,7 +313,9 @@ public struct FkassaView: View {
                     }
                 }
             } catch {
-                self.errorMessage = "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
+                self.errorMessage = EconomyLocale.isSwedish
+                    ? "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
+                    : "Could not reach the public APIs. Check your connection and try again."
                 self.showError = true
             }
             self.isCalculating = false
@@ -307,6 +326,7 @@ public struct FkassaView: View {
         // Rensar resultatet och kalenderns planerade dagar – lönen påverkas inte
         netto = 0
         dagslön = 0
+        isCalculating = false
         isCalculated = false
         plannedDays = ""
         EconomyStore.shared.update {
