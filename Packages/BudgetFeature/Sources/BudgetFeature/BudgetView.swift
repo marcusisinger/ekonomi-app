@@ -99,6 +99,7 @@ struct CategoryList: View {
     /// Source waiting for a category choice when linking from the + menu.
     @State private var pendingLink: BudgetRowSource?
     @State private var showPaywall = false
+    @State private var showStatementImport = false
     @ObservedObject private var store = StoreManager.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
 
@@ -211,6 +212,9 @@ struct CategoryList: View {
                 }
             }
             .sheet(isPresented: $showPaywall) { PaywallView() }
+            .sheet(isPresented: $showStatementImport) {
+                StatementImportView(categoryData: categoryData)
+            }
             .sheet(item: $pendingLink) { source in
                 NavigationStack {
                     LinkCategoryPicker(source: source, economy: economy, categoryData: categoryData) {
@@ -288,6 +292,12 @@ struct CategoryList: View {
                     Label(EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave", systemImage: "figure.and.child.holdinghands")
                 }
                 .disabled(economy.values.parentalLeaveByPerson.isEmpty)
+
+                Button {
+                    if store.isPro { showStatementImport = true } else { showPaywall = true }
+                } label: {
+                    Label(EconomyLocale.isSwedish ? "Importera kontoutdrag" : "Import bank statement", systemImage: "square.and.arrow.down")
+                }
             }
         } label: {
             Image(systemName: "plus")
