@@ -104,4 +104,68 @@ final class StatementImportTests: XCTestCase {
             XCTAssertEqual($0 as? StatementParseError, .missingColumns)
         }
     }
+
+    // MARK: - Generic CSV shapes
+
+    func testParseTabDebitCredit() throws {
+        let tx = try StatementImport.parse(try fixture("tab-debit-credit"))
+        XCTAssertEqual(tx.count, 10)
+        XCTAssertEqual(tx.first { $0.payee == "Hyresvarden AB" }?.amount, -8500)
+        XCTAssertEqual(tx.first { $0.payee == "ACME AB" }?.amount, 42500)
+        XCTAssertEqual(tx.first { $0.payee == "Elbolaget" }?.amount, -1890)
+        XCTAssertEqual(tx.first { $0.payee == "ICA STOR" }?.amount, -343) // -342.50 rounds to -343
+    }
+
+    func testParsePipeParenthesesAndMonthNameDates() throws {
+        let tx = try StatementImport.parse(try fixture("pipe-parens"))
+        XCTAssertEqual(tx.count, 9)
+        XCTAssertTrue(tx.filter { $0.payee == "Hyresvarden AB" }.allSatisfy { $0.amount == -8500 })
+        XCTAssertTrue(tx.filter { $0.payee == "ACME AB" }.allSatisfy { $0.amount == 42500 })
+    }
+
+    func testParseNoCategoryColumn() throws {
+        let tx = try StatementImport.parse(try fixture("no-category"))
+        XCTAssertEqual(tx.count, 9)
+        XCTAssertTrue(tx.allSatisfy { $0.bankCategory == nil })
+        XCTAssertEqual(tx.first { $0.payee == "HYRESVARDEN AB" }?.amount, -8500)
+    }
+
+    func testParseTitleRowsBeforeHeader() throws {
+        let tx = try StatementImport.parse(try fixture("title-row"))
+        XCTAssertEqual(tx.count, 9)
+        XCTAssertEqual(tx.first?.bankCategory, "Hyra")
+        XCTAssertEqual(tx.first?.amount, -8500) // unsigned, inferred from Saldo delta
+    }
+
+    func testAmountVariantsExtended() {
+        XCTAssertEqual(StatementImport.parseAmount("(8500,00)"), -8500)
+        XCTAssertEqual(StatementImport.parseAmount("8500,00-"), -8500)
+        XCTAssertEqual(StatementImport.parseAmount("42 500,00 kr"), 42500)
+        XCTAssertEqual(StatementImport.parseAmount("$1,234.56"), 1235)
+        XCTAssertEqual(StatementImport.parseDate("1 Jan 2024"), StatementImport.parseDate("2024-01-01"))
+        XCTAssertEqual(StatementImport.parseDate("20240101"), StatementImport.parseDate("2024-01-01"))
+        XCTAssertEqual(StatementImport.parseDate("01.03.2024"), StatementImport.parseDate("2024-03-01"))
+    }
+
+    // MARK: - Amount / day-of-month fallback (no category, generic payee)
+
+    func testGenericPayeeDetectedByAmountAndDayOfMonth() throws {
+        let tx = try StatementImport.parse(try fixture("generic-payee"))
+        XCTAssertEqual(tx.count, 12)
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        // All rows share one payee, so payee grouping finds nothing;
+        // the amount + day-of-month pass should find the three bills.
+        XCTAssertEqual(suggestions.count, 3)
+        XCTAssertTrue(suggestions.contains { $0.amount == -8500 && $0.occurrences == 3 })
+        XCTAssertTrue(suggestions.contains { $0.amount == -1890 && $0.occurrences == 3 })
+        XCTAssertTrue(suggestions.contains { $0.amount == -499 && $0.occurrences == 3 })
+        XCTAssertTrue(suggestions.allSatisfy { $0.singleOccurrence == false })
+    }
+
+    func testNoCategoryPayeeGroupingStillWorks() throws {
+        let tx = try StatementImport.parse(try fixture("no-category"))
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        XCTAssertEqual(suggestions.count, 3)
+        XCTAssertTrue(suggestions.contains { $0.payeeKey == "HYRESVARDEN AB" && $0.amount == -8500 })
+    }
 }

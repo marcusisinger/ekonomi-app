@@ -1,0 +1,193 @@
+#if canImport(SwiftUI)
+import SwiftUI
+import UniformTypeIdentifiers
+import EconomyKit
+
+/// Pro paywall feature: import a bank statement CSV (Nordea-style or a
+/// generic date/payee/amount export), review the detected recurring
+/// payees, and add the selected ones as budget rows. Single-month
+/// statements are grouped by payee and flagged as unproven recurrences.
+struct StatementImportView: View {
+    @ObservedObject var categoryData: CategoryData
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showingPicker = false
+    @State private var suggestions: [StatementImport.Suggestion] = []
+    @State private var selected: Set<String> = []
+    /// payeeKey -> existing category id, or nil for "new category".
+    @State private var categoryChoice: [String: UUID?] = [:]
+    @State private var errorMessage: String?
+    @State private var didApply = false
+
+    private var sv: Bool { EconomyLocale.isSwedish }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if suggestions.isEmpty {
+                    ContentUnavailableView(
+                        sv ? "Importera kontoutdrag" : "Import bank statement",
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text(sv
+                            ? "Välj en CSV-fil från din bank. Vanliga återkommande poster föreslås automatiskt."
+                            : "Choose a CSV file from your bank. Common recurring payees are suggested automatically.")
+                    )
+                    .padding()
+                } else {
+                    List {
+                        ForEach(suggestions) { suggestion in
+                            SuggestionRow(
+                                suggestion: suggestion,
+                                isSelected: selected.contains(suggestion.id),
+                                categoryChoice: Binding(
+                                    get: { categoryChoice[suggestion.id] ?? nil },
+                                    set: { categoryChoice[suggestion.id] = $0 }
+                                ),
+                                categories: categoryData.categories.filter {
+                                    $0.categoryType == (suggestion.isIncome ? .income : .expense)
+                                }
+                            ) { isOn in
+                                if isOn { selected.insert(suggestion.id) } else { selected.remove(suggestion.id) }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(sv ? "Importera" : "Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(sv ? "Avbryt" : "Cancel") { dismiss() }
+                }
+                ToolbarItem {
+                    Button(sv ? "Välj fil" : "Choose file") { showingPicker = true }
+                }
+                if !suggestions.isEmpty {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(sv ? "Lägg till" : "Add") { apply() }
+                            .disabled(selected.isEmpty)
+                    }
+                }
+            }
+            .fileImporter(isPresented: $showingPicker,
+                          allowedContentTypes: [.commaSeparatedText, .plainText],
+                          allowsMultipleSelection: false) { result in
+                handlePick(result)
+            }
+            .alert(sv ? "Kunde inte läsa filen" : "Could not read the file",
+                   isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button(sv ? "OK" : "OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    private func handlePick(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else {
+            errorMessage = sv ? "Filen kunde inte väljas." : "The file could not be selected."
+            return
+        }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let parsed = try StatementImport.parse(data)
+            let found = StatementImport.detectRecurring(in: parsed)
+            guard !found.isEmpty else {
+                errorMessage = sv ? "Inga återkommande poster hittades i filen." : "No recurring payees were found in the file."
+                return
+            }
+            suggestions = found.sorted { lhs, rhs in
+                if lhs.isIncome != rhs.isIncome { return lhs.isIncome }
+                return lhs.payee.localizedCaseInsensitiveCompare(rhs.payee) == .orderedAscending
+            }
+            selected = Set(suggestions.filter { $0.confidence != .low }.map(\.id))
+            categoryChoice = Dictionary(uniqueKeysWithValues: suggestions.map { ($0.id, nil as UUID?) })
+            errorMessage = nil
+        } catch {
+            errorMessage = sv ? "Filen verkar inte vara ett kontoutdrag i CSV-format." : "The file does not look like a CSV bank statement."
+        }
+    }
+
+    private func apply() {
+        var updated = categoryData.categories
+        for suggestion in suggestions where selected.contains(suggestion.id) {
+            let row = Subcategory(name: suggestion.payee, value: abs(suggestion.amount))
+            if let chosen = categoryChoice[suggestion.id] ?? nil,
+               let index = updated.firstIndex(where: { $0.id == chosen }) {
+                // Avoid adding the same payee twice.
+                if !updated[index].subcategories.contains(where: { $0.name == row.name }) {
+                    updated[index].subcategories.append(row)
+                }
+            } else {
+                updated.append(Category(
+                    title: suggestion.bankCategory ?? suggestion.payee,
+                    subcategories: [row],
+                    categoryType: suggestion.isIncome ? .income : .expense
+                ))
+            }
+        }
+        categoryData.categories = updated
+        didApply = true
+        dismiss()
+    }
+}
+
+private struct SuggestionRow: View {
+    let suggestion: StatementImport.Suggestion
+    let isSelected: Bool
+    @Binding var categoryChoice: UUID?
+    let categories: [Category]
+    let onToggle: (Bool) -> Void
+
+    private var sv: Bool { EconomyLocale.isSwedish }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { isSelected }, set: onToggle)) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(suggestion.payee).fontWeight(.medium)
+                        Text(metaLine).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(formattedAmount).fontWeight(.semibold)
+                        .foregroundStyle(suggestion.isIncome ? .green : .primary)
+                }
+            }
+            if isSelected {
+                Picker(sv ? "Kategori" : "Category", selection: $categoryChoice) {
+                    Text(sv ? "Ny kategori" : "New category").tag(UUID?.none)
+                    ForEach(categories) { category in
+                        Text(category.title.isEmpty ? "–" : category.title).tag(UUID?.some(category.id))
+                    }
+                }
+                .pickerStyle(.menu)
+                .disabled(categories.isEmpty)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var metaLine: String {
+        var parts: [String] = []
+        if let bankCategory = suggestion.bankCategory { parts.append(bankCategory) }
+        parts.append(suggestion.singleOccurrence
+                     ? (sv ? "1 månad" : "1 month")
+                     : String(format: sv ? "%d gånger" : "%d times", suggestion.occurrences))
+        parts.append(suggestion.confidence == .high ? (sv ? "säker" : "likely")
+                     : suggestion.confidence == .medium ? (sv ? "möjligen" : "maybe")
+                     : (sv ? "osäker" : "uncertain"))
+        return parts.joined(separator: " · ")
+    }
+
+    private var formattedAmount: String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = sv ? " " : ","
+        let value = f.string(from: NSNumber(value: abs(suggestion.amount))) ?? "\(abs(suggestion.amount))"
+        return (suggestion.isIncome ? "+ " : "− ") + value + " kr"
+    }
+}
+#endif
