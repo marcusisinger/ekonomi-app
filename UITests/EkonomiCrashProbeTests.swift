@@ -41,6 +41,33 @@ final class EkonomiCrashProbeTests: XCTestCase {
         alive("tap tab \(name)")
     }
 
+    /// SwiftUI Menu items surface as buttons (not menuItems) in the
+    /// accessibility hierarchy here — try buttons first, menuItems second.
+    @discardableResult
+    private func tapMenuItem(_ name: String, timeout: TimeInterval = 5) -> Bool {
+        for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch] {
+            if query.waitForExistence(timeout: timeout) {
+                query.tap()
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Scroll the Budget list to the top so the + button is on screen,
+    /// then open the add menu.
+    private func openAddMenu() {
+        for _ in 0..<3 {
+            (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        let menu = app.buttons["budget-add-menu"]
+        if menu.waitForExistence(timeout: 5) {
+            menu.tap()
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+    }
+
     /// Leave a pushed detail view: nav-bar back button when present,
     /// otherwise re-tap the Budget tab (NavigationSplitView on compact
     /// devices shows the primary column again).
@@ -107,14 +134,11 @@ final class EkonomiCrashProbeTests: XCTestCase {
 
         // 3. Link first loan as new category, then second loan into "Hem".
         func linkLoan(intoExisting: Bool) {
-            app.buttons["budget-add-menu"].tap()
-            Thread.sleep(forTimeInterval: 0.6)
-            let loanButton = app.menuItems["Lånebelopp"].firstMatch
-            guard loanButton.waitForExistence(timeout: 5) else {
+            openAddMenu()
+            guard tapMenuItem("Lånebelopp") else {
                 XCTFail("Lånebelopp menu item missing")
                 return
             }
-            loanButton.tap()
             Thread.sleep(forTimeInterval: 0.8)
             // Pick the first loan in the choice list.
             guard let loanRow = app.cells.allElementsBoundByIndex.first else { return }
@@ -135,9 +159,11 @@ final class EkonomiCrashProbeTests: XCTestCase {
         snap("probe-04-linked-loans")
 
         // 4. New category with ZERO subcategories.
-        app.buttons["budget-add-menu"].tap()
-        Thread.sleep(forTimeInterval: 0.6)
-        app.menuItems["Ny kategori"].firstMatch.tap()
+        openAddMenu()
+        guard tapMenuItem("Ny kategori") else {
+            XCTFail("Ny kategori menu item missing")
+            return
+        }
         Thread.sleep(forTimeInterval: 0.8)
         let titleField = app.textFields["Ny kategori"].firstMatch
         if titleField.waitForExistence(timeout: 4) {
