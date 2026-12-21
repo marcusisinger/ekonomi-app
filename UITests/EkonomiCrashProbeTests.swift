@@ -78,6 +78,7 @@ final class EkonomiCrashProbeTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
             if tapMenuItem(name, timeout: 3) { return true }
         }
+        print("DEBUG tapAddMenuItem(\(name)) FAILED menu=\(menu.exists) navButtons=\(app.navigationBars.buttons.allElementsBoundByIndex.map { \"\($0.label) id=\($0.identifier)\" }) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map { \"\($0.label) id=\($0.identifier)\" }) staticTexts=\(app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(8).map(\.label))")
         return false
     }
 
