@@ -175,8 +175,10 @@ final class EkonomiCrashProbeTests: XCTestCase {
                 return
             }
             Thread.sleep(forTimeInterval: 0.8)
-            // Pick the first loan in the choice list.
-            guard let loanRow = app.cells.allElementsBoundByIndex.first else { return }
+            // Pick the first loan in the choice list (loan rows are buttons,
+            // labelled e.g. "Bostadslån, 14 500 kr/mån", not cells).
+            let loanRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).firstMatch
+            guard loanRow.waitForExistence(timeout: 4) else { return }
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
             if intoExisting {
