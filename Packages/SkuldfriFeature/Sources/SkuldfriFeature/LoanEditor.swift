@@ -15,9 +15,11 @@ struct PercentSlidingRuler: View {
     }
     
     var body: some View {
+        // Step 0.1 with 10 fractions gives 0.01 resolution, matching the
+        // two decimals shown for interest rates.
         SlidingRuler(value: $value,
                      in: 0...15.0,
-                     step: 1,
+                     step: 0.1,
                      tick: .fraction,
                      formatter: formatter).mask(
                         LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing)
@@ -31,8 +33,9 @@ struct LoanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPickingSymbol = false
     @State private var isShowingPopover = false
-    @State private var newInterestYear: Int = loanReferenceYear
-    @State private var newInterestRate: Double = 2.0
+    /// Year the interest ruler edits; nil = "Alla år" (the base rate
+    /// used for every year without an override).
+    @State private var selectedInterestYear: Int? = nil
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
 
@@ -43,6 +46,27 @@ struct LoanEditor: View {
 
     private var sortedOverrideYears: [Int] {
         loan.interestByYear.keys.sorted()
+    }
+
+    private var selectedInterestRate: Double {
+        guard let year = selectedInterestYear else { return loan.interest }
+        return loan.interestByYear[year] ?? loan.interest
+    }
+
+    /// Ruler binding for the selected year: nil ("Alla år") writes the
+    /// base rate; a year creates/updates its override, seeded from the
+    /// base rate so picking a year never jumps the value.
+    private var selectedInterestRateBinding: Binding<Double> {
+        Binding(
+            get: { self.selectedInterestRate },
+            set: { newValue in
+                guard let year = self.selectedInterestYear else {
+                    self.loan.interest = newValue
+                    return
+                }
+                self.loan.interestByYear[year] = newValue
+            }
+        )
     }
     private let step = 1
     private let range = 1...50
@@ -107,39 +131,52 @@ struct LoanEditor: View {
             }
             if store.isPro {
             Section(header: Text(EconomyLocale.isSwedish ? "Ränta per år" : "Interest per year").font(.footnote)) {
+                // Choose a year and set its rate on the ruler. "Alla år"
+                // (default) edits the base rate that every year without
+                // an override falls back to.
+                if !validInterestYears.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Button {
+                                selectedInterestYear = nil
+                            } label: {
+                                Text(EconomyLocale.isSwedish ? "Alla år" : "All years")
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .background(selectedInterestYear == nil ? Color.accentColor : Color.gray.opacity(0.2))
+                                    .foregroundStyle(selectedInterestYear == nil ? .white : .primary)
+                                    .clipShape(Capsule())
+                            }.buttonStyle(.plain)
+                            ForEach(validInterestYears, id: \.self) { year in
+                                Button {
+                                    selectedInterestYear = year
+                                } label: {
+                                    Text(String(year))
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(selectedInterestYear == year ? Color.accentColor : Color.gray.opacity(0.2))
+                                        .foregroundStyle(selectedInterestYear == year ? .white : .primary)
+                                        .clipShape(Capsule())
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(selectedInterestYear.map(String.init) ?? (EconomyLocale.isSwedish ? "Alla år" : "All years"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Text(String(format: "%.2f %%", selectedInterestRate)).bold().font(.title2)
+                        PercentSlidingRuler(value: selectedInterestRateBinding)
+                    }.padding(.vertical, 4)
+                }
                 ForEach(sortedOverrideYears, id: \.self) { year in
                     HStack {
                         Text(String(year))
-                        Stepper(value: Binding(
-                            get: { loan.interestByYear[year] ?? loan.interest },
-                            set: { loan.interestByYear[year] = $0 }
-                        ), in: rangeInterest, step: stepInterest) {
-                            Text(String(format: "%.2f %%", loan.interestByYear[year] ?? loan.interest)).bold()
-                        }
                         Spacer()
+                        Text(String(format: "%.2f %%", loan.interestByYear[year] ?? loan.interest)).bold()
                         Button(role: .destructive) {
                             loan.interestByYear.removeValue(forKey: year)
+                            if selectedInterestYear == year { selectedInterestYear = nil }
                         } label: {
                             Image(systemName: "trash")
                         }
-                    }
-                }
-                if !validInterestYears.isEmpty {
-                    HStack {
-                        Picker(EconomyLocale.isSwedish ? "År" : "Year", selection: $newInterestYear) {
-                            ForEach(validInterestYears, id: \.self) { year in
-                                Text(String(year)).tag(year)
-                            }
-                        }
-                        Stepper(value: $newInterestRate, in: rangeInterest, step: stepInterest) {
-                            Text(String(format: "%.2f %%", newInterestRate)).bold()
-                        }
-                        Spacer()
-                        Button(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
-                            loan.interestByYear[newInterestYear] = newInterestRate
-                        }
-                        .disabled(!validInterestYears.contains(newInterestYear)
-                                  || loan.interestByYear[newInterestYear] != nil)
                     }
                 }
             }

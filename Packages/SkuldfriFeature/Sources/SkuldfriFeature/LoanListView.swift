@@ -102,13 +102,10 @@ struct LoanList: View {
             else {
                 Text("year \(String(Int(round(year)) + loanReferenceYear))").bold()
             }
-            // Same feel as the salary ruler: one year per mark and no
-            // snap, so a fling glides through years with inertia instead
-            // of jumping a whole decade at a time.
             SlidingRuler(value: $year,
                          in: minYear...maxYear,
-                         step: 1,
-                         snap: .none,
+                         step: 10,
+                         snap: .fraction,
                          tick: .fraction,
                          formatter: NumberFormatter())
             .mask(

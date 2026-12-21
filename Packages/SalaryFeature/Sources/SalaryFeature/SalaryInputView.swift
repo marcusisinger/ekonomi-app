@@ -95,15 +95,19 @@ struct SalaryInput2 : View {
             HStack {
                 VStack {
                     Text("Månadslön")
-                    Text(memberSalary == 0 ? "–" : "\(kr(roundedSalary)) kr").bold().font(.title).frame(width: 150)
-                }.padding(.trailing, 10)
+                    // One line only: flexible width + shrink instead of
+                    // wrapping "196 500 kr" across two lines.
+                    Text(memberSalary == 0 ? "–" : "\(kr(roundedSalary)) kr").bold().font(.title)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }.frame(maxWidth: .infinity).padding(.trailing, 10)
                 
                 if let _ = skattekolumner {
                     
                     VStack {
                         Text("Efter skatt")
-                        Text("\(kr(roundedSalary - skatt)) kr").bold().font(.title).frame(width:150)
-                    }.padding(.leading, 10)
+                        Text("\(kr(roundedSalary - skatt)) kr").bold().font(.title)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }.frame(maxWidth: .infinity).padding(.leading, 10)
                 }
             }
             .frame(minHeight: 60)

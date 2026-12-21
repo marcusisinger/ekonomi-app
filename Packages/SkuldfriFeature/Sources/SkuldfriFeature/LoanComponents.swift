@@ -87,46 +87,56 @@ import EconomyKit
 struct BillRow: View {
     @Environment(\.dismiss) private var dismiss
     let bill: Bill
-    
+    /// Debt at the first year in the list; drives the shrink bar.
+    var firstOwed: Double? = nil
+
+    private func kr(_ value: Double) -> String {
+        value.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")
+            .grouping(.automatic).precision(.fractionLength(0)))
+    }
+
     var body: some View {
-        VStack {
+        // One compact row per year instead of five stacked lines: year +
+        // remaining debt on top, a shrink bar, then paid/interest/
+        // amortization in two columns.
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(EconomyLocale.isSwedish ? "År:" : "Year:").frame(maxWidth: .infinity, alignment: .leading)
                 Text(String(bill.year + loanReferenceYear)).bold()
+                Spacer()
+                Text(EconomyLocale.isSwedish ? "Skuld kvar" : "Debt left")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(kr(bill.owed)).bold()
+            }
+            if let firstOwed, firstOwed > 0 {
+                ProgressView(value: max(0, min(1, bill.owed / firstOwed)))
+                    .progressViewStyle(.linear)
+                    .tint(.accentColor)
             }
             HStack {
-                Text(EconomyLocale.isSwedish ? "Skuld:" : "Owed:").frame(maxWidth: .infinity, alignment: .leading)
-                Text(bill.owed, format: .currency(code: Locale.current.currency?.identifier ?? "USD")
-                    .grouping(.automatic)
-                    .precision(.fractionLength(0))
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing).bold()            }
-            HStack {
-                Text(EconomyLocale.isSwedish ? "Betalt i år:" : "Paid annually").frame(maxWidth: .infinity, alignment: .leading)
-                Text(bill.due, format: .currency(code: Locale.current.currency?.identifier ?? "USD")
-                    .grouping(.automatic)
-                    .precision(.fractionLength(0))
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing).bold()
-            }
-
-            HStack {
-                Text(EconomyLocale.isSwedish ? "Ränta / mån:" : "Monthly interest:").frame(maxWidth: .infinity, alignment: .leading)
-                Text(bill.monthlyInterest, format: .currency(code: Locale.current.currency?.identifier ?? "USD")
-                    .grouping(.automatic)
-                    .precision(.fractionLength(0))
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing).bold()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(EconomyLocale.isSwedish ? "Betalt i år" : "Paid this year")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(kr(bill.due)).bold()
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(EconomyLocale.isSwedish ? "Ränta / mån" : "Interest / mo")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(kr(bill.monthlyInterest)).bold()
+                }
             }
             HStack {
-                Text(EconomyLocale.isSwedish ? "Amortering / mån:" : "Monthly mortgage:").frame(maxWidth: .infinity, alignment: .leading)
-                Text(bill.monthlyMortgage, format: .currency(code: Locale.current.currency?.identifier ?? "USD")
-                    .grouping(.automatic)
-                    .precision(.fractionLength(0))
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing).bold()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(EconomyLocale.isSwedish ? "Amortering / mån" : "Amortization / mo")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(kr(bill.monthlyMortgage)).bold()
+                }
+                Spacer()
+                Text(EconomyLocale.isSwedish
+                     ? "\(Int((bill.monthlyInterest + bill.monthlyMortgage).rounded())) kr / mån totalt"
+                     : "\(Int((bill.monthlyInterest + bill.monthlyMortgage).rounded())) kr / mo total")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-
         }
     }
 }

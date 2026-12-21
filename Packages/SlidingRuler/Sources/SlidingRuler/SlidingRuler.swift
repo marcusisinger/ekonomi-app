@@ -280,8 +280,19 @@ extension SlidingRuler {
     /// Callback handling horizontal drag gesture ending.
     private func horizontalDragEnded(_ value: HorizontalDragGestureValue) {
         if isRubberBandNeedingRelease {
-            self.releaseRubberBand()
-            self.endDragSession()
+            if abs(value.velocity) > 90 {
+                // A fast fling from the rubber band should still glide
+                // with inertia (like UIScrollView), not just spring back.
+                // Short rulers (few cells of travel, e.g. the loan year
+                // ruler at step 10) overshoot the bound on ordinary
+                // swipes, so this gate previously killed inertia there
+                // while wide rulers (salary) kept it.
+                dragOffset = .init(horizontal: dragOffset.width.clamped(to: dragBounds))
+                self.applyInertia(initialVelocity: value.velocity)
+            } else {
+                self.releaseRubberBand()
+                self.endDragSession()
+            }
         } else if abs(value.velocity) > 90 {
             self.applyInertia(initialVelocity: value.velocity)
         } else {

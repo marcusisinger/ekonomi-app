@@ -38,7 +38,7 @@ struct CostView: View {
                 Section(header: Text(EconomyLocale.isSwedish ? "Betalningsschema för samtliga lån" : "Amortization schedule for all loans"),
                         content: {
                     ForEach(cost.getTotalBill()) { bill in
-                        BillRow(bill: bill)
+                        BillRow(bill: bill, firstOwed: cost.getTotalBill().first?.owed)
                     }
                 })
             }
