@@ -4,7 +4,12 @@ import XCTest
 final class StatementImportTests: XCTestCase {
 
     private func fixture(_ name: String) throws -> Data {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "csv", subdirectory: "Fixtures") else {
+        // Load from disk relative to this file so the tests run under both
+        // SwiftPM (Bundle.module) and a plain Xcode test target.
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/\(name).csv")
+        guard FileManager.default.fileExists(atPath: url.path) else {
             XCTFail("missing fixture \(name)"); throw StatementParseError.empty
         }
         return try Data(contentsOf: url)
