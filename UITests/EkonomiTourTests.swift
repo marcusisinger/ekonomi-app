@@ -177,6 +177,25 @@ final class EkonomiTourTests: XCTestCase {
     }
 
     /// Smoke test: all four tabs switch.
+    /// Opens the seeded Nettolön category and screenshots its Fördelning
+    /// donut + legend (rows are read-only linked rows, so amounts must
+    /// show grouped, e.g. "39 002 kr").
+    func testBudgetCategoryDetail() throws {
+        tapTab("Budget", "Budget")
+        sleep(1)
+        // The category row shows the name as static text inside a cell.
+        let row = app.cells.containing(NSPredicate(format: "label CONTAINS %@", "Nettolön")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Nettolön row should exist")
+        row.tap()
+        sleep(1)
+        XCTAssertTrue(app.navigationBars["Nettolön"].waitForExistence(timeout: 5),
+                      "category editor should open")
+        snap("detail-top")
+        scrollDown()
+        sleep(1)
+        snap("detail-chart")
+    }
+
     func testTabsSmoke() throws {
         snap("smoke-inkomst")
         tapTab("Budget", "Budget")
