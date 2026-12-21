@@ -29,10 +29,20 @@ struct RootTabView: View {
                 // The add menu and linked budget rows read `loanPayments`, not
                 // the legacy scalar above — seed one payment or "Lånebelopp"
                 // stays disabled (and UI tests probing it fail).
+                // BudgetView.addDemoRowsIfNeeded links the FIRST payment as a
+                // demo row, so seed extra payments that stay unlinked — the
+                // loan picker disables already-linked loans and UI tests need
+                // free ones to link.
                 $0.loanPayments = [
                     EconomyValues.LoanPayment(
                         id: UUID(), title: "Bostadslån", monthly: 14_500,
-                        monthlyInterest: 2_400, monthlyMortgage: 12_100)
+                        monthlyInterest: 2_400, monthlyMortgage: 12_100),
+                    EconomyValues.LoanPayment(
+                        id: UUID(), title: "Billån", monthly: 3_800,
+                        monthlyInterest: 310, monthlyMortgage: 3_490),
+                    EconomyValues.LoanPayment(
+                        id: UUID(), title: "Kontokredit", monthly: 900,
+                        monthlyInterest: 720, monthlyMortgage: 180)
                 ]
                 $0.remainingDebt = 950_000
                 $0.budgetBalance = 31_700

@@ -185,11 +185,14 @@ final class EkonomiCrashProbeTests: XCTestCase {
                 return
             }
             Thread.sleep(forTimeInterval: 0.8)
-            // Pick the first loan in the choice list (loan rows are buttons,
-            // labelled e.g. "Bostadslån, 14 500 kr/mån", not cells).
-            let loanRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).firstMatch
-            print("DEBUG linkLoan(\(intoExisting)) loanRow exists=\(loanRow.exists) frame=\(loanRow.frame) label=\(loanRow.label)")
-            guard loanRow.waitForExistence(timeout: 4) else { print("DEBUG linkLoan: loanRow missing"); return }
+            // Pick the first ENABLED loan in the choice list (loan rows are
+            // buttons, labelled e.g. "Billån, 3 800 kr/mån", not cells).
+            // Already-linked loans are disabled, so skip those.
+            let loanCandidates = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).allElementsBoundByIndex
+            guard let loanRow = loanCandidates.first(where: { $0.isEnabled && $0.waitForExistence(timeout: 4) }) else {
+                print("DEBUG linkLoan(\(intoExisting)): no enabled loan row"); return
+            }
+            print("DEBUG linkLoan(\(intoExisting)) loanRow label=\(loanRow.label)")
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
             print("DEBUG linkLoan(\(intoExisting)) after loan tap staticTexts=\(app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(6).map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.prefix(10).map(\.label))")
