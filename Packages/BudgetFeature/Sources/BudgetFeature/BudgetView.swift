@@ -166,9 +166,11 @@ struct CategoryList: View {
             // bar is kept here either — it would sit under the header.
             .safeAreaInset(edge: .top) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(householdTitle)
-                        .font(.title2.weight(.bold))
-                        .lineLimit(1)
+                    if !householdStore.household.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text(householdTitle)
+                            .font(.title2.weight(.bold))
+                            .lineLimit(1)
+                    }
                     HStack(spacing: 8) {
                         Text(EconomyLocale.isSwedish ? "Hushållsbudget" : "Household budget")
                             .font(.title2.weight(.bold))
@@ -242,9 +244,7 @@ struct CategoryList: View {
     }
 
     private var householdTitle: String {
-        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
-        return name.isEmpty
-            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
+        householdStore.household.name.trimmingCharacters(in: .whitespaces)
     }
 
     /// The + menu in the top header: new category, or link a loan / parental
