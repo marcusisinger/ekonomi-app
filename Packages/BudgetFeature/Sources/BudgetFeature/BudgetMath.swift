@@ -38,14 +38,17 @@ public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     public var sourceLoanID: UUID?
     /// Which household member a `.parentalLeave` row follows. Missing in older saved data.
     public var sourcePersonID: UUID?
+    /// For a `.loan` row: interest or principal. Missing in older saved data.
+    public var part: BudgetRowPart?
 
-    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil) {
+    public init(id: UUID = UUID(), name: String, value: Int, source: BudgetRowSource? = nil, sourceLoanID: UUID? = nil, sourcePersonID: UUID? = nil, part: BudgetRowPart? = nil) {
         self.id = id
         self.name = name
         self.value = value
         self.source = source
         self.sourceLoanID = sourceLoanID
         self.sourcePersonID = sourcePersonID
+        self.part = part
     }
 }
 
@@ -135,6 +138,18 @@ extension BudgetRowSource {
 /// individual payment instead of the aggregate.
 public func linkedCategory(for source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> Category {
     let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
+    if source == .loan, loanID != nil {
+        // A per-loan link is split into interest and principal rows.
+        // Without a loanID the aggregate fallback stays a single row.
+        return Category(
+            title: title,
+            subcategories: loanSplitSubcategories(title: title, loanID: loanID, in: values),
+            categoryType: source.categoryType,
+            source: source,
+            sourceLoanID: loanID,
+            sourcePersonID: memberID
+        )
+    }
     let amount = linkedAmount(for: source, loanID: loanID, memberID: memberID, in: values) ?? 0
     return Category(
         title: title,
@@ -144,6 +159,21 @@ public func linkedCategory(for source: BudgetRowSource, values: EconomyValues, l
         sourceLoanID: loanID,
         sourcePersonID: memberID
     )
+}
+
+/// The two subcategories of a loan link: Ränta and Amortering, each tied
+/// to its part of the loan's first-year payment.
+func loanSplitSubcategories(title: String, loanID: UUID?, in values: EconomyValues) -> [Subcategory] {
+    let interestName = EconomyLocale.isSwedish ? "Ränta" : "Interest"
+    let mortgageName = EconomyLocale.isSwedish ? "Amortering" : "Mortgage"
+    return [
+        Subcategory(name: interestName,
+                    value: linkedAmount(for: .loan, loanID: loanID, memberID: nil, part: .interest, in: values) ?? 0,
+                    source: .loan, sourceLoanID: loanID, part: .interest),
+        Subcategory(name: mortgageName,
+                    value: linkedAmount(for: .loan, loanID: loanID, memberID: nil, part: .mortgage, in: values) ?? 0,
+                    source: .loan, sourceLoanID: loanID, part: .mortgage)
+    ]
 }
 
 /// Title of the loan with `id`, if the store knows it.
@@ -175,6 +205,20 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
     categories.map { category in
         var updated = category
         if let source = updated.source {
+            if source == .loan, updated.sourceLoanID != nil {
+                // Loan links update per part; a legacy single-row link is
+                // split into Ränta + Amortering on first sync.
+                if updated.subcategories.count == 1, updated.subcategories[0].part == nil {
+                    updated.subcategories = loanSplitSubcategories(title: category.title, loanID: updated.sourceLoanID, in: values)
+                } else if !updated.subcategories.isEmpty {
+                    for index in updated.subcategories.indices {
+                        if let part = updated.subcategories[index].part {
+                            updated.subcategories[index].value = linkedAmount(for: .loan, loanID: updated.sourceLoanID, memberID: nil, part: part, in: values) ?? 0
+                        }
+                    }
+                }
+                return updated
+            }
             let amount = linkedAmount(for: source, loanID: updated.sourceLoanID, memberID: updated.sourcePersonID, in: values) ?? 0
             if updated.subcategories.isEmpty {
                 updated.subcategories = [Subcategory(name: category.title, value: amount)]
@@ -239,6 +283,13 @@ public func isLinkedLoan(_ id: UUID, in categories: [Category]) -> Bool {
 /// where the user picks an existing category when linking a source.
 public func categoryWithLinkedSubcategory(_ category: Category, source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> Category {
     var updated = category
+    if source == .loan, loanID != nil {
+        // A loan linked into an existing category still splits into
+        // Ränta + Amortering rows.
+        let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
+        updated.subcategories.append(contentsOf: loanSplitSubcategories(title: title, loanID: loanID, in: values))
+        return updated
+    }
     let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
     updated.subcategories.append(Subcategory(name: title, value: linkedAmount(for: source, loanID: loanID, memberID: memberID, in: values) ?? 0, source: source, sourceLoanID: loanID, sourcePersonID: memberID))
     return updated
@@ -263,55 +314,72 @@ private func splitSnapshotTitle(_ title: String) -> (type: String, person: Strin
     return (parts[0], parts[1])
 }
 
-/// Name of a category's first subcategory ("" when it has none) — used to
-/// tell snapshot rows apart by (type, person) rather than by title alone.
-private func firstSubcategoryName(_ category: Category) -> String {
-    category.subcategories.first?.name ?? ""
-}
-
-/// A decoupled income row from a Lön-tab snapshot: `source` stays nil, so
-/// `applyingLinkedValues` never touches it and the ruler can move freely.
-/// Heading shows only the income type ("Nettolön"); the person ("Marcus")
-/// goes in the subcategory, which CategoryRow renders as the subheading —
-/// the full "Nettolön — Marcus" form appears once, not twice. Numbered
-/// when another snapshot row for the same type *and* person already exists
-/// ("Nettolön", "Nettolön 2", ...), so a household can add several incomes.
-public func snapshotCategory(for snapshot: EconomyValues.HouseholdIncomeSnapshot,
-                             existing: [Category]) -> Category {
+/// Merges a decoupled income snapshot into `categories`: one category per
+/// income type ("Nettolön"), one subcategory per person. Re-adding the
+/// same person's income updates that person's row instead of creating a
+/// duplicate category. `source` stays nil, so `applyingLinkedValues` never
+/// touches the row and the salary ruler can move freely. The heading shows
+/// only the income type; the person ("Marcus") goes in the subcategory,
+/// which CategoryRow renders as the subheading.
+public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
+                            into categories: [Category]) -> [Category] {
     let (type, person) = splitSnapshotTitle(snapshot.title)
-    let count = existing.filter {
-        $0.title == type && firstSubcategoryName($0) == (person ?? "")
-    }.count
-    let title = count == 0 ? type : "\(type) \(count + 1)"
-    return Category(symbol: "banknote.fill",
-                    color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
-                    title: title,
-                    subcategories: [Subcategory(name: person ?? "", value: snapshot.amount)],
-                    categoryType: .income,
-                    source: nil)
+    guard let index = categories.firstIndex(where: {
+        $0.source == nil && $0.categoryType == .income && $0.title == type
+    }) else {
+        return categories + [Category(symbol: "banknote.fill",
+                                      color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
+                                      title: type,
+                                      subcategories: [Subcategory(name: person ?? "", value: snapshot.amount)],
+                                      categoryType: .income,
+                                      source: nil)]
+    }
+    var updated = categories
+    var category = updated[index]
+    if let subIndex = category.subcategories.firstIndex(where: { $0.name == (person ?? "") }) {
+        category.subcategories[subIndex].value = snapshot.amount
+    } else {
+        category.subcategories.append(Subcategory(name: person ?? "", value: snapshot.amount))
+    }
+    updated[index] = category
+    return updated
 }
 
 /// Rewrites snapshot rows saved before the type/person split: a row whose
 /// single subcategory is named exactly like the category title (the old
 /// snapshot signature, e.g. title "Nettolön — Marcus" with a subcategory
 /// also named "Nettolön — Marcus") becomes heading = type, subcategory =
-/// person. Rows already in the new form are left untouched, so this is
-/// idempotent and safe to run on every launch.
+/// person — and several such rows for the same type are merged into one
+/// category with one subcategory per person. Rows already in the new form
+/// are left untouched, so this is idempotent and safe to run on every launch.
 public func normalizingSnapshotRows(_ categories: [Category]) -> [Category] {
-    var counts: [String: Int] = [:]
-    return categories.map { category in
+    var result: [Category] = []
+    var mergedByType: [String: Int] = [:] // type -> index in result
+    for category in categories {
         guard category.source == nil,
               category.subcategories.count == 1,
-              category.subcategories[0].name == category.title else { return category }
+              category.subcategories[0].name == category.title else {
+            result.append(category)
+            continue
+        }
         let (type, person) = splitSnapshotTitle(category.title)
-        let key = type + "\u{1}" + (person ?? "")
-        let count = counts[key, default: 0]
-        counts[key] = count + 1
-        var updated = category
-        updated.title = count == 0 ? type : "\(type) \(count + 1)"
-        updated.subcategories[0].name = person ?? ""
-        return updated
+        if let index = mergedByType[type] {
+            var existing = result[index]
+            if let subIndex = existing.subcategories.firstIndex(where: { $0.name == (person ?? "") }) {
+                existing.subcategories[subIndex].value = category.subcategories[0].value
+            } else {
+                existing.subcategories.append(Subcategory(name: person ?? "", value: category.subcategories[0].value))
+            }
+            result[index] = existing
+        } else {
+            var updated = category
+            updated.title = type
+            updated.subcategories[0].name = person ?? ""
+            mergedByType[type] = result.count
+            result.append(updated)
+        }
     }
+    return result
 }
 
 public struct Balance: Hashable, Codable, Sendable, Identifiable {

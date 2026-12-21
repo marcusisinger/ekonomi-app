@@ -45,11 +45,14 @@ public struct BudgetView: View {
             }
     }
 
-    /// Turn queued Lön-tab snapshots into manual (decoupled) income rows.
+    /// Turn queued Lön-tab snapshots into manual (decoupled) income rows,
+    /// one category per income type, one subcategory per person.
     private func consumeIncomeSnapshots() {
+        var updated = categoryData.categories
         for snapshot in EconomyStore.shared.consumeIncomeSnapshots() {
-            categoryData.add(snapshotCategory(for: snapshot, existing: categoryData.categories))
+            updated = mergingSnapshot(snapshot, into: updated)
         }
+        if updated != categoryData.categories { categoryData.categories = updated }
     }
 
     private func publishBalance() {
@@ -63,9 +66,9 @@ public struct BudgetView: View {
         didAddDemoRows = true
         // Salary is decoupled: seed it as a frozen snapshot row, not a live link.
         if let net = economy.values.netSalaryMonthly,
-           !categoryData.categories.contains(where: { $0.title.hasPrefix("Nettolön") }) {
-            categoryData.add(snapshotCategory(
-                for: .init(amount: net, title: "Nettolön"), existing: categoryData.categories))
+           !categoryData.categories.contains(where: { $0.title == "Nettolön" }) {
+            categoryData.categories = mergingSnapshot(
+                .init(amount: net, title: "Nettolön"), into: categoryData.categories)
         }
         if let firstLoan = economy.values.loanPayments.first,
            !isLinkedLoan(firstLoan.id, in: categoryData.categories) {

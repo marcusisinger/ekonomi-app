@@ -56,7 +56,17 @@ public struct SkuldfriView: View {
         let payments = loanData.loans.compactMap { loan -> EconomyValues.LoanPayment? in
             let monthly = loan.monthlyAtYear(year: loan.start)
             guard monthly > 0 else { return nil }
-            return EconomyValues.LoanPayment(id: loan.id, title: loan.title.isEmpty ? "Lån" : loan.title, monthly: monthly)
+            // First-year interest/principal split from the payback schedule,
+            // scaled so the parts sum to the (net of tax deduction) payment.
+            let firstBill = loan.paybackSchedule.first(where: { $0.year == loan.start })
+            var interest = firstBill?.monthlyInterest ?? 0
+            var mortgage = firstBill?.monthlyMortgage ?? 0
+            let gross = interest + mortgage
+            if gross > 0 {
+                interest *= monthly / gross
+                mortgage *= monthly / gross
+            }
+            return EconomyValues.LoanPayment(id: loan.id, title: loan.title.isEmpty ? "Lån" : loan.title, monthly: monthly, monthlyInterest: interest, monthlyMortgage: mortgage)
         }
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil

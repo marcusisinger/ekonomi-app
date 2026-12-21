@@ -55,6 +55,21 @@ final class EconomyInsightsTests: XCTestCase {
         XCTAssertEqual(suggestion?.loanPaymentMonthly, 14_500)
     }
 
+    func testLinkedAmountLoanPartSplit() {
+        let loanID = UUID()
+        let values = EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ])
+        XCTAssertEqual(linkedAmount(for: .loan, loanID: loanID, memberID: nil, part: .interest, in: values), 2_500)
+        XCTAssertEqual(linkedAmount(for: .loan, loanID: loanID, memberID: nil, part: .mortgage, in: values), 9_500)
+        XCTAssertEqual(linkedAmount(for: .loan, loanID: loanID, memberID: nil, in: values), 12_000)
+    }
+
+    func testLinkedAmountLoanPartWithoutLoanIDFallsBackToAggregate() {
+        let values = EconomyValues(loanPaymentMonthly: 14_550)
+        XCTAssertEqual(linkedAmount(for: .loan, loanID: nil, memberID: nil, part: .interest, in: values), 14_550)
+    }
+
     func testNoSuggestionWithoutLoan() {
         XCTAssertNil(surplusSuggestion(balance: 17_500, loanPaymentMonthly: nil))
         XCTAssertNil(surplusSuggestion(balance: 17_500, loanPaymentMonthly: 0))

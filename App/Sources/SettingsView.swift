@@ -113,8 +113,14 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
-                Toggle("Kyrkoavgift", isOn: $settings.kyrka)
-                Toggle("Föräldralön (10%)", isOn: $settings.fack)
+                HStack(spacing: 8) {
+                    Toggle("Kyrkoavgift", isOn: $settings.kyrka)
+                    InfoButton(title: "Kyrkoavgift", text: "Om du betalar kyrkoavgift ingår den i skattetabellen. Kyrkoavgiften dras direkt från lönen, så nettolönen blir lägre än utan den.")
+                }
+                HStack(spacing: 8) {
+                    Toggle("Föräldralön (10%)", isOn: $settings.fack)
+                    InfoButton(title: "Föräldralön (10%)", text: "Slå på detta om arbetsgivaren betalar 10 % extra i form av föräldralön utöver föräldrapenningen från F-kassan.")
+                }
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper("Inkomstår: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
             }

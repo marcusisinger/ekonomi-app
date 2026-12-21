@@ -8,6 +8,13 @@ public enum BudgetRowSource: String, Codable, CaseIterable, Sendable {
     case parentalLeave
 }
 
+/// Which part of a loan payment a linked budget row follows.
+/// Loan links are split into interest and principal rows.
+public enum BudgetRowPart: String, Codable, Hashable, Sendable {
+    case interest
+    case mortgage
+}
+
 /// App tabs, matching the RootTabView selection indices (0 = Inkomst, 1 = Budget, 2 = Lån).
 /// Inkomst covers both net salary and parental leave (one persisted switch).
 public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
@@ -27,10 +34,17 @@ public struct EconomyValues: Equatable, Sendable {
         public var id: UUID
         public var title: String
         public var monthly: Double
-        public init(id: UUID, title: String, monthly: Double) {
+        /// First-year split of `monthly` into interest and principal, so a
+        /// budget row can show Ränta and Amortering separately. Zero when
+        /// the loan has not published a split yet.
+        public var monthlyInterest: Double = 0
+        public var monthlyMortgage: Double = 0
+        public init(id: UUID, title: String, monthly: Double, monthlyInterest: Double = 0, monthlyMortgage: Double = 0) {
             self.id = id
             self.title = title
             self.monthly = monthly
+            self.monthlyInterest = monthlyInterest
+            self.monthlyMortgage = monthlyMortgage
         }
     }
     /// Total monthly loan payment, from Skuldfri.

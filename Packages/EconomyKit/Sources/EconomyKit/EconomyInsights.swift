@@ -28,10 +28,19 @@ public func linkedAmount(for source: BudgetRowSource, loanID: UUID?, in values: 
 /// Like `linkedAmount(for:loanID:in:)`, but for a `.parentalLeave` row tied
 /// to one household member (`memberID`): returns that person's benefit.
 /// Rows without a memberID fall back to the aggregate.
-public func linkedAmount(for source: BudgetRowSource, loanID: UUID?, memberID: UUID?, in values: EconomyValues) -> Int? {
+/// For a `.loan` row with `part` set, returns only that part of the loan's
+/// first-year payment (interest or principal) instead of the total.
+public func linkedAmount(for source: BudgetRowSource, loanID: UUID?, memberID: UUID?, part: BudgetRowPart? = nil, in values: EconomyValues) -> Int? {
     if source == .parentalLeave, let memberID,
        let benefit = values.parentalLeaveByPerson.first(where: { $0.id == memberID }) {
         return benefit.monthly
+    }
+    if source == .loan, let loanID, let payment = values.loanPayments.first(where: { $0.id == loanID }) {
+        switch part {
+        case .interest: return Int(payment.monthlyInterest.rounded())
+        case .mortgage: return Int(payment.monthlyMortgage.rounded())
+        case nil: return Int(payment.monthly.rounded())
+        }
     }
     return linkedAmount(for: source, loanID: loanID, in: values)
 }

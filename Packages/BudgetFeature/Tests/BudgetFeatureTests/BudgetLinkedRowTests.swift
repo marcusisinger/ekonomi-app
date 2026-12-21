@@ -62,6 +62,94 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertFalse(isLinked(.salary, in: updated))
     }
 
+    func testLinkedLoanCategorySplitsIntoInterestAndMortgage() {
+        let loanID = UUID()
+        let values = EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ])
+        let category = linkedCategory(for: .loan, values: values, loanID: loanID)
+        XCTAssertEqual(category.title, "Bostadslån")
+        XCTAssertEqual(category.subcategories.count, 2)
+        XCTAssertEqual(category.subcategories[0].part, .interest)
+        XCTAssertEqual(category.subcategories[0].value, 2_500)
+        XCTAssertEqual(category.subcategories[1].part, .mortgage)
+        XCTAssertEqual(category.subcategories[1].value, 9_500)
+        XCTAssertEqual(category.sum, -12_000)
+    }
+
+    func testApplyingLinkedValuesUpdatesEachLoanPart() {
+        let loanID = UUID()
+        let linked = linkedCategory(for: .loan, values: EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ]), loanID: loanID)
+        let updated = applyingLinkedValues([linked], to: EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 11_000, monthlyInterest: 2_000, monthlyMortgage: 9_000)
+        ]))
+        XCTAssertEqual(updated[0].subcategories.count, 2)
+        XCTAssertEqual(updated[0].subcategories[0].value, 2_000)
+        XCTAssertEqual(updated[0].subcategories[1].value, 9_000)
+    }
+
+    func testApplyingLinkedValuesSplitsLegacySingleRowLoanLink() {
+        let loanID = UUID()
+        let legacy = Category(title: "Bostadslån",
+                              subcategories: [Subcategory(name: "Bostadslån", value: 12_000, source: .loan, sourceLoanID: loanID)],
+                              categoryType: .expense, source: .loan, sourceLoanID: loanID)
+        let updated = applyingLinkedValues([legacy], to: EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ]))
+        XCTAssertEqual(updated[0].subcategories.count, 2)
+        XCTAssertEqual(updated[0].subcategories[0].part, .interest)
+        XCTAssertEqual(updated[0].subcategories[1].part, .mortgage)
+    }
+
+    func testLoanLinkedIntoExistingCategorySplitsIntoTwoRows() {
+        let loanID = UUID()
+        let values = EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ])
+        let hem = Category(title: "Hem", subcategories: [Subcategory(name: "El", value: 1500)])
+        let updated = categoryWithLinkedSubcategory(hem, source: .loan, values: values, loanID: loanID)
+        XCTAssertEqual(updated.subcategories.count, 3)
+        XCTAssertEqual(updated.subcategories[1].part, .interest)
+        XCTAssertEqual(updated.subcategories[2].part, .mortgage)
+    }
+
+    func testMergingSnapshotCreatesOneCategoryPerType() {
+        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus"), into: [])
+        XCTAssertEqual(categories.count, 1)
+        XCTAssertEqual(categories[0].title, "Nettolön")
+        XCTAssertEqual(categories[0].subcategories.map(\.name), ["Marcus"])
+
+        // Second person joins the same category.
+        categories = mergingSnapshot(.init(amount: 28_000, title: "Nettolön — Eléni"), into: categories)
+        XCTAssertEqual(categories.count, 1)
+        XCTAssertEqual(categories[0].subcategories.map(\.name), ["Marcus", "Eléni"])
+
+        // Re-adding the same person updates the row, no duplicate.
+        categories = mergingSnapshot(.init(amount: 33_000, title: "Nettolön — Marcus"), into: categories)
+        XCTAssertEqual(categories.count, 1)
+        XCTAssertEqual(categories[0].subcategories.first?.value, 33_000)
+
+        // A different income type gets its own category.
+        categories = mergingSnapshot(.init(amount: 22_000, title: "Föräldralön — Marcus"), into: categories)
+        XCTAssertEqual(categories.count, 2)
+    }
+
+    func testNormalizingSnapshotRowsMergesOldPerPersonRows() {
+        let old = [
+            Category(title: "Nettolön — Marcus", subcategories: [Subcategory(name: "Nettolön — Marcus", value: 32_000)], categoryType: .income),
+            Category(title: "Nettolön — Eléni", subcategories: [Subcategory(name: "Nettolön — Eléni", value: 28_000)], categoryType: .income),
+            Category(title: "Hem", subcategories: [Subcategory(name: "El", value: 1500)])
+        ]
+        let normalized = normalizingSnapshotRows(old)
+        XCTAssertEqual(normalized.count, 2)
+        XCTAssertEqual(normalized[0].title, "Nettolön")
+        XCTAssertEqual(normalized[0].subcategories.map(\.name), ["Marcus", "Eléni"])
+        // Idempotent: running again changes nothing.
+        XCTAssertEqual(normalizingSnapshotRows(normalized), normalized)
+    }
+
     func testOldSavedDataWithoutSourceDecodesAsNil() throws {
         // Simulate a category saved before the `source` field existed:
         // encode one, strip the "source" key, then decode.

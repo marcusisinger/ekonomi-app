@@ -33,10 +33,11 @@ public struct InfoButton: View {
         .popover(isPresented: $isPresented) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
-                Text(text).font(.subheadline)
+                Text(text).font(.body)
             }
-            .padding()
-            .frame(maxWidth: 280)
+            .padding(14)
+            .frame(maxWidth: 340)
+            .fixedSize(horizontal: false, vertical: true)
             .presentationCompactAdaptation(.popover)
         }
     }
