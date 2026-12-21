@@ -121,7 +121,7 @@ struct SettingsView: View {
                         Text(opt).tag(opt)
                     }
                 }
-                if let tabellnr {
+                if tabellnr != nil {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(EconomyLocale.isSwedish ? "Total skattesats" : "Total tax rate")

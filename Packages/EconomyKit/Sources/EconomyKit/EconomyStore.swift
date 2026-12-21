@@ -2,7 +2,8 @@ import Foundation
 
 /// Which feature a budget row is linked to. Rows with a source are updated
 /// automatically from the shared economy store; rows without one are manual.
-public enum BudgetRowSource: String, Codable, CaseIterable, Sendable {
+public enum BudgetRowSource: String, Codable, CaseIterable, Sendable, Identifiable {
+    public var id: String { rawValue }
     case salary
     case loan
     case parentalLeave

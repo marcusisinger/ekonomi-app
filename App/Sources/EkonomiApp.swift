@@ -77,7 +77,7 @@ struct RootTabView: View {
                 .tag(3)
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
-        .onChange(of: economy.tabRequest) { tab in
+        .onChange(of: economy.tabRequest) { _, tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.
             guard let tab else { return }
             selection = tab.rawValue

@@ -118,8 +118,8 @@ struct SalaryInput2 : View {
                               ))
             .padding(10)
             .onAppear { publishNetSalary() }
-            .onChange(of: roundedSalary) { _ in publishNetSalary() }
-            .onChange(of: skatt) { _ in publishNetSalary() }
+            .onChange(of: roundedSalary) { publishNetSalary() }
+            .onChange(of: skatt) { publishNetSalary() }
 
             // Add this salary as a decoupled household income in Budget:
             // the amount is snapshotted, so the ruler can move freely and

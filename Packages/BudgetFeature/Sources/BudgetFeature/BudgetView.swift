@@ -36,7 +36,7 @@ public struct BudgetView: View {
             }
             // Keep linked rows in sync with the shared store; also pick up
             // decoupled income snapshots added from the Lön tab.
-            .onChange(of: economy.values) { values in
+            .onChange(of: economy.values) { _, values in
                 consumeIncomeSnapshots()
                 let updated = applyingLinkedValues(categoryData.categories, to: values)
                 if updated != categoryData.categories {

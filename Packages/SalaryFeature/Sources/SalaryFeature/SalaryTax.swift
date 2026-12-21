@@ -100,7 +100,7 @@ public enum SalaryTax {
         }
 
         guard let value = Float(raw) else { return 0 }
-        var skatt = Int(round(value))
+        let skatt = Int(round(value))
 
         // Percentages in the tables are stored as plain numbers (e.g. 25 = 25 %).
         if skatt > 0 && skatt < 100 {
