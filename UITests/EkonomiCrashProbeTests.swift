@@ -49,21 +49,12 @@ final class EkonomiCrashProbeTests: XCTestCase {
     private func tapMenuItem(_ name: String, timeout: TimeInterval = 5) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            let candidates: [(String, XCUIElement)] = [
-                ("exact-button", app.buttons[name].firstMatch),
-                ("menuItem", app.menuItems[name].firstMatch),
-                ("contains-button", app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch),
-            ]
-            for (kind, query) in candidates {
-                if query.exists {
-                    print("DEBUG tapMenuItem(\(name)) matched via \(kind), frame=\(query.frame)")
-                    query.tap()
-                    return true
-                }
+            for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
+                          app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
+                if query.exists { query.tap(); return true }
             }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        print("DEBUG tapMenuItem(\(name)) timed out")
         return false
     }
 
@@ -75,24 +66,18 @@ final class EkonomiCrashProbeTests: XCTestCase {
     @discardableResult
     private func tapAddMenuItem(_ name: String) -> Bool {
         let menu = app.buttons["budget-add-menu"]
-        for attempt in 0..<3 {
+        for _ in 0..<3 {
             if !menu.exists {
                 for _ in 0..<3 {
                     (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
                     Thread.sleep(forTimeInterval: 0.3)
                 }
             }
-            guard menu.waitForExistence(timeout: 5) else { print("DEBUG attempt \(attempt): menu missing"); continue }
-            print("DEBUG attempt \(attempt): tapping menu frame=\(menu.frame)")
+            guard menu.waitForExistence(timeout: 5) else { continue }
             menu.tap()
             Thread.sleep(forTimeInterval: 0.5)
             if tapMenuItem(name, timeout: 3) { return true }
         }
-        func describe(_ e: XCUIElement) -> String { "label=\(e.label) id=\(e.identifier)" }
-        let navDesc = app.navigationBars.buttons.allElementsBoundByIndex.map(describe)
-        let btnDesc = app.buttons.allElementsBoundByIndex.prefix(12).map(describe)
-        let txtDesc = app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(8).map(\.label)
-        print("DEBUG tapAddMenuItem FAILED name=\(name) menu=\(menu.exists) navButtons=\(navDesc) buttons=\(btnDesc) staticTexts=\(txtDesc)")
         return false
     }
 
@@ -190,12 +175,10 @@ final class EkonomiCrashProbeTests: XCTestCase {
             // Already-linked loans are disabled, so skip those.
             let loanCandidates = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).allElementsBoundByIndex
             guard let loanRow = loanCandidates.first(where: { $0.isEnabled && $0.waitForExistence(timeout: 4) }) else {
-                print("DEBUG linkLoan(\(intoExisting)): no enabled loan row"); return
+                return
             }
-            print("DEBUG linkLoan(\(intoExisting)) loanRow label=\(loanRow.label)")
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
-            print("DEBUG linkLoan(\(intoExisting)) after loan tap staticTexts=\(app.staticTexts.allElementsBoundByIndex.filter { !$0.label.isEmpty }.prefix(6).map(\.label)) buttons=\(app.buttons.allElementsBoundByIndex.prefix(10).map(\.label))")
             if intoExisting {
                 let hemRow = rowContaining("Hem")
                 if hemRow.waitForExistence(timeout: 4) { hemRow.tap() }
