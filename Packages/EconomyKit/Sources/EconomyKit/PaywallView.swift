@@ -7,7 +7,7 @@ public struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = StoreManager.shared
 
-    var body: some View {
+    public var body: some View {
         NavigationStack {
             List {
                 Section {
