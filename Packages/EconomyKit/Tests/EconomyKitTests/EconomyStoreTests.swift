@@ -69,4 +69,34 @@ final class EconomyStoreTests: XCTestCase {
         snapshot.netSalaryMonthly = 999
         XCTAssertEqual(store.values.netSalaryMonthly, 100)
     }
+
+    func testUpsertParentalBenefitKeepsOtherPersons() {
+        var values = EconomyValues()
+        let marcus = UUID()
+        let eleni = UUID()
+        values.upsertParentalBenefit(id: marcus, name: "Marcus", monthly: 20_000)
+        values.upsertParentalBenefit(id: eleni, name: "Eléni", monthly: 18_500)
+        XCTAssertEqual(values.parentalLeaveByPerson.count, 2)
+        XCTAssertEqual(values.parentalLeaveMonthly, 38_500) // aggregate = sum
+        // Re-calculating for Marcus updates only his entry.
+        values.upsertParentalBenefit(id: marcus, name: "Marcus", monthly: 21_000)
+        XCTAssertEqual(values.parentalLeaveByPerson.count, 2)
+        XCTAssertEqual(values.parentalLeaveByPerson.first { $0.id == marcus }?.monthly, 21_000)
+        XCTAssertEqual(values.parentalLeaveByPerson.first { $0.id == eleni }?.monthly, 18_500)
+        XCTAssertEqual(values.parentalLeaveMonthly, 39_500)
+    }
+
+    func testRemoveParentalBenefitOnlyRemovesThatPerson() {
+        var values = EconomyValues()
+        let marcus = UUID()
+        let eleni = UUID()
+        values.upsertParentalBenefit(id: marcus, name: "Marcus", monthly: 20_000)
+        values.upsertParentalBenefit(id: eleni, name: "Eléni", monthly: 18_500)
+        values.removeParentalBenefit(id: marcus)
+        XCTAssertEqual(values.parentalLeaveByPerson.map(\.id), [eleni])
+        XCTAssertEqual(values.parentalLeaveMonthly, 18_500)
+        values.removeParentalBenefit(id: eleni)
+        XCTAssertTrue(values.parentalLeaveByPerson.isEmpty)
+        XCTAssertNil(values.parentalLeaveMonthly)
+    }
 }

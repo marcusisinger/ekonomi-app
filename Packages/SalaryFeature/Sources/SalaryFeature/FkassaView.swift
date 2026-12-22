@@ -414,12 +414,15 @@ public struct FkassaView: View {
                 self.dagslön = dagslönRate
                 self.lastTaxRate = effectiveRate / 100
                 self.isCalculated = true
-                // Share the computed monthly parental benefit with the other tabs,
-                // tied to the selected household member when one is chosen.
+                // Share the computed monthly parental benefit with the other tabs.
+                // Upsert by member: calculating for one parent must not wipe
+                // the other parent's benefit. Without a selected member there
+                // is no person to attach it to, so only the aggregate updates.
                 EconomyStore.shared.update {
-                    $0.parentalLeaveMonthly = self.mönsterPerMånad
                     if let member = self.selectedMember {
-                        $0.parentalLeaveByPerson = [EconomyValues.PersonBenefit(id: member.id, name: member.name, monthly: self.mönsterPerMånad)]
+                        $0.upsertParentalBenefit(id: member.id, name: member.name, monthly: self.mönsterPerMånad)
+                    } else {
+                        $0.parentalLeaveMonthly = self.mönsterPerMånad
                     }
                 }
             } catch {
@@ -439,9 +442,12 @@ public struct FkassaView: View {
         isCalculating = false
         isCalculated = false
         setPlannedDays("")
+        // Reset only the selected person's benefit; other people's plans
+        // (and benefits) are untouched.
         EconomyStore.shared.update {
-            $0.parentalLeaveMonthly = nil
-            $0.parentalLeaveByPerson = []
+            if let member = self.selectedMember {
+                $0.removeParentalBenefit(id: member.id)
+            }
         }
     }
     

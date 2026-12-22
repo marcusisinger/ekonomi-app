@@ -71,6 +71,28 @@ public struct EconomyValues: Equatable, Sendable {
     }
     /// Per-person parental benefits, from F-kassan.
     public var parentalLeaveByPerson: [PersonBenefit] = []
+
+    /// Records one person's computed benefit, keeping other people's
+    /// benefits intact (two parents can be on leave at the same time).
+    /// The aggregate `parentalLeaveMonthly` is kept as the sum of all
+    /// per-person benefits, for member-less fallback rows.
+    public mutating func upsertParentalBenefit(id: UUID, name: String, monthly: Int) {
+        if let index = parentalLeaveByPerson.firstIndex(where: { $0.id == id }) {
+            parentalLeaveByPerson[index] = PersonBenefit(id: id, name: name, monthly: monthly)
+        } else {
+            parentalLeaveByPerson.append(PersonBenefit(id: id, name: name, monthly: monthly))
+        }
+        parentalLeaveMonthly = parentalLeaveByPerson.reduce(0) { $0 + $1.monthly }
+    }
+
+    /// Drops one person's benefit (e.g. when their plan is reset) without
+    /// touching the others, and recomputes the aggregate.
+    public mutating func removeParentalBenefit(id: UUID) {
+        parentalLeaveByPerson.removeAll { $0.id == id }
+        parentalLeaveMonthly = parentalLeaveByPerson.isEmpty
+            ? nil
+            : parentalLeaveByPerson.reduce(0) { $0 + $1.monthly }
+    }
     /// Budget balance (income minus expenses), from the Budget tab.
     public var budgetBalance: Int?
 
