@@ -3,10 +3,9 @@ import SwiftUI
 import EconomyKit
 
 /// Skuldfri module entry point — ported from loan-app's loanApp.swift.
-/// Shows the onboarding sheet once, configures tips, loads/saves loans.
+/// Loads/saves loans and publishes totals; first-launch guidance is the
+/// guided tour in the Hem tab (GuidedTour).
 public struct SkuldfriView: View {
-    @AppStorage("hasShownOnboarding") var hasShownOnboarding = false
-
     @StateObject private var loanData = LoanData()
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
@@ -14,34 +13,11 @@ public struct SkuldfriView: View {
     public init() {}
 
     public var body: some View {
-        let displayFirstSheetBinding = Binding<Bool>(
-            get: {
-                if hasShownOnboarding {
-                    return false
-                } else {
-                    return true
-                }
-            },
-            set: { newValue in
-                if newValue {
-                    hasShownOnboarding = false
-                } else {
-                    hasShownOnboarding = true
-                }
-            }
-        )
-
         LoanList(loanData: loanData, economy: economy)
             .task { loadLoans() }
             // Loans are stored per household; switching households reloads
             // the new household's loans and republishes their totals.
             .onChange(of: householdStore.selectedHouseholdID) { loadLoans() }
-            .sheet(isPresented: displayFirstSheetBinding) {
-                OnboardingView(model: OnboardingViewModel(type: .start), dismissal: displayFirstSheetBinding)
-                    .onDisappear {
-                        hasShownOnboarding = true
-                    }
-            }
             .onChange(of: loanData.loans) {
                 loanData.save()
                 publishLoanTotals()

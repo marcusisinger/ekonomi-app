@@ -79,6 +79,8 @@ struct RootTabView: View {
     }()
     /// `-EkShowPaywall` presents the Pro paywall on launch (screenshots/UI tests).
     @State private var showPaywall = CommandLine.arguments.contains("-EkShowPaywall")
+    /// First-launch guided tour (over the Hem tab). Settings can show it again.
+    @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -99,6 +101,10 @@ struct RootTabView: View {
                 .tag(4)
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: Binding(
+            get: { !hasShownOnboarding },
+            set: { if !$0 { hasShownOnboarding = true } }
+        )) { GuidedTour() }
         .onChange(of: economy.tabRequest) { _, tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.
             guard let tab else { return }
