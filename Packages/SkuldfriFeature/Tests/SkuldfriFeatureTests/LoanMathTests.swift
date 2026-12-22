@@ -14,6 +14,11 @@ final class LoanMathTests: XCTestCase {
         loan.years = 25
         loan.startYear = 2024
         loan.annuitet = annuitet
+        // Setting size >= 1M triggers the Swedish minimum-term rule in the
+        // size didSet (years = 40, 15 % down payment). Undo it explicitly so
+        // these tests exercise a plain 1M / 25-year loan with no down payment.
+        loan.includeDownPayment = false
+        loan.downPayment = 0
         return loan
     }
 
