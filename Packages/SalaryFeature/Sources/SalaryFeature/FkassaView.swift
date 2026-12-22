@@ -42,6 +42,10 @@ public struct FkassaView: View {
     // Beräkningsstatus
     @State private var isCalculating = false
     @State private var isCalculated = false
+    /// Fingerprint of the inputs the shown result was computed from.
+    /// When it differs from `currentFingerprint` the result is stale —
+    /// either a recalculation is in flight or the last one failed.
+    @State private var calculatedFingerprint: String = ""
     /// Debounced auto-calculation task (the API calls are network-bound).
     @State private var calcTask: Task<Void, Never>?
     @State private var showError = false
@@ -72,6 +76,12 @@ public struct FkassaView: View {
 
     private var currentFingerprint: String {
         "\(memberSalary)|\(settings.kommun)|\(settings.kyrka)|\(settings.kolumn)|\(settings.år)|\(settings.fack)|\(daysPerWeek)|\(uttag)"
+    }
+
+    /// True when the displayed result was computed from different inputs
+    /// than the ones currently shown (recalculation pending or failed).
+    private var isStale: Bool {
+        isCalculated && calculatedFingerprint != currentFingerprint
     }
 
 
@@ -242,6 +252,14 @@ public struct FkassaView: View {
     
     private var results: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if isStale {
+                Label(EconomyLocale.isSwedish
+                       ? (isCalculating ? "Uppdaterar resultatet…" : "Resultatet är inte uppdaterat — kunde inte beräkna med nya värden")
+                       : (isCalculating ? "Updating the result…" : "The result is out of date — could not recalculate with the new values"),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
             // Högsta möjliga månad – tydligt märkt
             VStack(alignment: .leading, spacing: 2) {
                 Text(EconomyLocale.isSwedish ? "Max per månad" : "Max per month")
@@ -382,9 +400,11 @@ public struct FkassaView: View {
     /// Auto-calculate (debounced) whenever the inputs or the calendar plan
     /// change. Only runs when the basis is usable, so typing a salary or
     /// tapping days never errors — the result just appears when ready.
+    /// Runs even while a calculation is in flight: the in-flight call
+    /// re-schedules once it finishes if the inputs moved under it.
     private func scheduleAutoCalculate() {
         calcTask?.cancel()
-        guard basisIsOK, !isCalculating else { return }
+        guard basisIsOK else { return }
         calcTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
             guard !Task.isCancelled else { return }
@@ -410,6 +430,7 @@ public struct FkassaView: View {
         }
         
         isCalculating = true
+        let fingerprintAtStart = currentFingerprint
         
         Task {
             do {
@@ -424,6 +445,7 @@ public struct FkassaView: View {
                 self.dagslön = dagslönRate
                 self.lastTaxRate = effectiveRate / 100
                 self.isCalculated = true
+                self.calculatedFingerprint = fingerprintAtStart
                 // Share the computed monthly parental benefit with the other tabs.
                 // Upsert by member: calculating for one parent must not wipe
                 // the other parent's benefit. Without a selected member there
@@ -442,6 +464,11 @@ public struct FkassaView: View {
                 self.showError = true
             }
             self.isCalculating = false
+            // Inputs changed while this call was in flight: run again so the
+            // shown result never stays stale just because of timing.
+            if self.currentFingerprint != fingerprintAtStart, self.basisIsOK {
+                self.scheduleAutoCalculate()
+            }
         }
     }
     
@@ -451,6 +478,7 @@ public struct FkassaView: View {
         dagslön = 0
         isCalculating = false
         isCalculated = false
+        calculatedFingerprint = ""
         planRevision += 1
         setPlannedDays("")
         // Reset only the selected person's benefit; other people's plans
