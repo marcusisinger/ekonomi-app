@@ -194,7 +194,7 @@ struct PlanningCalendar: View {
                     .background(GeometryReader { geo in
                         Color.clear.preference(
                             key: CellFrameKey.self,
-                            value: CellFrame(date: date, frame: geo.frame(in: .named("calendarGrid")))
+                            value: [CellFrame(date: date, frame: geo.frame(in: .named("calendarGrid")))]
                         )
                     })
             } else {
