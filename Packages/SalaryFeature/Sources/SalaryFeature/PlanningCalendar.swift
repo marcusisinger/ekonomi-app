@@ -32,37 +32,35 @@ struct PlanningCalendar: View {
     }
 
     /// Non-mutating writer (a computed-property setter would require
-    /// `mutating` at every call site in this struct).
+    /// `mutating` at every call site in this struct). Bumping
+    /// `planRevision` forces the grid to redraw from storage after a tap,
+    /// instead of relying on an incidental parent re-render.
     private func setPlannedDays(_ value: String) {
         UserDefaults.standard.set(value, forKey: plannedDaysKey)
+        planRevision += 1
     }
-    
+
     @State private var selectedDate: Date = Date()
     @State private var weekdayPattern: Set<Int> = [] // kalender-veckodagar: 1=sön ... 7=lör
     @State private var blockedTaps = 0 // ökar när budgeten stoppar ett tryck (haptisk feedback)
+    @State private var planRevision = 0
+    /// Frames of day cells in the `calendarGrid` coordinate space, so a
+    /// drag can find the day under the finger.
+    @State private var cellFrames: [Date: CGRect] = [:]
+    /// Last day painted by the current press-and-drag, to avoid cycling
+    /// the same day repeatedly while the finger lingers on it.
+    @State private var dragPaintedDate: Date?
     
     private let budget = 195
     
     var body: some View {
+        // Read the revision so plan writes re-render the grid.
+        _ = planRevision
         let byDate = planByDate
         VStack(spacing: 16) {
             calendarHeader
-            // Swipeable months: one page per month, selection bound to
-            // selectedDate (the chevrons in the header move the same value).
-            TabView(selection: Binding(
-                get: { monthIndex(for: selectedDate) },
-                set: { if let month = monthDate(at: $0) { selectedDate = month } }
-            )) {
-                ForEach(0..<monthCount, id: \.self) { index in
-                    if let month = monthDate(at: index) {
-                        calendarGrid(for: month, byDate: byDate)
-                            .tag(index)
-                            .padding(.vertical, 2)
-                    }
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 268)
+            monthStrip
+            calendarGrid(for: displayedMonth, byDate: byDate)
             quickFill
             summary(byDate: byDate)
             legend
@@ -80,13 +78,21 @@ struct PlanningCalendar: View {
             
             Spacer()
             
-            Button(action: { shiftMonth(by: -1) }) {
+            Button(action: {
+                if let newDate = calendar.date(byAdding: .month, value: -1, to: selectedDate) {
+                    withAnimation { selectedDate = newDate }
+                }
+            }) {
                 Image(systemName: "chevron.left")
                     .font(.headline)
                     .padding(8)
             }
-            
-            Button(action: { shiftMonth(by: 1) }) {
+
+            Button(action: {
+                if let newDate = calendar.date(byAdding: .month, value: 1, to: selectedDate) {
+                    withAnimation { selectedDate = newDate }
+                }
+            }) {
                 Image(systemName: "chevron.right")
                     .font(.headline)
                     .padding(8)
@@ -94,11 +100,47 @@ struct PlanningCalendar: View {
         }
     }
     
+    /// Tiny tappable month strip under the header: the previous month,
+    /// the current one, and the next two. It follows the displayed month.
+    private var monthStrip: some View {
+        HStack(spacing: 8) {
+            ForEach([-1, 0, 1, 2], id: \.self) { offset in
+                if let date = calendar.date(byAdding: .month, value: offset, to: displayedMonth) {
+                    let isCurrent = offset == 0
+                    Button(action: {
+                        withAnimation { selectedDate = date }
+                    }) {
+                        Text(monthChipLabel(for: date))
+                            .font(.caption)
+                            .bold()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 14)
+                                .fill(isCurrent ? Color.accentColor : Color(.systemGray5)))
+                            .foregroundStyle(isCurrent ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func monthChipLabel(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM"
+        formatter.locale = Locale.autoupdatingCurrent
+        let name = formatter.string(from: date).capitalized
+        // Disambiguate when the strip crosses a year boundary.
+        return calendar.component(.year, from: date) == calendar.component(.year, from: displayedMonth)
+            ? name
+            : "\(name) '\(String(calendar.component(.year, from: date)).suffix(2))"
+    }
+
     // MARK: - Grid
-    
+
     private func calendarGrid(for month: Date, byDate: [Date: Int]) -> some View {
         let weeks = calendarWeeks(for: month)
-        return VStack(spacing: 6) {
+        let grid = VStack(spacing: 6) {
             // Weekday headers
             HStack(spacing: 6) {
                 // Index som ID – tecknen har dubletter (T och S) och får ej användas som ID
@@ -109,7 +151,7 @@ struct PlanningCalendar: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            
+
             // Days – en rad per vecka
             ForEach(weeks.indices, id: \.self) { weekIndex in
                 HStack(spacing: 6) {
@@ -119,6 +161,17 @@ struct PlanningCalendar: View {
                 }
             }
         }
+        return grid
+            .coordinateSpace(name: "calendarGrid")
+            // Press and drag, like selecting photos: the first day cycles
+            // on touch-down, and every new day the finger passes over
+            // cycles once. A plain tap is just a drag that never moves.
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("calendarGrid"))
+                .onChanged { value in paintDate(at: value.location) }
+                .onEnded { _ in dragPaintedDate = nil })
+            .onPreferenceChange(CellFrameKey.self) { frames in
+                cellFrames = Dictionary(frames.map { ($0.date, $0.frame) }, uniquingKeysWith: { _, last in last })
+            }
     }
     
     private func dayCell(for day: Int?, month: Date, byDate: [Date: Int]) -> some View {
@@ -126,27 +179,49 @@ struct PlanningCalendar: View {
             if let day = day {
                 let date = dayDate(day: day, month: month) ?? Date()
                 let coverage = byDate[date]
-                
-                Button(action: {
-                    cycleDay(date: date)
-                }) {
-                    Text("\(day)")
-                        .font(.subheadline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(coverage == nil
-                                      ? Color(.systemGray5)
-                                      : Color.green.opacity(Double(coverage!) / 100))
+
+                Text("\(day)")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(coverage == nil
+                                  ? Color(.systemGray5)
+                                  : Color.green.opacity(Double(coverage!) / 100))
+                    )
+                    .foregroundStyle(coverage == nil || coverage! < 50 ? Color.primary : Color.white)
+                    .contentShape(Rectangle())
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(
+                            key: CellFrameKey.self,
+                            value: CellFrame(date: date, frame: geo.frame(in: .named("calendarGrid")))
                         )
-                        .foregroundStyle(coverage == nil || coverage! < 50 ? Color.primary : Color.white)
-                }
-                .buttonStyle(.plain)
+                    })
             } else {
                 Text("")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
+    }
+
+    private struct CellFrame: Equatable {
+        let date: Date
+        let frame: CGRect
+    }
+
+    private struct CellFrameKey: PreferenceKey {
+        static var defaultValue: [CellFrame] = []
+        static func reduce(value: inout [CellFrame], nextValue: () -> [CellFrame]) {
+            value.append(contentsOf: nextValue())
+        }
+    }
+
+    /// Cycles the day under `location`, if it is a new day for this press.
+    private func paintDate(at location: CGPoint) {
+        guard let date = cellFrames.first(where: { $0.value.contains(location) })?.key,
+              date != dragPaintedDate else { return }
+        dragPaintedDate = date
+        cycleDay(date: date)
     }
     
     // MARK: - Snabbfyll
@@ -285,7 +360,7 @@ struct PlanningCalendar: View {
                     }
                 }
             }
-            Text(EconomyLocale.isSwedish ? "Tryck flera gånger på en dag för att ändra" : "Tap a day several times to change it")
+            Text(EconomyLocale.isSwedish ? "Tryck eller dra över dagar för att ändra" : "Tap or drag over days to change them")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -401,33 +476,7 @@ struct PlanningCalendar: View {
         calendar.date(byAdding: .day, value: day - 1, to: month)
     }
 
-    // MARK: - Månadsfönster för swipe
 
-    /// How far back / ahead the swipeable window reaches from the current month.
-    private static let monthsBack = 12
-    private static let monthsAhead = 24
-
-    private var firstMonth: Date {
-        calendar.date(from: calendar.dateComponents([.year, .month], from: Date()))
-            .flatMap { calendar.date(byAdding: .month, value: -Self.monthsBack, to: $0) } ?? Date()
-    }
-
-    private var monthCount: Int { Self.monthsBack + Self.monthsAhead + 1 }
-
-    private func monthDate(at index: Int) -> Date? {
-        calendar.date(byAdding: .month, value: index, to: firstMonth)
-    }
-
-    private func monthIndex(for date: Date) -> Int {
-        let diff = calendar.dateComponents([.month], from: firstMonth, to: date).month ?? 0
-        return min(max(diff, 0), monthCount - 1)
-    }
-
-    private func shiftMonth(by delta: Int) {
-        let next = monthIndex(for: selectedDate) + delta
-        guard next >= 0, next < monthCount, let month = monthDate(at: next) else { return }
-        withAnimation { selectedDate = month }
-    }
     
     private func kr(_ amount: Int) -> String {
         formatter.string(from: NSNumber(value: amount)) ?? "0"
