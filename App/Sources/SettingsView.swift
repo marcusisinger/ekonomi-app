@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var newMemberName = ""
     @State private var newHouseholdName = ""
+    @State private var copyCurrentDataToNewHousehold = false
     @State private var showDeleteHouseholdConfirmation = false
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
@@ -68,6 +69,7 @@ struct SettingsView: View {
                     Button(EconomyLocale.isSwedish ? "Lägg till" : "Add", action: addHousehold)
                         .disabled(newHouseholdName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                Toggle(EconomyLocale.isSwedish ? "Kopiera budget och lån från nuvarande hushåll" : "Copy budget and loans from the current household", isOn: $copyCurrentDataToNewHousehold)
                 Button(EconomyLocale.isSwedish ? "Ta bort hushåll" : "Delete household", role: .destructive) {
                     showDeleteHouseholdConfirmation = true
                 }
@@ -76,6 +78,7 @@ struct SettingsView: View {
                                     isPresented: $showDeleteHouseholdConfirmation, titleVisibility: .visible) {
                     Button(EconomyLocale.isSwedish ? "Ta bort" : "Delete", role: .destructive) {
                         if let id = householdStore.selectedHouseholdID {
+                            HouseholdDataFiles.deleteHouseholdData(householdID: id, in: HouseholdDataFiles.documentDirectory)
                             householdStore.removeHousehold(id: id)
                         }
                     }
@@ -110,8 +113,8 @@ struct SettingsView: View {
                 Text(EconomyLocale.isSwedish ? "Hushåll" : "Household")
             } footer: {
                 Text(EconomyLocale.isSwedish
-                     ? "Välj hushåll för att se dess medlemmar. Medlemmarna används i Lön och Föräldrapenning, så belopp kan länkas till en person. Sparas på enheten."
-                     : "Choose a household to see its members. Members are used in Salary and Parental Leave, so amounts can be linked to a person. Stored on the device.")
+                     ? "Välj hushåll för att byta budget och lån — varje hushåll har egna. Medlemmarna används i Lön och Föräldrapenning. Skapa ett nytt hushåll och kopiera nuvarande för att testa scenarier utan att ändra dina riktiga siffror. Sparas på enheten."
+                     : "Choose a household to switch its budget and loans — each household has its own. Members are used in Salary and Parental Leave. Create a new household and copy the current one to try scenarios without changing your real numbers. Stored on the device.")
             }
 
             Section(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax") {
@@ -210,7 +213,14 @@ struct SettingsView: View {
             showPaywall = true
             return
         }
-        householdStore.addHousehold(named: name)
+        // Copy before adding: addHousehold selects the new one, so the
+        // current household id must be captured first.
+        let sourceID = householdStore.selectedHouseholdID
+        let copy = copyCurrentDataToNewHousehold && sourceID != nil
+        let household = householdStore.addHousehold(named: name)
+        if copy, let sourceID {
+            HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
+        }
         newHouseholdName = ""
     }
 

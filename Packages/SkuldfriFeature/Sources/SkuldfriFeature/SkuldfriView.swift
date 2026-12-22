@@ -9,6 +9,7 @@ public struct SkuldfriView: View {
 
     @StateObject private var loanData = LoanData()
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var householdStore = HouseholdStore.shared
 
     public init() {}
 
@@ -31,10 +32,10 @@ public struct SkuldfriView: View {
         )
 
         LoanList(loanData: loanData, economy: economy)
-            .task {
-                loanData.load()
-                publishLoanTotals()
-            }
+            .task { loadLoans() }
+            // Loans are stored per household; switching households reloads
+            // the new household's loans and republishes their totals.
+            .onChange(of: householdStore.selectedHouseholdID) { loadLoans() }
             .sheet(isPresented: displayFirstSheetBinding) {
                 OnboardingView(model: OnboardingViewModel(type: .start), dismissal: displayFirstSheetBinding)
                     .onDisappear {
@@ -45,6 +46,11 @@ public struct SkuldfriView: View {
                 loanData.save()
                 publishLoanTotals()
             }
+    }
+
+    private func loadLoans() {
+        loanData.load(householdID: householdStore.selectedHouseholdID)
+        publishLoanTotals()
     }
 
     /// Publishes the current monthly payment and remaining debt to the shared store.

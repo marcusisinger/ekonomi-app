@@ -83,16 +83,23 @@ class LoanData: ObservableObject {
         )
     }
 
-    // Keep for backwards comp, load previous data
-    private static func getFileURL() throws -> URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("loans.data")
+    /// The household this store currently holds, set by `load(householdID:)`. `save()` writes back to the same household's file.
+    private var householdID: UUID?
+
+    private static func fileURL(householdID: UUID?) -> URL {
+        HouseholdDataFiles.url(in: HouseholdDataFiles.documentDirectory, kind: .loans, householdID: householdID)
     }
-    
-    func load() {
+
+    /// Loads the loans for one household. On first load after the
+    /// household-partitioning upgrade the legacy global `loans.data` is
+    /// claimed by this household (see HouseholdDataFiles).
+    func load(householdID: UUID? = nil) {
+        self.householdID = householdID
+        if let householdID {
+            HouseholdDataFiles.migrateLegacyIfNeeded(kind: .loans, householdID: householdID, in: HouseholdDataFiles.documentDirectory)
+        }
         do {
-            let fileURL = try LoanData.getFileURL()
-            let data = try Data(contentsOf: fileURL)
+            let data = try Data(contentsOf: LoanData.fileURL(householdID: householdID))
             let loans = try JSONDecoder().decode([Loan].self, from: data)
             print("Loans loaded: \(loans.count)")
             self.loans = loans
@@ -100,12 +107,11 @@ class LoanData: ObservableObject {
             print("Failed to load from file.")
         }
     }
-    
+
     func save() {
         do {
-            let fileURL = try LoanData.getFileURL()
             let data = try JSONEncoder().encode(loans) // TODO change
-            try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+            try data.write(to: LoanData.fileURL(householdID: householdID), options: [.atomic, .completeFileProtection])
             print("Loans saved")
         } catch {
             print("Unable to save loans")

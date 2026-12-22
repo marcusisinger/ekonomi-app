@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import EconomyKit
 
 /// Observable store for budget categories, ported from budget-app's CategoryData.
 final class CategoryData: ObservableObject {
@@ -90,15 +91,23 @@ final class CategoryData: ObservableObject {
         )
     }
 
-    private static func getCategoriesFileURL() throws -> URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("categories.data")
+    /// The household this store currently holds, set by `load(householdID:)`. `save()` writes back to the same household's file.
+    private var householdID: UUID?
+
+    private static func fileURL(householdID: UUID?) -> URL {
+        HouseholdDataFiles.url(in: HouseholdDataFiles.documentDirectory, kind: .categories, householdID: householdID)
     }
 
-    func load() {
+    /// Loads the categories for one household. On first load after the
+    /// household-partitioning upgrade the legacy global `categories.data`
+    /// is claimed by this household (see HouseholdDataFiles).
+    func load(householdID: UUID? = nil) {
+        self.householdID = householdID
+        if let householdID {
+            HouseholdDataFiles.migrateLegacyIfNeeded(kind: .categories, householdID: householdID, in: HouseholdDataFiles.documentDirectory)
+        }
         do {
-            let fileURL = try CategoryData.getCategoriesFileURL()
-            let data = try Data(contentsOf: fileURL)
+            let data = try Data(contentsOf: CategoryData.fileURL(householdID: householdID))
             categories = try JSONDecoder().decode([Category].self, from: data)
             print("Categories loaded: \(categories.count)")
         } catch {
@@ -108,9 +117,8 @@ final class CategoryData: ObservableObject {
 
     func save() {
         do {
-            let fileURL = try CategoryData.getCategoriesFileURL()
             let data = try JSONEncoder().encode(categories)
-            try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+            try data.write(to: CategoryData.fileURL(householdID: householdID), options: [.atomic, .completeFileProtection])
             print("Categories saved")
         } catch {
             print("Unable to save")

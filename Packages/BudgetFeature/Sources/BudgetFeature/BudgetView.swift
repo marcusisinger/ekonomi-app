@@ -12,26 +12,18 @@ enum Selection: Hashable {
 public struct BudgetView: View {
     @StateObject private var categoryData = CategoryData()
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var householdStore = HouseholdStore.shared
     @State private var didAddDemoRows = false
 
     public init() {}
 
     public var body: some View {
         CategoryList(categoryData: categoryData, economy: economy)
-            .task {
-                categoryData.load()
-                // Freeze any pre-existing live salary link (see decouplingSalaryRows).
-                let decoupled = decouplingSalaryRows(categoryData.categories)
-                if decoupled != categoryData.categories { categoryData.categories = decoupled }
-                // Split old "Nettolön — Marcus" snapshot rows into type + person.
-                let normalized = normalizingSnapshotRows(categoryData.categories)
-                if normalized != categoryData.categories { categoryData.categories = normalized }
-                addDemoRowsIfNeeded()
-                consumeIncomeSnapshots()
-                let suppressed = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
-                if suppressed != categoryData.categories { categoryData.categories = suppressed }
-                publishBalance()
-            }
+            .task { loadCategories(firstLoad: true) }
+            // Budget is stored per household; switching households reloads
+            // the new household's categories (income snapshots only apply on
+            // first load, so a pending snapshot never lands in the wrong one).
+            .onChange(of: householdStore.selectedHouseholdID) { loadCategories(firstLoad: false) }
             .onChange(of: categoryData.categories) {
                 // Adding/removing a parental-leave link must pause/unpause
                 // the person's salary right away, not only on relaunch or
@@ -52,6 +44,26 @@ public struct BudgetView: View {
                     categoryData.categories = updated
                 }
             }
+    }
+
+    /// Loads the selected household's categories and republish the balance.
+    /// The one-time transforms (decoupling, snapshot normalization) run on
+    /// every load; demo rows and pending income snapshots only on first load.
+    private func loadCategories(firstLoad: Bool) {
+        categoryData.load(householdID: householdStore.selectedHouseholdID)
+        // Freeze any pre-existing live salary link (see decouplingSalaryRows).
+        let decoupled = decouplingSalaryRows(categoryData.categories)
+        if decoupled != categoryData.categories { categoryData.categories = decoupled }
+        // Split old "Nettolön — Marcus" snapshot rows into type + person.
+        let normalized = normalizingSnapshotRows(categoryData.categories)
+        if normalized != categoryData.categories { categoryData.categories = normalized }
+        if firstLoad {
+            addDemoRowsIfNeeded()
+            consumeIncomeSnapshots()
+        }
+        let suppressed = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
+        if suppressed != categoryData.categories { categoryData.categories = suppressed }
+        publishBalance()
     }
 
     /// Turn queued Lön-tab snapshots into manual (decoupled) income rows,
