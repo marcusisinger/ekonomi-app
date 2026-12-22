@@ -55,9 +55,11 @@ public struct SurplusBanner: View {
                 .font(.title3)
                 .foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Överskott \(suggestion.amount) kr")
+                Text(EconomyLocale.isSwedish
+                     ? "Överskott \(suggestion.amount) kr"
+                     : "Surplus \(suggestion.amount) kr")
                     .font(.subheadline.weight(.semibold))
-                Text("Tänk på extra amortering")
+                Text(EconomyLocale.isSwedish ? "Tänk på extra amortering" : "Consider extra mortgage payments")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

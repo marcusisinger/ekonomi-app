@@ -60,10 +60,12 @@ struct SalaryInput2 : View {
             HStack {
                 if let kolumner = skattekolumner {
                     let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
-                    Text("\(settings.kommun), tabell \(tabellnrText)").bold()
+                    Text(EconomyLocale.isSwedish
+                         ? "\(settings.kommun), tabell \(tabellnrText)"
+                         : "\(settings.kommun), table \(tabellnrText)").bold()
                 }
                 else {
-                    Text("Välj kommun i Inställningar")
+                    Text(EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings")
                 }
             }
             .padding(.horizontal)
@@ -81,7 +83,7 @@ struct SalaryInput2 : View {
 
             HStack {
                 VStack {
-                    Text("Månadslön")
+                    Text(EconomyLocale.isSwedish ? "Månadslön" : "Monthly salary")
                     // One line only: flexible width + shrink instead of
                     // wrapping "196 500 kr" across two lines.
                     Text(memberSalary == 0 ? "–" : "\(kr(roundedSalary)) kr").bold().font(.title)
@@ -91,7 +93,7 @@ struct SalaryInput2 : View {
                 if let _ = skattekolumner {
                     
                     VStack {
-                        Text("Efter skatt")
+                        Text(EconomyLocale.isSwedish ? "Efter skatt" : "After tax")
                         Text("\(kr(roundedSalary - skatt)) kr").bold().font(.title)
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }.frame(maxWidth: .infinity).padding(.leading, 10)
@@ -131,6 +133,15 @@ struct SalaryInput2 : View {
             .buttonStyle(.bordered)
             .disabled(skattekolumner == nil || memberSalary <= 0)
             .padding(.bottom, 12)
+
+            // What these numbers are based on, and where to change it.
+            Text(EconomyLocale.isSwedish
+                 ? "Beräknat med \(settings.kommun.isEmpty ? "ingen kommun" : settings.kommun), kolumn \(settings.kolumn), år \(settings.år) och \(settings.kyrka ? "med" : "utan") kyrkoavgift. Skattesatser hämtas från Skatteverkets offentliga API. Ändra i Inställningar."
+                 : "Calculated using \(settings.kommun.isEmpty ? "no municipality" : settings.kommun), column \(settings.kolumn), year \(settings.år) and \(settings.kyrka ? "with" : "without") church tax. Tax rates are fetched from Skatteverket's public API. Change them in Settings.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal)
         }
     }
 }

@@ -159,13 +159,15 @@ struct BalanceRow: View {
                         Text("\(EconomyLocale.kr(balance.absolute)) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
-                        Text(balance.absolute < 0 ? "Underskott" : "Överskott")
+                        Text(balance.absolute < 0
+                             ? (EconomyLocale.isSwedish ? "Underskott" : "Deficit")
+                             : (EconomyLocale.isSwedish ? "Överskott" : "Surplus"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     ProgressView(
-                        value: Double(balance.absolute),
-                        total: Double(balance.income)).padding(.vertical, 3)
+                        value: balance.income > 0 ? max(0, Double(balance.absolute)) : 0,
+                        total: max(1, Double(balance.income))).padding(.vertical, 3)
                     .progressViewStyle(.linear)
                     .tint(meterColor)
                 }
