@@ -2,11 +2,11 @@ import XCTest
 @testable import BudgetFeature
 
 final class CategoryDataMoveTests: XCTestCase {
-    private func makeStore() -> (CategoryData, Category, Category, Subcategory) {
+    private func makeStore() -> (CategoryData, BudgetFeature.Category, BudgetFeature.Category, BudgetFeature.Subcategory) {
         let store = CategoryData()
-        let row = Subcategory(name: "El", value: 1500, paused: true)
-        let source = Category(title: "Hem", subcategories: [row, Subcategory(name: "Ränta", value: 3000)], categoryType: .expense)
-        let destination = Category(title: "Övrigt", subcategories: [Subcategory(name: "Fritid", value: 500)], categoryType: .expense)
+        let row = BudgetFeature.Subcategory(name: "El", value: 1500, paused: true)
+        let source = BudgetFeature.Category(title: "Hem", subcategories: [row, BudgetFeature.Subcategory(name: "Ränta", value: 3000)], categoryType: .expense)
+        let destination = BudgetFeature.Category(title: "Övrigt", subcategories: [BudgetFeature.Subcategory(name: "Fritid", value: 500)], categoryType: .expense)
         store.categories = [source, destination]
         return (store, source, destination, row)
     }
@@ -28,8 +28,8 @@ final class CategoryDataMoveTests: XCTestCase {
 
     func testMoveMissingRowOrCategoryIsNoOp() {
         let (store, source, destination, _) = makeStore()
-        store.moveSubcategory(Subcategory(name: "Ghost", value: 1), from: source.id, to: destination.id)
-        store.moveSubcategory(Subcategory(name: "Ghost", value: 1), from: UUID(), to: destination.id)
+        store.moveSubcategory(BudgetFeature.Subcategory(name: "Ghost", value: 1), from: source.id, to: destination.id)
+        store.moveSubcategory(BudgetFeature.Subcategory(name: "Ghost", value: 1), from: UUID(), to: destination.id)
         XCTAssertEqual(store.categories.first(where: { $0.id == source.id })?.subcategories.count, 2)
         XCTAssertEqual(store.categories.first(where: { $0.id == destination.id })?.subcategories.count, 1)
     }
