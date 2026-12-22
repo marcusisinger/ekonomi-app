@@ -54,13 +54,12 @@ struct PlanningCalendar: View {
     private let budget = 195
     
     var body: some View {
-        // Read the revision so plan writes re-render the grid.
-        _ = planRevision
         let byDate = planByDate
         VStack(spacing: 16) {
             calendarHeader
             monthStrip
-            calendarGrid(for: displayedMonth, byDate: byDate)
+            // Passing planRevision here makes plan writes re-render the grid.
+            calendarGrid(for: displayedMonth, byDate: byDate, revision: planRevision)
             quickFill
             summary(byDate: byDate)
             legend
@@ -138,7 +137,8 @@ struct PlanningCalendar: View {
 
     // MARK: - Grid
 
-    private func calendarGrid(for month: Date, byDate: [Date: Int]) -> some View {
+    private func calendarGrid(for month: Date, byDate: [Date: Int], revision: Int) -> some View {
+        _ = revision
         let weeks = calendarWeeks(for: month)
         let grid = VStack(spacing: 6) {
             // Weekday headers
