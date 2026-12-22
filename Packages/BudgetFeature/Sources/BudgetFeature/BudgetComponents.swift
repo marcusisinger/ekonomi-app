@@ -83,10 +83,18 @@ extension Color {
 /// as the Balans section, presented as this month's expected income,
 /// expenses and leftover, with a day-of-month progress bar. Projections
 /// only — the budget holds monthly estimates, not actuals.
-struct CurrentMonthCard: View {
-    let balance: Balance
-    let progress: MonthProgress
-    let monthTitle: String
+/// The current-month projection card. Lives on the Hem (landing) tab;
+/// Budget publishes the underlying totals to the shared store.
+public struct CurrentMonthCard: View {
+    public let balance: Balance
+    public let progress: MonthProgress
+    public let monthTitle: String
+
+    public init(balance: Balance, progress: MonthProgress, monthTitle: String) {
+        self.balance = balance
+        self.progress = progress
+        self.monthTitle = monthTitle
+    }
 
     private var swedish: Bool { EconomyLocale.isSwedish }
 

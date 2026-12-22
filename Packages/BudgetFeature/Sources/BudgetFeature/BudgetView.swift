@@ -77,7 +77,12 @@ public struct BudgetView: View {
     }
 
     private func publishBalance() {
-        EconomyStore.shared.update { $0.budgetBalance = categoryData.getBalance().absolute }
+        let balance = categoryData.getBalance()
+        EconomyStore.shared.update {
+            $0.budgetBalance = balance.absolute
+            $0.budgetIncome = balance.income
+            $0.budgetExpenses = balance.expenses
+        }
     }
 
     /// Screenshot/UI-test hook (`-EkSeed`): add one linked income and one linked
@@ -118,16 +123,6 @@ struct CategoryList: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $newSelection) {
-                Section(content: {
-                    CurrentMonthCard(balance: categoryData.getBalance(),
-                                     progress: monthProgress(),
-                                     monthTitle: monthTitle)
-                }, header: {
-                    Text(EconomyLocale.isSwedish ? "Den här månaden" : "This month").font(.callout)
-                        .foregroundColor(.secondary)
-                        .fontWeight(.bold)
-                })
-
                 Section(content: {
                     BalanceRow(balance: categoryData.getBalance())
                         .tag(Selection.balance(id: categoryData.getBalance().id))
@@ -269,13 +264,6 @@ struct CategoryList: View {
                 Text(EconomyLocale.isSwedish ? "Välj en kategori" : "Choose a category")
             }
         }.navigationSplitViewStyle(.balanced)
-    }
-
-    private var monthTitle: String {
-        let f = DateFormatter()
-        f.locale = EconomyLocale.isSwedish ? Locale(identifier: "sv_SE") : Locale(identifier: "en_US")
-        f.dateFormat = "MMMM yyyy"
-        return f.string(from: Date())
     }
 
     private var householdTitle: String {

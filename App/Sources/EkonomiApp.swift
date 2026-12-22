@@ -1,4 +1,5 @@
 import SwiftUI
+import OverviewFeature
 import SalaryFeature
 import BudgetFeature
 import SkuldfriFeature
@@ -13,8 +14,9 @@ struct EkonomiApp: App {
     }
 }
 
-/// The consolidated household-economy app: Lön (salary/parental-benefit
-/// calculator), Budget, Skuldfri (debt payoff), plus a Settings tab.
+/// The consolidated household-economy app: Hem (household overview),
+/// Lön (salary/parental-benefit calculator), Budget, Skuldfri (debt payoff),
+/// plus a Settings tab.
 struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
@@ -65,12 +67,12 @@ struct RootTabView: View {
         }
     }
 
-    /// Launch argument `-EkTab N` preselects a tab (0=Inkomst, 1=Budget, 2=Lån, 3=Inställningar).
+    /// Launch argument `-EkTab N` preselects a tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
     /// Used for screenshots/UI tests; harmless in normal use.
     @State private var selection: Int = {
         if let i = CommandLine.arguments.firstIndex(of: "-EkTab"),
            i + 1 < CommandLine.arguments.count,
-           let n = Int(CommandLine.arguments[i + 1]), (0...3).contains(n) {
+           let n = Int(CommandLine.arguments[i + 1]), (0...4).contains(n) {
             return n
         }
         return 0
@@ -80,18 +82,21 @@ struct RootTabView: View {
 
     var body: some View {
         TabView(selection: $selection) {
+            OverviewView()
+                .tabItem { Label(EconomyLocale.isSwedish ? "Hem" : "Home", systemImage: "house") }
+                .tag(0)
             IncomeView()
                 .tabItem { Label(EconomyLocale.isSwedish ? "Inkomst" : "Income", systemImage: "banknote") }
-                .tag(0)
+                .tag(1)
             BudgetView()
                 .tabItem { Label(EconomyLocale.isSwedish ? "Budget" : "Budget", systemImage: "chart.pie") }
-                .tag(1)
+                .tag(2)
             SkuldfriView()
                 .tabItem { Label(EconomyLocale.isSwedish ? "Lån" : "Loans", systemImage: "checkmark.seal") }
-                .tag(2)
+                .tag(3)
             NavigationStack { SettingsView() }
                 .tabItem { Label(EconomyLocale.isSwedish ? "Inställningar" : "Settings", systemImage: "gearshape") }
-                .tag(3)
+                .tag(4)
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .onChange(of: economy.tabRequest) { _, tab in

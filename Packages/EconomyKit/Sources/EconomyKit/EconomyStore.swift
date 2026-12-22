@@ -16,12 +16,14 @@ public enum BudgetRowPart: String, Codable, Hashable, Sendable {
     case mortgage
 }
 
-/// App tabs, matching the RootTabView selection indices (0 = Inkomst, 1 = Budget, 2 = Lån).
-/// Inkomst covers both net salary and parental leave (one persisted switch).
+/// App tabs, matching the RootTabView selection indices (0 = Hem, 1 = Inkomst,
+/// 2 = Budget, 3 = Lån). Inkomst covers both net salary and parental leave
+/// (one persisted switch).
 public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
-    case salary = 0
-    case budget = 1
-    case skuldfri = 2
+    case overview = 0
+    case salary = 1
+    case budget = 2
+    case skuldfri = 3
 }
 
 /// The cross-feature snapshot published by the shared store. All values are optional:
@@ -92,7 +94,13 @@ public struct EconomyValues: Equatable, Sendable {
             : parentalLeaveByPerson.reduce(0) { $0 + $1.monthly }
     }
     /// Budget balance (income minus expenses), from the Budget tab.
+    /// Signed: negative means expenses exceed income.
     public var budgetBalance: Int?
+    /// Monthly income total, from the Budget tab (positive).
+    public var budgetIncome: Int?
+    /// Monthly expenses total, from the Budget tab (negative by convention,
+    /// matching `Balance.expenses`).
+    public var budgetExpenses: Int?
 
     /// A monthly income snapshot added from the Lön tab. Deliberately a plain
     /// value (not a link): the Budget tab turns each snapshot into a manual
@@ -113,7 +121,9 @@ public struct EconomyValues: Equatable, Sendable {
         parentalLeaveMonthly: Int? = nil,
         budgetBalance: Int? = nil,
         loanPayments: [LoanPayment] = [],
-        parentalLeaveByPerson: [PersonBenefit] = []
+        parentalLeaveByPerson: [PersonBenefit] = [],
+        budgetIncome: Int? = nil,
+        budgetExpenses: Int? = nil
     ) {
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
@@ -121,6 +131,8 @@ public struct EconomyValues: Equatable, Sendable {
         self.parentalLeaveMonthly = parentalLeaveMonthly
         self.parentalLeaveByPerson = parentalLeaveByPerson
         self.budgetBalance = budgetBalance
+        self.budgetIncome = budgetIncome
+        self.budgetExpenses = budgetExpenses
     }
 }
 

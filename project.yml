@@ -12,6 +12,8 @@ packages:
     path: Packages/BudgetFeature
   SkuldfriFeature:
     path: Packages/SkuldfriFeature
+  OverviewFeature:
+    path: Packages/OverviewFeature
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -33,6 +35,7 @@ targets:
       - package: SalaryFeature
       - package: BudgetFeature
       - package: SkuldfriFeature
+      - package: OverviewFeature
     info:
       path: App/Info.plist
       properties:
