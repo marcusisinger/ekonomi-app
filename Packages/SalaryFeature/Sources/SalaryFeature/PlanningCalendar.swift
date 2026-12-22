@@ -47,7 +47,22 @@ struct PlanningCalendar: View {
         let byDate = planByDate
         VStack(spacing: 16) {
             calendarHeader
-            calendarGrid(byDate: byDate)
+            // Swipeable months: one page per month, selection bound to
+            // selectedDate (the chevrons in the header move the same value).
+            TabView(selection: Binding(
+                get: { monthIndex(for: selectedDate) },
+                set: { if let month = monthDate(at: $0) { selectedDate = month } }
+            )) {
+                ForEach(0..<monthCount, id: \.self) { index in
+                    if let month = monthDate(at: index) {
+                        calendarGrid(for: month, byDate: byDate)
+                            .tag(index)
+                            .padding(.vertical, 2)
+                    }
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 268)
             quickFill
             summary(byDate: byDate)
             legend
@@ -65,25 +80,13 @@ struct PlanningCalendar: View {
             
             Spacer()
             
-            Button(action: {
-                if let newDate = calendar.date(byAdding: .month, value: -1, to: selectedDate) {
-                    withAnimation {
-                        selectedDate = newDate
-                    }
-                }
-            }) {
+            Button(action: { shiftMonth(by: -1) }) {
                 Image(systemName: "chevron.left")
                     .font(.headline)
                     .padding(8)
             }
             
-            Button(action: {
-                if let newDate = calendar.date(byAdding: .month, value: 1, to: selectedDate) {
-                    withAnimation {
-                        selectedDate = newDate
-                    }
-                }
-            }) {
+            Button(action: { shiftMonth(by: 1) }) {
                 Image(systemName: "chevron.right")
                     .font(.headline)
                     .padding(8)
@@ -93,8 +96,9 @@ struct PlanningCalendar: View {
     
     // MARK: - Grid
     
-    private func calendarGrid(byDate: [Date: Int]) -> some View {
-        VStack(spacing: 6) {
+    private func calendarGrid(for month: Date, byDate: [Date: Int]) -> some View {
+        let weeks = calendarWeeks(for: month)
+        return VStack(spacing: 6) {
             // Weekday headers
             HStack(spacing: 6) {
                 // Index som ID – tecknen har dubletter (T och S) och får ej användas som ID
@@ -107,20 +111,20 @@ struct PlanningCalendar: View {
             }
             
             // Days – en rad per vecka
-            ForEach(calendarWeeks.indices, id: \.self) { weekIndex in
+            ForEach(weeks.indices, id: \.self) { weekIndex in
                 HStack(spacing: 6) {
-                    ForEach(calendarWeeks[weekIndex].indices, id: \.self) { dayIndex in
-                        dayCell(for: calendarWeeks[weekIndex][dayIndex], byDate: byDate)
+                    ForEach(weeks[weekIndex].indices, id: \.self) { dayIndex in
+                        dayCell(for: weeks[weekIndex][dayIndex], month: month, byDate: byDate)
                     }
                 }
             }
         }
     }
     
-    private func dayCell(for day: Int?, byDate: [Date: Int]) -> some View {
+    private func dayCell(for day: Int?, month: Date, byDate: [Date: Int]) -> some View {
         Group {
             if let day = day {
-                let date = dayDate(day: day) ?? Date()
+                let date = dayDate(day: day, month: month) ?? Date()
                 let coverage = byDate[date]
                 
                 Button(action: {
@@ -324,16 +328,16 @@ struct PlanningCalendar: View {
         return formatter.string(from: displayedMonth)
     }
     
-    private var daysInCurrentMonth: [Int?] {
-        guard let range = calendar.range(of: .day, in: .month, for: displayedMonth) else { return [] }
-        let firstWeekday = calendar.component(.weekday, from: displayedMonth)
+    private func daysInCurrentMonth(for month: Date) -> [Int?] {
+        guard let range = calendar.range(of: .day, in: .month, for: month) else { return [] }
+        let firstWeekday = calendar.component(.weekday, from: month)
         let offset = (firstWeekday - 2 + 7) % 7 // ISO: måndag = 1
         return Array(repeating: nil, count: offset) + Array(range)
     }
     
     /// Månadens dagar uppdelade i veckor (7 kolumner per rad)
-    private var calendarWeeks: [[Int?]] {
-        var days = daysInCurrentMonth
+    private func calendarWeeks(for month: Date) -> [[Int?]] {
+        var days = daysInCurrentMonth(for: month)
         while days.count % 7 != 0 {
             days.append(nil)
         }
@@ -393,8 +397,36 @@ struct PlanningCalendar: View {
         setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
-    private func dayDate(day: Int) -> Date? {
-        calendar.date(byAdding: .day, value: day - 1, to: displayedMonth)
+    private func dayDate(day: Int, month: Date) -> Date? {
+        calendar.date(byAdding: .day, value: day - 1, to: month)
+    }
+
+    // MARK: - Månadsfönster för swipe
+
+    /// How far back / ahead the swipeable window reaches from the current month.
+    private static let monthsBack = 12
+    private static let monthsAhead = 24
+
+    private var firstMonth: Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: Date()))
+            .flatMap { calendar.date(byAdding: .month, value: -Self.monthsBack, to: $0) } ?? Date()
+    }
+
+    private var monthCount: Int { Self.monthsBack + Self.monthsAhead + 1 }
+
+    private func monthDate(at index: Int) -> Date? {
+        calendar.date(byAdding: .month, value: index, to: firstMonth)
+    }
+
+    private func monthIndex(for date: Date) -> Int {
+        let diff = calendar.dateComponents([.month], from: firstMonth, to: date).month ?? 0
+        return min(max(diff, 0), monthCount - 1)
+    }
+
+    private func shiftMonth(by delta: Int) {
+        let next = monthIndex(for: selectedDate) + delta
+        guard next >= 0, next < monthCount, let month = monthDate(at: next) else { return }
+        withAnimation { selectedDate = month }
     }
     
     private func kr(_ amount: Int) -> String {
