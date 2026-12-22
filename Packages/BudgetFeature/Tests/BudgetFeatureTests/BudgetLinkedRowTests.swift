@@ -4,7 +4,7 @@ import EconomyKit
 
 final class BudgetLinkedRowTests: XCTestCase {
     func testLinkedCategoryCarriesSourceAndAmount() {
-        let values = EconomyValues(parentalLeaveMonthly: 22_000, loanPaymentMonthly: 14_550)
+        let values = EconomyValues(loanPaymentMonthly: 14_550, parentalLeaveMonthly: 22_000)
         let income: BudgetFeature.Category = linkedCategory(for: BudgetRowSource.parentalLeave, values: values)
         XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave")
         XCTAssertEqual(income.categoryType, .income)
