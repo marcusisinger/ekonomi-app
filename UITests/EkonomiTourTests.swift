@@ -99,6 +99,11 @@ final class EkonomiTourTests: XCTestCase {
     // MARK: - Tour
 
     func testTourAllViews() throws {
+        // 0. Hem (landing tab) — screenshot, then go to Inkomst.
+        snap("00-hem")
+        tapTab("Inkomst", "Income")
+        sleep(1)
+
         // 1. Inkomst — Nettolön
         snap("01-inkomst-nettolon")
         scrollDown()
@@ -176,7 +181,7 @@ final class EkonomiTourTests: XCTestCase {
         snap("18-back-after-settings")
     }
 
-    /// Smoke test: all four tabs switch.
+    /// Smoke test: all five tabs switch.
     /// Opens the seeded Nettolön category and screenshots its Fördelning
     /// donut + legend (rows are read-only linked rows, so amounts must
     /// show grouped, e.g. "39 002 kr").
@@ -197,6 +202,8 @@ final class EkonomiTourTests: XCTestCase {
     }
 
     func testTabsSmoke() throws {
+        snap("smoke-hem")
+        tapTab("Inkomst", "Income")
         snap("smoke-inkomst")
         tapTab("Budget", "Budget")
         snap("smoke-budget")
