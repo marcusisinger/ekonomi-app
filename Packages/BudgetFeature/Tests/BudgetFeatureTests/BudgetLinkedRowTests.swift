@@ -5,13 +5,13 @@ import EconomyKit
 final class BudgetLinkedRowTests: XCTestCase {
     func testLinkedCategoryCarriesSourceAndAmount() {
         let values = EconomyValues(parentalLeaveMonthly: 22_000, loanPaymentMonthly: 14_550)
-        let income = linkedCategory(for: .parentalLeave, values: values)
+        let income: Category = linkedCategory(for: BudgetRowSource.parentalLeave, values: values)
         XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave")
         XCTAssertEqual(income.categoryType, .income)
         XCTAssert(income.source == .parentalLeave)
         XCTAssertEqual(income.sum, 22_000)
 
-        let expense = linkedCategory(for: .loan, values: values)
+        let expense: Category = linkedCategory(for: BudgetRowSource.loan, values: values)
         XCTAssertEqual(expense.title, EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment")
         XCTAssertEqual(expense.categoryType, .expense)
         XCTAssert(expense.source == .loan)
@@ -19,13 +19,13 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testLinkedCategoryWithUnpublishedValueIsZero() {
-        let category = linkedCategory(for: .salary, values: EconomyValues())
+        let category: Category = linkedCategory(for: BudgetRowSource.salary, values: EconomyValues())
         XCTAssertEqual(category.sum, 0)
     }
 
     func testApplyingLinkedValuesUpdatesLinkedRowsOnly() {
         var manual = Category(title: "Livsmedel", subcategories: [Subcategory(name: "Mat", value: 8000)])
-        let linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
+        let linked: Category = linkedCategory(for: BudgetRowSource.parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
         let categories = [manual, linked]
 
         let updated = applyingLinkedValues(categories, to: EconomyValues(parentalLeaveMonthly: 20_000))
@@ -42,7 +42,7 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testLinkedRowSurvivesCodableRoundTrip() throws {
-        let linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
+        let linked: Category = linkedCategory(for: BudgetRowSource.parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
         let data = try JSONEncoder().encode(linked)
         let decodedCategory: BudgetFeature.Category = try JSONDecoder().decode(BudgetFeature.Category.self, from: data)
         XCTAssert(decodedCategory.source == .parentalLeave)
