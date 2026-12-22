@@ -54,6 +54,11 @@ public struct FkassaView: View {
     /// föräldralön. Falls back to 30 % before the first calculation.
     @State private var lastTaxRate: Double = 0.30
     @State private var showResetConfirmation = false
+    /// Bumped by the calendar on every paint so this view re-reads the
+    /// plan from storage (basis text, monthly breakdown). The plan lives
+    /// in UserDefaults, so without this the parent only refreshes on
+    /// incidental state changes — the old Beräkna button used to force it.
+    @State private var planRevision = 0
 
     /// Weeks per month: 365.25 / 12 / 7 ≈ 4.348. One constant everywhere so
     /// the pattern estimate and the "home" estimate cannot drift apart.
@@ -112,6 +117,9 @@ public struct FkassaView: View {
     
     public var body: some View {
         @Bindable var settings = settings
+        // Reading planRevision makes the body re-evaluate when the
+        // calendar paints a day, so `plans` below is never stale.
+        let _ = planRevision
         ScrollView {
                 VStack(spacing: 20) {
                     // Planeringskalender (Pro)
@@ -364,7 +372,9 @@ public struct FkassaView: View {
     
     private var planering: some View {
         // No heading/hint here: the calendar legend explains tapping.
-        PlanningCalendar(dagslön: isCalculated ? dagslön : nil, memberID: selectedMember?.id)
+        PlanningCalendar(dagslön: isCalculated ? dagslön : nil,
+                         memberID: selectedMember?.id,
+                         onPlanChanged: { planRevision += 1 })
     }
     
     // MARK: - Åtgärder
@@ -441,6 +451,7 @@ public struct FkassaView: View {
         dagslön = 0
         isCalculating = false
         isCalculated = false
+        planRevision += 1
         setPlannedDays("")
         // Reset only the selected person's benefit; other people's plans
         // (and benefits) are untouched.

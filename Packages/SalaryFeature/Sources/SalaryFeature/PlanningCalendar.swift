@@ -10,6 +10,10 @@ struct PlanningCalendar: View {
     /// The plan belongs to one household member. Each member gets their own
     /// stored plan; `nil` (previews, no member picked) uses the legacy key.
     var memberID: UUID? = nil
+    /// Called after every plan write so the parent can re-read the plan
+    /// (basis text, monthly breakdown). Without this the parent only
+    /// re-renders on incidental state changes and its view goes stale.
+    var onPlanChanged: (() -> Void)? = nil
 
     private var plannedDaysKey: String {
         memberID.map { "plannedDays.\($0.uuidString)" } ?? "plannedDays"
@@ -38,6 +42,7 @@ struct PlanningCalendar: View {
     private func setPlannedDays(_ value: String) {
         UserDefaults.standard.set(value, forKey: plannedDaysKey)
         planRevision += 1
+        onPlanChanged?()
     }
 
     @State private var selectedDate: Date = Date()
