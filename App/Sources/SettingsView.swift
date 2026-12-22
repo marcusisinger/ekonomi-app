@@ -191,7 +191,6 @@ struct SettingsView: View {
                      ? "Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
                      : "The app fetches tax rates, the base amount and the reference rate from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
             }
-        }
             Section {
                 Button(EconomyLocale.isSwedish ? "Visa introduktionen igen" : "Show the tour again") {
                     UserDefaults.standard.set(false, forKey: "hasShownOnboarding")
