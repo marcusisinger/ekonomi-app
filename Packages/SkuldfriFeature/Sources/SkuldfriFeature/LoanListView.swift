@@ -45,7 +45,7 @@ struct LoanList: View {
             
             List(selection: $newSelection) {
                 Section(content: {
-                    CostRow(cost: loanData.getCost(), year: $year, netSalaryMonthly: economy.values.netSalaryMonthly)
+                    CostRow(cost: loanData.getCost(), year: $year)
                         .tag(Selection.cost(id: loanData.getCost().id))
 
                     if let suggestion = surplusSuggestion(

@@ -27,8 +27,6 @@ public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
 /// The cross-feature snapshot published by the shared store. All values are optional:
 /// a feature only publishes what it has actually computed.
 public struct EconomyValues: Equatable, Sendable {
-    /// Net salary per month (after tax), from the Salary tab.
-    public var netSalaryMonthly: Int?
     /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
     /// link a single named loan instead of the aggregate).
     public struct LoanPayment: Equatable, Sendable, Identifiable {
@@ -110,7 +108,6 @@ public struct EconomyValues: Equatable, Sendable {
     }
 
     public init(
-        netSalaryMonthly: Int? = nil,
         loanPaymentMonthly: Double? = nil,
         remainingDebt: Int? = nil,
         parentalLeaveMonthly: Int? = nil,
@@ -118,7 +115,6 @@ public struct EconomyValues: Equatable, Sendable {
         loanPayments: [LoanPayment] = [],
         parentalLeaveByPerson: [PersonBenefit] = []
     ) {
-        self.netSalaryMonthly = netSalaryMonthly
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
         self.remainingDebt = remainingDebt

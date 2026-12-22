@@ -44,19 +44,6 @@ struct SalaryInput2 : View {
         return skatteverket.getSkatt(lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner)
     }
 
-    /// Publishes the monthly net salary to the shared store (nil when unknown),
-    /// so Budget and Skuldfri can reference it. Does not change this view's behavior.
-    private func publishNetSalary() {
-        guard skattekolumner != nil, memberSalary > 0 else {
-            // In demo mode (-EkSeed) keep the seeded salary when tax tables aren't loaded.
-            if EconomyStore.shared.demoSeeded { return }
-            EconomyStore.shared.update { $0.netSalaryMonthly = nil }
-            return
-        }
-        let net = roundedSalary - skatt
-        EconomyStore.shared.update { $0.netSalaryMonthly = net }
-    }
-    
     // Rulern har ett minimum (10 000) men lönen kan vara 0 (inte angiven).
     // Position 10 000 används då bara för att visa rulern; texten visar "–".
     private var salaryBinding: Binding<Double> {
@@ -121,10 +108,6 @@ struct SalaryInput2 : View {
                 LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black, Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
                               ))
             .padding(10)
-            .onAppear { publishNetSalary() }
-            .onChange(of: roundedSalary) { publishNetSalary() }
-            .onChange(of: skatt) { publishNetSalary() }
-
             // Add this salary as a decoupled household income in Budget:
             // the amount is snapshotted, so the ruler can move freely and
             // another income (e.g. a second earner) can be added next.

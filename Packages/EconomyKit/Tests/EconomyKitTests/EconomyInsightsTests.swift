@@ -4,9 +4,9 @@ import XCTest
 final class EconomyInsightsTests: XCTestCase {
     // MARK: - linkedAmount (store linkage rules)
 
-    func testLinkedAmountSalary() {
-        let values = EconomyValues(netSalaryMonthly: 32_000)
-        XCTAssertEqual(linkedAmount(for: .salary, in: values), 32_000)
+    func testLinkedAmountSalaryIsNeverLive() {
+        // Salary is snapshot-only; no live value is ever published.
+        XCTAssertNil(linkedAmount(for: .salary, in: EconomyValues()))
     }
 
     func testLinkedAmountLoanRoundsToKr() {
@@ -24,27 +24,6 @@ final class EconomyInsightsTests: XCTestCase {
         XCTAssertNil(linkedAmount(for: .salary, in: values))
         XCTAssertNil(linkedAmount(for: .loan, in: values))
         XCTAssertNil(linkedAmount(for: .parentalLeave, in: values))
-    }
-
-    // MARK: - percentOfNetSalary
-
-    func testPercentOfNetSalary() {
-        XCTAssertEqual(percentOfNetSalary(paymentMonthly: 14_500, netSalaryMonthly: 32_000), 45)
-        XCTAssertEqual(percentOfNetSalary(paymentMonthly: 8_000, netSalaryMonthly: 32_000), 25)
-    }
-
-    func testPercentRounds() {
-        // 100/900 = 11.11… % -> 11
-        XCTAssertEqual(percentOfNetSalary(paymentMonthly: 100, netSalaryMonthly: 900), 11)
-    }
-
-    func testPercentNilForZeroOrMissingSalary() {
-        XCTAssertNil(percentOfNetSalary(paymentMonthly: 14_500, netSalaryMonthly: nil))
-        XCTAssertNil(percentOfNetSalary(paymentMonthly: 14_500, netSalaryMonthly: 0))
-    }
-
-    func testPercentAboveHundredIsShownUnclamped() {
-        XCTAssertEqual(percentOfNetSalary(paymentMonthly: 25_000, netSalaryMonthly: 20_000), 125)
     }
 
     // MARK: - surplusSuggestion

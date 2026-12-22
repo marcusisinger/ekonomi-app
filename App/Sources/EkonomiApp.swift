@@ -24,7 +24,6 @@ struct RootTabView: View {
         // the fully integrated state (linked rows, % line, surplus banner) without data entry.
         if CommandLine.arguments.contains("-EkSeed"), !EconomyStore.shared.demoSeeded {
             EconomyStore.shared.update {
-                $0.netSalaryMonthly = 32_000
                 $0.loanPaymentMonthly = 14_500
                 // The add menu and linked budget rows read `loanPayments`, not
                 // the legacy scalar above — seed one payment or "Lånebelopp"

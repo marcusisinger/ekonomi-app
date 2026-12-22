@@ -14,7 +14,11 @@ public func linkedAmount(for source: BudgetRowSource, in values: EconomyValues) 
 public func linkedAmount(for source: BudgetRowSource, loanID: UUID?, in values: EconomyValues) -> Int? {
     switch source {
     case .salary:
-        return values.netSalaryMonthly
+        // Salary is snapshot-only: the Lön tab queues a frozen snapshot into
+        // Budget instead of publishing a live value, so a salary row never
+        // follows the ruler. Legacy linked rows are frozen by
+        // decouplingSalaryRows on load.
+        return nil
     case .loan:
         if let loanID, let payment = values.loanPayments.first(where: { $0.id == loanID }) {
             return Int(payment.monthly.rounded())
@@ -43,14 +47,6 @@ public func linkedAmount(for source: BudgetRowSource, loanID: UUID?, memberID: U
         }
     }
     return linkedAmount(for: source, loanID: loanID, in: values)
-}
-
-/// Monthly loan payment as a whole percent of net salary.
-/// Returns nil when the salary is unknown or zero — the UI hides the line then.
-/// Values above 100 % are returned unchanged (shown, not clamped).
-public func percentOfNetSalary(paymentMonthly: Double, netSalaryMonthly: Int?) -> Int? {
-    guard let salary = netSalaryMonthly, salary > 0 else { return nil }
-    return Int((paymentMonthly / Double(salary) * 100).rounded())
 }
 
 /// A "you have surplus — consider extra amortization" suggestion.

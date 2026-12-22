@@ -11,9 +11,9 @@ final class EconomyStoreTests: XCTestCase {
         // observe() fires immediately with current (empty) values.
         XCTAssertEqual(seen.count, 1)
 
-        store.update { $0.netSalaryMonthly = 32_000 }
+        store.update { $0.budgetBalance = 32_000 }
         XCTAssertEqual(seen.count, 2)
-        XCTAssertEqual(seen.last?.netSalaryMonthly, 32_000)
+        XCTAssertEqual(seen.last?.budgetBalance, 32_000)
     }
 
     func testNoNotificationWhenNothingChanges() {
@@ -22,7 +22,7 @@ final class EconomyStoreTests: XCTestCase {
         let token = store.observe { _, _ in count += 1 }
         defer { store.removeObserver(token) }
 
-        store.update { $0.netSalaryMonthly = nil } // already nil
+        store.update { $0.budgetBalance = nil } // already nil
         XCTAssertEqual(count, 1) // only the initial call
     }
 
@@ -32,7 +32,7 @@ final class EconomyStoreTests: XCTestCase {
         let token = store.observe { _, _ in count += 1 } // runs once immediately
         XCTAssertEqual(count, 1)
         store.removeObserver(token)
-        store.update { $0.netSalaryMonthly = 1 }
+        store.update { $0.budgetBalance = 1 }
         XCTAssertEqual(count, 1) // no further notifications after removal
     }
 
@@ -64,10 +64,10 @@ final class EconomyStoreTests: XCTestCase {
 
     func testValuesAreIndependentCopies() {
         let store = EconomyStore()
-        store.update { $0.netSalaryMonthly = 100 }
+        store.update { $0.budgetBalance = 100 }
         var snapshot = store.values
-        snapshot.netSalaryMonthly = 999
-        XCTAssertEqual(store.values.netSalaryMonthly, 100)
+        snapshot.budgetBalance = 999
+        XCTAssertEqual(store.values.budgetBalance, 100)
     }
 
     func testUpsertParentalBenefitKeepsOtherPersons() {

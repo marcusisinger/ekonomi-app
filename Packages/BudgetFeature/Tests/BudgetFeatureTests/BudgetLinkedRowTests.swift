@@ -4,12 +4,12 @@ import EconomyKit
 
 final class BudgetLinkedRowTests: XCTestCase {
     func testLinkedCategoryCarriesSourceAndAmount() {
-        let values = EconomyValues(netSalaryMonthly: 32_000, loanPaymentMonthly: 14_550)
-        let income = linkedCategory(for: .salary, values: values)
-        XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Nettolön" : "Net salary")
+        let values = EconomyValues(parentalLeaveMonthly: 22_000, loanPaymentMonthly: 14_550)
+        let income = linkedCategory(for: .parentalLeave, values: values)
+        XCTAssertEqual(income.title, EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave")
         XCTAssertEqual(income.categoryType, .income)
-        XCTAssert(income.source == .salary)
-        XCTAssertEqual(income.sum, 32_000)
+        XCTAssert(income.source == .parentalLeave)
+        XCTAssertEqual(income.sum, 22_000)
 
         let expense = linkedCategory(for: .loan, values: values)
         XCTAssertEqual(expense.title, EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment")
@@ -25,13 +25,13 @@ final class BudgetLinkedRowTests: XCTestCase {
 
     func testApplyingLinkedValuesUpdatesLinkedRowsOnly() {
         var manual = Category(title: "Livsmedel", subcategories: [Subcategory(name: "Mat", value: 8000)])
-        let linked = linkedCategory(for: .salary, values: EconomyValues(netSalaryMonthly: 32_000))
+        let linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
         let categories = [manual, linked]
 
-        let updated = applyingLinkedValues(categories, to: EconomyValues(netSalaryMonthly: 28_000))
+        let updated = applyingLinkedValues(categories, to: EconomyValues(parentalLeaveMonthly: 20_000))
 
         XCTAssertEqual(updated[0], manual) // untouched
-        XCTAssertEqual(updated[1].sum, 28_000)
+        XCTAssertEqual(updated[1].sum, 20_000)
     }
 
     func testApplyingLinkedValuesClearsToZeroWhenUnpublished() {
