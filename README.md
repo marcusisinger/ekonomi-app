@@ -1,38 +1,49 @@
 # Riksdaler — Swedish household-economy app
 
-One iOS app (public name **Riksdaler**, bundle id `com.isinger.Riksdaler`) that
-consolidates three earlier apps into a single tab bar. The integration phase is
-complete: all four tabs render real, working views and share state through
-`EconomyKit`.
+One iOS app (public name **Riksdaler**, bundle id `com.isinger.Riksdaler`)
+that consolidates three earlier apps into a single tab bar. The four tabs
+share state through `EconomyKit`:
+
+**Inkomst → Budget → Lån** — income is calculated, planned into a budget,
+and loan payments feed back into that budget. See
+[`docs/cohesiveness-review-2026-12-22.md`](docs/cohesiveness-review-2026-12-22.md)
+for what is still only half-integrated (households, the live-vs-snapshot
+income model, parental leave for two people).
 
 ## Tabs
 
 | Tab | Package | What it does |
 |---|---|---|
-| **Lön** | `SalaryFeature` | gross → net salary after tax & union fees, parental-benefit days (salary ruler + tax table) |
-| **F-kassa** | `SalaryFeature` | parental-insurance (föräldrapenning) payout calculator |
-| **Budget** | `BudgetFeature` | household budget with categories/subcategories and balance chart |
-| **Skuldfri** | `SkuldfriFeature` | debt-payoff planner with amortization/annuity tips |
+| **Inkomst** | `SalaryFeature` | One tab, switched by a segmented control: **Nettolön** — gross → net salary after tax & union fees (salary ruler + tax table); **Föräldrapenning** — parental-insurance (föräldrapenning) payout calculator with a day-planning calendar |
+| **Budget** | `BudgetFeature` | Household budget with categories/subcategories and a balance chart. Linked rows pull loan payments and parental benefit live from the shared store; net salary is added as decoupled snapshots from the Inkomst tab. Pro: statement (CSV) import with recurring-expense suggestions |
+| **Lån** | `SkuldfriFeature` | Debt-payoff planner: amortization/annuity loans, interest by year, interest simulator, payoff tips |
+| **Inställningar** | `App` | Pro/paywall, household & member management, salary & tax settings (kommun, tax column, church tax), tax/F-kassa API status |
 
 ## Shared code — `Packages/EconomyKit`
 
-- `EconomyStore` / `EconomyStoreModel`: shared observable store for the values
-  that cross tab boundaries (net salary, loan payment, remaining debt, budget
-  balance, parental leave).
-- `EconomyInsights`: pure helpers used by the Budget tab — **linked budget rows**
-  (salary/loan/parental-leave amounts pulled live from the store), the
-  loan-payment-as-%-of-net-salary line, and **surplus suggestions** ("you have a
-  positive balance — consider extra amortization"), which can also request a tab
-  switch.
+- `EconomyStore` / `EconomyStoreModel`: shared observable store for the
+  values that cross tab boundaries (net salary, loan payments with
+  interest/principal split, remaining debt, budget balance, parental
+  leave per person, pending income snapshots, pending tab requests).
+- `EconomyInsights`: pure helpers — **linked budget rows** (loan /
+  parental-leave amounts pulled live from the store), the
+  loan-payment-as-%-of-net-salary line, and **surplus suggestions**
+  ("you have a positive balance — consider extra amortization"), which
+  can also request a tab switch.
+- `HouseholdStore`: households and members. Members drive income
+  attribution (salary snapshots, parental-leave benefits); see the
+  cohesiveness review for the current limits.
+- `StoreManager` / `ProTrial`: Pro entitlement and trial handling.
 - `CategorySymbols`, `Localization`: shared symbols and locale helpers.
 
 ## Layout
 
 ```
-App/Sources/             app target: entry point (RootTabView), Settings sheet
+App/Sources/             app target: entry point (RootTabView, 4 tabs),
+                         SettingsView
 Packages/EconomyKit/     shared store + insights (SwiftUI-free, Linux-testable)
-Packages/SalaryFeature/  Lön + F-kassa views, tax core, CalcSettings
-Packages/BudgetFeature/  Budget module
+Packages/SalaryFeature/  Inkomst: Lön + F-kassa views, tax core, CalcSettings
+Packages/BudgetFeature/  Budget module + statement (CSV) import
 Packages/SkuldfriFeature/ Skuldfri module
 Packages/SlidingRuler/   vendored salary-ruler component
 Packages/CircularProgress/ vendored ring component
@@ -59,8 +70,9 @@ done
 
 ## Launch arguments (screenshots / UI tests)
 
-- `-EkSeed` — fill the store with plausible demo values (linked rows, % line,
-  surplus banner visible without data entry).
+- `-EkSeed` — fill the store with plausible demo values (three loans, one
+  auto-linked budget row, % line, surplus banner visible without data
+  entry).
 - `-EkTab N` — preselect a tab (0=Inkomst, 1=Budget, 2=Lån, 3=Inställningar).
 - `-EkSkipOnboarding` — pre-mark onboarding as seen.
 
