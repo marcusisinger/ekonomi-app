@@ -61,7 +61,7 @@ public struct OverviewView: View {
                 if !hasAnyData {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(swedish ? "Välkommen till Ekonomi!" : "Welcome to Ekonomi!")
+                            Text(swedish ? "Välkommen till Riksdaler!" : "Welcome to Riksdaler!")
                                 .font(.headline)
                             Text(swedish
                                  ? "Här ser du en snabb överblick över hushållet. Börja med att lägga till din inkomst under Inkomst och dina utgifter under Budget."

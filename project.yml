@@ -26,7 +26,7 @@ targets:
     bundleId: com.isinger.Riksdaler
     settings:
       base:
-        PRODUCT_NAME: Ekonomi
+        PRODUCT_NAME: Riksdaler
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     sources: [App]

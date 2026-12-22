@@ -112,7 +112,7 @@ public struct GuidedTour: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
             }
-            .navigationTitle(swedish ? "Välkommen till Ekonomi" : "Welcome to Ekonomi")
+            .navigationTitle(swedish ? "Välkommen till Riksdaler" : "Welcome to Riksdaler")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { EmptyView() }
