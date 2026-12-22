@@ -98,7 +98,7 @@ public struct CurrentMonthCard: View {
 
     private var swedish: Bool { EconomyLocale.isSwedish }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(monthTitle).font(.headline)
