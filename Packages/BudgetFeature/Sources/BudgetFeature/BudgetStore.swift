@@ -50,6 +50,19 @@ final class CategoryData: ObservableObject {
         categories.removeAll { $0.id == category.id }
     }
 
+    /// Moves one subcategory row to another category, keeping its name,
+    /// amount and pause state. No-op if either category is missing or the
+    /// row is not in the source category.
+    func moveSubcategory(_ subcategory: Subcategory, from sourceID: UUID, to destinationID: UUID) {
+        guard sourceID != destinationID,
+              let sourceIndex = categories.firstIndex(where: { $0.id == sourceID }),
+              let destinationIndex = categories.firstIndex(where: { $0.id == destinationID }),
+              let rowIndex = categories[sourceIndex].subcategories.firstIndex(where: { $0.id == subcategory.id })
+        else { return }
+        let row = categories[sourceIndex].subcategories.remove(at: rowIndex)
+        categories[destinationIndex].subcategories.append(row)
+    }
+
     func getBalance() -> Balance {
         return Balance(income: getSumOfCategories(categoryType: .income),
                        expenses: getSumOfCategories(categoryType: .expense))

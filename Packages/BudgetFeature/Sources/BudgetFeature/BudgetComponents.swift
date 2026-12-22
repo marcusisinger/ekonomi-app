@@ -248,6 +248,10 @@ struct SubcategoryRow: View {
     @Binding var subcategory: Subcategory
     var focusedSub: FocusState<Subcategory?>.Binding
     var onDuplicate: (() -> Void)? = nil
+    /// Other categories this row may move to (same type, not the current
+    /// one). Empty when the row is not movable (e.g. a new category).
+    var moveTargets: [Category] = []
+    var onMoveTo: ((Category) -> Void)? = nil
 
     /// Linked rows follow the shared store and paused salary rows keep their
     /// stored amount: neither is hand-editable here (the value would be
@@ -278,6 +282,7 @@ struct SubcategoryRow: View {
                 Text("\(EconomyLocale.kr(subcategory.value)) kr")
                     .fontWeight(.bold)
                     .foregroundStyle(subcategory.isPaused ? .secondary : .primary)
+                rowMenuButton
             }
             .padding(.vertical, 4)
         } else {
@@ -297,33 +302,62 @@ struct SubcategoryRow: View {
                 // when empty, so a filled field needs the unit beside it.
                 Text("kr")
                     .foregroundStyle(.secondary)
+                rowMenuButton
             }
             .padding(.vertical, 4)
         }
         }
         // One menu for both branches: it used to live only on the
         // read-only branch, so a normal editable row could never
-        // be paused in the first place.
-        .contextMenu {
-            if subcategory.source != nil {
-                Button(action: { subcategory.source = nil }) {
-                    Label(EconomyLocale.isSwedish ? "Koppla från" : "Unlink", systemImage: "link.badge.minus")
+        // be paused in the first place. The visible \u2026 button uses
+        // the same content, since long-pressing a row is fiddly.
+        .contextMenu { rowMenuItems }
+    }
+
+    /// Visible \u2026 button opening the same menu as the long-press.
+    private var rowMenuButton: some View {
+        Menu {
+            rowMenuItems
+        } label: {
+            Image(systemName: "ellipsis")
+                .padding(.horizontal, 6)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(EconomyLocale.isSwedish ? "Radmeny" : "Row menu")
+    }
+
+    @ViewBuilder
+    private var rowMenuItems: some View {
+        if subcategory.source != nil {
+            Button(action: { subcategory.source = nil }) {
+                Label(EconomyLocale.isSwedish ? "Koppla från" : "Unlink", systemImage: "link.badge.minus")
+            }
+        }
+        if subcategory.source == nil {
+            if subcategory.paused {
+                Button(action: { subcategory.paused = false }) {
+                    Label(EconomyLocale.isSwedish ? "Återuppta rad" : "Resume row", systemImage: "play")
+                }
+            } else if !subcategory.onParentalLeave {
+                Button(action: { subcategory.paused = true }) {
+                    Label(EconomyLocale.isSwedish ? "Pausa rad" : "Pause row", systemImage: "pause")
+                }
+                if let onDuplicate {
+                    Button(action: onDuplicate) {
+                        Label(EconomyLocale.isSwedish ? "Duplicera" : "Duplicate", systemImage: "plus")
+                    }
                 }
             }
-            if subcategory.source == nil {
-                if subcategory.paused {
-                    Button(action: { subcategory.paused = false }) {
-                        Label(EconomyLocale.isSwedish ? "Återuppta rad" : "Resume row", systemImage: "play")
-                    }
-                } else if !subcategory.onParentalLeave {
-                    Button(action: { subcategory.paused = true }) {
-                        Label(EconomyLocale.isSwedish ? "Pausa rad" : "Pause row", systemImage: "pause")
-                    }
-                    if let onDuplicate {
-                        Button(action: onDuplicate) {
-                            Label(EconomyLocale.isSwedish ? "Duplicera" : "Duplicate", systemImage: "plus")
+            if let onMoveTo, !moveTargets.isEmpty {
+                Menu {
+                    ForEach(moveTargets) { target in
+                        Button(action: { onMoveTo(target) }) {
+                            Text(target.title.isEmpty ? "—" : target.title)
                         }
                     }
+                } label: {
+                    Label(EconomyLocale.isSwedish ? "Flytta till\u2026" : "Move to\u2026", systemImage: "arrow.right.circle")
                 }
             }
         }
@@ -348,6 +382,9 @@ struct SubcategoryRow: View {
 struct CategoryEditor: View {
     @Binding var category: Category
     var onDeleteCategory: (() -> Void)? = nil
+    /// Other categories (same type) a row here may be moved to.
+    var moveTargets: [Category] = []
+    var onMoveRow: ((Subcategory, Category) -> Void)? = nil
 
     @FocusState var focusedSubcategory: Subcategory?
     @State private var isPickingSymbol = false
@@ -395,10 +432,17 @@ struct CategoryEditor: View {
                 ForEach(category.subcategories.indices, id: \.self) { index in
                     SubcategoryRow(subcategory: $category.subcategories[index], focusedSub: $focusedSubcategory, onDuplicate: {
                         category.subcategories.insert(duplicating(category.subcategories[index]), at: index + 1)
+                    }, moveTargets: moveTargets, onMoveTo: { target in
+                        if let onMoveRow {
+                            onMoveRow(category.subcategories[index], target)
+                        }
                     })
                 }
                 .onDelete(perform: { indexSet in
                     category.subcategories.remove(atOffsets: indexSet)
+                })
+                .onMove(perform: { indexSet, destination in
+                    category.subcategories.move(fromOffsets: indexSet, toOffset: destination)
                 })
 
                 Button {
