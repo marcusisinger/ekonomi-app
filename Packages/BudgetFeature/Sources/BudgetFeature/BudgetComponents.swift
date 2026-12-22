@@ -357,7 +357,7 @@ struct SubcategoryRow: View {
                         }
                     }
                 } label: {
-                    Label(EconomyLocale.isSwedish ? "Flytta till\u2026" : "Move to\u2026", systemImage: "arrow.right.circle")
+                    Label(EconomyLocale.isSwedish ? "Flytta till…" : "Move to…", systemImage: "arrow.right.circle")
                 }
             }
         }
