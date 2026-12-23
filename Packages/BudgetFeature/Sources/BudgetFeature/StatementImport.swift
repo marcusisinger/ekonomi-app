@@ -597,10 +597,19 @@ public enum StatementImport {
     }
 
     private static func makeSuggestion(key: String, display: String, items: [StatementTransaction], singleOccurrence: Bool, confidence: Suggestion.Confidence) -> Suggestion {
-        let amounts = items.map(\.amount).sorted()
-        let median = amounts.count % 2 == 1
-            ? amounts[amounts.count / 2]
-            : (amounts[amounts.count / 2 - 1] + amounts[amounts.count / 2]) / 2
+        // Sum postings per month first: two child-benefit credits of
+        // 625 kr on the same day are one 1250 kr monthly occurrence,
+        // not a 625 kr one. Taking the median of individual postings
+        // reported half the real monthly amount.
+        let calendar = Calendar(identifier: .gregorian)
+        var byMonth: [DateComponents: Int] = [:]
+        for item in items {
+            byMonth[monthKey(item.date, calendar: calendar), default: 0] += item.amount
+        }
+        let monthlyTotals = byMonth.values.sorted()
+        let median = monthlyTotals.count % 2 == 1
+            ? monthlyTotals[monthlyTotals.count / 2]
+            : (monthlyTotals[monthlyTotals.count / 2 - 1] + monthlyTotals[monthlyTotals.count / 2]) / 2
         // Majority bank category, if any.
         var counts: [String: Int] = [:]
         for item in items { if let c = item.bankCategory { counts[c, default: 0] += 1 } }

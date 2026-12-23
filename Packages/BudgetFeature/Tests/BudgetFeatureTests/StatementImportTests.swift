@@ -179,6 +179,24 @@ final class StatementImportTests: XCTestCase {
         }
     }
 
+    func testTwoChildBenefitCreditsSameDaySumToMonthlyTotal() throws {
+        // You and your wife each receive 625 kr on the same day,
+        // every month: the suggestion must be 1250/month, not 625.
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        var tx: [StatementTransaction] = []
+        for month in 1...6 {
+            let date = cal.date(from: DateComponents(year: 2025, month: month, day: 1))!
+            tx.append(StatementTransaction(date: date, payee: "BARNBDR", amount: 625))
+            tx.append(StatementTransaction(date: date, payee: "BARNBDR", amount: 625))
+        }
+        let suggestions = StatementImport.detectRecurring(in: tx)
+        let benefit = try XCTUnwrap(suggestions.first { $0.payeeKey == "BARNBDR" })
+        XCTAssertEqual(benefit.amount, 1250)
+        XCTAssertEqual(benefit.occurrences, 12)
+        XCTAssertTrue(benefit.isIncome)
+    }
+
     func testMergesSameBillUnderTwoSpellings() {
         // "Danske Guld" and "Danske Guld Eléni…" are one bill:
         // same amount, same day, one name is a token-prefix of the other.
