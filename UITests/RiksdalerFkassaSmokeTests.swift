@@ -46,6 +46,34 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         sleep(2)
     }
 
+    /// TEMPORARY debug: dump the nav-bar accessibility tree for both
+    /// segments, to see why the large title does not paint.
+    func testDumpNavBars() throws {
+        let incomeTab = app.tabBars.buttons["Inkomst"].exists
+            ? app.tabBars.buttons["Inkomst"]
+            : app.tabBars.buttons["Income"]
+        XCTAssertTrue(incomeTab.waitForExistence(timeout: 10))
+        incomeTab.tap()
+        sleep(2)
+        let salaryDump = app.navigationBars.allElementsBoundByIndex.map {
+            "  bar \($0.frame): " + $0.allElementsBoundByIndex.map {
+                "\($0.elementType.rawValue)(label=\($0.label.debugDescription), frame=\($0.frame))"
+            }.joined(separator: " | ")
+        }.joined(separator: "\n")
+        let parental = app.buttons["Föräldrapenning"].exists
+            ? app.buttons["Föräldrapenning"]
+            : app.buttons["Parental leave"]
+        XCTAssertTrue(parental.waitForExistence(timeout: 10))
+        parental.tap()
+        sleep(2)
+        let parentalDump = app.navigationBars.allElementsBoundByIndex.map {
+            "  bar \($0.frame): " + $0.allElementsBoundByIndex.map {
+                "\($0.elementType.rawValue)(label=\($0.label.debugDescription), frame=\($0.frame))"
+            }.joined(separator: " | ")
+        }.joined(separator: "\n")
+        XCTFail("SALARY:\n\(salaryDump)\nPARENTAL:\n\(parentalDump)")
+    }
+
     func testFkassaLargeTitleAndDayTapCycles() throws {
         try openParentalLeave()
 
