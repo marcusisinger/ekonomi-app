@@ -458,7 +458,7 @@ struct PlanningCalendar: View {
     }
 
     private var displayedMonthHasPlan: Bool {
-        planByDate.keys.contains { calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+        planByDate.keys.first { calendar.isDate($0, equalTo: displayedMonth, toGranularity: .month) } != nil
     }
 
     /// Copies the displayed month's plan to the next `count` months,
