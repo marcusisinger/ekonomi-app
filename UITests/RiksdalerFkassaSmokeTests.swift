@@ -45,23 +45,6 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         sleep(2)
     }
 
-    func testDebugDumpAfterClearTap() throws {
-        try openParentalLeave()
-        let clear = app.buttons["calendar-clear-month"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 10), "calendar clear button missing")
-        clear.tap()
-        sleep(2)
-        var found: [String] = []
-        for el in app.descendants(matching: .any).allElementsBoundByIndex {
-            let label = el.label
-            let ident = el.identifier
-            if ["Rensa", "Clear", "Avbryt", "Cancel", "calendar-clear-confirm"].contains(where: { label.contains($0) || ident.contains($0) }) {
-                found.append("\(el.elementType.rawValue) label=\(label.debugDescription) ident=\(ident.debugDescription) enabled=\(el.isEnabled)")
-            }
-        }
-        XCTFail("DEBUG-DUMP alerts=\(app.alerts.count) sheets=\(app.sheets.count) windows=\(app.windows.count)\n" + found.joined(separator: "\n"))
-    }
-
     func testFkassaTitleInlineAndDayTapCycles() throws {
         try openParentalLeave()
 
@@ -80,9 +63,10 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         let clear = app.buttons["calendar-clear-month"]
         XCTAssertTrue(clear.waitForExistence(timeout: 10), "calendar clear button missing")
         clear.tap()
-        // Clear asks for confirmation first. Scope to the alert: the
-        // dialog button also appears twice in the full buttons query.
-        let confirm = app.alerts.buttons["calendar-clear-confirm"].firstMatch
+        // Clear asks for confirmation first. The dialog presents as a
+        // sheet, and its button appears twice in the full buttons query,
+        // so scope to the sheet and take the first match.
+        let confirm = app.sheets.buttons["calendar-clear-confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "clear confirmation dialog missing")
         confirm.tap()
         sleep(1)
