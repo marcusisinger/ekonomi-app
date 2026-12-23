@@ -53,16 +53,13 @@ final class RiksdalerTourTests: XCTestCase {
         return true
     }
 
-    /// Tap a segment of the income-type picker, by identifier with label fallback.
+    /// Tap an option of the income-type menu in the top bar.
     @discardableResult
     private func tapIncomeType(_ swedish: String, _ english: String) -> Bool {
-        let picker = app.segmentedControls["income-type-picker"]
-        if picker.waitForExistence(timeout: 5) {
-            for label in [swedish, english] {
-                let seg = picker.buttons[label]
-                if seg.exists { seg.tap(); return true }
-            }
-        }
+        let menu = app.buttons["income-type-menu"]
+        guard menu.waitForExistence(timeout: 5) else { return false }
+        menu.tap()
+        sleep(1)
         return tapButton(namedAnyOf: [swedish, english])
     }
 

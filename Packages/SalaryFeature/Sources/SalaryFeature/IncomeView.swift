@@ -7,11 +7,11 @@ import EconomyKit
 /// they live behind one switch instead of two tabs. Only one is shown at a
 /// time; the choice is remembered via @AppStorage.
 ///
-/// Header tiers, top to bottom: the household as a plain title (not
-/// tappable here — households are switched and managed in Settings), then
-/// the income type as a segmented control showing both options. The
-/// selected member is picked from the navigation bar toolbar. The body
-/// follows below.
+/// The household is shown as the navigation title (not tappable here —
+/// households are switched and managed in Settings). The income type
+/// (Nettolön / Föräldrapenning) and the selected member are both picked
+/// from the navigation bar toolbar, on the left and right respectively.
+/// The body follows below.
 public struct IncomeView: View {
     /// "salary" or "parental".
     @AppStorage("incomeMode") private var mode: String = "salary"
@@ -31,21 +31,6 @@ public struct IncomeView: View {
                     SalaryView()
                 }
             }
-            .safeAreaInset(edge: .top) {
-                // Tier 2: both income types visible at once as a segmented
-                // control, now full width — the member picker moved into
-                // the navigation bar toolbar (like every other tab's
-                // controls), which frees this row up.
-                // Background only on the picker itself, not the padded
-                // container: a .background(.bar) on the container paints
-                // over the large-title slot in iOS 26, hiding the
-                // navigation title (verified by screenshot).
-                incomeTypePicker
-                    .background(.bar)
-                    .frame(maxWidth: .infinity)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-            }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
             // Always the large title, in both segments. Switching the
@@ -55,6 +40,7 @@ public struct IncomeView: View {
             .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { incomeTypeMenu }
                 if !householdStore.household.members.isEmpty {
                     ToolbarItem(placement: .primaryAction) { memberPickerButton }
                 }
@@ -69,15 +55,41 @@ public struct IncomeView: View {
         return name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name
     }
 
-    /// Tier 2: both income types visible at once as a segmented control.
-    private var incomeTypePicker: some View {
-        Picker("", selection: $mode) {
-            Text(isSwedish ? "Nettolön" : "Net salary").tag("salary")
-            Text(isSwedish ? "Föräldrapenning" : "Parental leave").tag("parental")
+    /// Income type switch (Nettolön / Föräldrapenning) in the top bar.
+    /// A Menu instead of a segmented control: two long labels do not fit
+    /// a toolbar, and the inset row above the large title overlapped it
+    /// on iOS 26. The button shows the current type, like the member
+    /// picker on the right.
+    private var incomeTypeMenu: some View {
+        Menu {
+            Button {
+                mode = "salary"
+            } label: {
+                if mode == "salary" {
+                    Label(isSwedish ? "Nettolön" : "Net salary", systemImage: "checkmark")
+                } else {
+                    Text(isSwedish ? "Nettolön" : "Net salary")
+                }
+            }
+            Button {
+                mode = "parental"
+            } label: {
+                if mode == "parental" {
+                    Label(isSwedish ? "Föräldrapenning" : "Parental leave", systemImage: "checkmark")
+                } else {
+                    Text(isSwedish ? "Föräldrapenning" : "Parental leave")
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(mode == "parental" ? (isSwedish ? "Föräldrapenning" : "Parental leave") : (isSwedish ? "Nettolön" : "Net salary"))
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.semibold))
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("income-type-picker")
+        .accessibilityIdentifier("income-type-menu")
     }
 
     private var memberPickerButton: some View {

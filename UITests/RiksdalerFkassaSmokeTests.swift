@@ -38,10 +38,16 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         incomeTab.tap()
         sleep(1)
 
+        // The income type is a menu in the top bar now; open it first,
+        // then tap the parental-leave option.
+        let menu = app.buttons["income-type-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "income-type menu missing")
+        menu.tap()
+        sleep(1)
         let parental = app.buttons["Föräldrapenning"].exists
             ? app.buttons["Föräldrapenning"]
             : app.buttons["Parental leave"]
-        XCTAssertTrue(parental.waitForExistence(timeout: 10), "parental-leave segment missing")
+        XCTAssertTrue(parental.waitForExistence(timeout: 10), "parental-leave option missing")
         parental.tap()
         sleep(2)
     }
