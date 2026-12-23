@@ -251,7 +251,10 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
         var changed = false
         for index in updated.subcategories.indices {
             if let subSource = updated.subcategories[index].source {
-                updated.subcategories[index].value = linkedAmount(for: subSource, loanID: updated.subcategories[index].sourceLoanID, memberID: updated.subcategories[index].sourcePersonID, in: values) ?? 0
+                // Pass `part` so a loan split into Ränta + Amortering inside a
+                // manual category refreshes each row from its own share
+                // instead of both mirroring the total monthly payment.
+                updated.subcategories[index].value = linkedAmount(for: subSource, loanID: updated.subcategories[index].sourceLoanID, memberID: updated.subcategories[index].sourcePersonID, part: updated.subcategories[index].part, in: values) ?? 0
                 changed = true
             }
         }

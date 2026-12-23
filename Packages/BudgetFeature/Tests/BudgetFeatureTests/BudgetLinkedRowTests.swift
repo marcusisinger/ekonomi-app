@@ -115,6 +115,23 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(updated.subcategories[2].part, .mortgage)
     }
 
+    func testApplyingLinkedValuesKeepsLoanSplitInsideManualCategory() {
+        let loanID = UUID()
+        let hem = Category(title: "Hem", subcategories: [Subcategory(name: "El", value: 1500)])
+        let withLoan = categoryWithLinkedSubcategory(hem, source: .loan, values: EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 12_000, monthlyInterest: 2_500, monthlyMortgage: 9_500)
+        ]), loanID: loanID)
+        // Refresh with changed parts: each row must follow its own share,
+        // not both mirror the new total.
+        let updated = applyingLinkedValues([withLoan], to: EconomyValues(loanPayments: [
+            EconomyValues.LoanPayment(id: loanID, title: "Bostadslån", monthly: 11_000, monthlyInterest: 2_000, monthlyMortgage: 9_000)
+        ]))
+        XCTAssertEqual(updated[0].subcategories.count, 3)
+        XCTAssertEqual(updated[0].subcategories[0].value, 1500) // manual row untouched
+        XCTAssertEqual(updated[0].subcategories[1].value, 2_000) // Ränta
+        XCTAssertEqual(updated[0].subcategories[2].value, 9_000) // Amortering
+    }
+
     func testMergingSnapshotCreatesOneCategoryPerType() {
         var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus"), into: [])
         XCTAssertEqual(categories.count, 1)
