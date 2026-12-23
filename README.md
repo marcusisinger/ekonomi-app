@@ -47,7 +47,7 @@ Packages/BudgetFeature/  Budget module + statement (CSV) import
 Packages/SkuldfriFeature/ Skuldfri module
 Packages/SlidingRuler/   vendored salary-ruler component
 Packages/CircularProgress/ vendored ring component
-project.yml              XcodeGen spec (generates Ekonomi.xcodeproj)
+project.yml              XcodeGen spec (generates Riksdaler.xcodeproj)
 ```
 
 ## Building
@@ -57,7 +57,7 @@ The `.xcodeproj` is generated, not committed. On a Mac:
 ```sh
 brew install xcodegen
 xcodegen generate
-open Ekonomi.xcodeproj   # scheme "Ekonomi"
+open Riksdaler.xcodeproj   # scheme "Riksdaler"
 ```
 
 Unit tests for the pure calculation cores run with plain SwiftPM (also on Linux):

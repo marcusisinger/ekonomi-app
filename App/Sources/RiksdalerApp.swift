@@ -6,7 +6,7 @@ import SkuldfriFeature
 import EconomyKit
 
 @main
-struct EkonomiApp: App {
+struct RiksdalerApp: App {
     var body: some Scene {
         WindowGroup {
             RootTabView()

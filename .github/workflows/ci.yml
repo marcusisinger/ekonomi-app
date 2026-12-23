@@ -24,6 +24,6 @@ jobs:
         run: xcodegen generate
       - name: Build (iOS Simulator, unsigned)
         run: >
-          xcodebuild -project Ekonomi.xcodeproj -scheme Ekonomi
+          xcodebuild -project Riksdaler.xcodeproj -scheme Riksdaler
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build

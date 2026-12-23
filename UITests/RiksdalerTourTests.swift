@@ -6,11 +6,11 @@ import XCTest
 /// `.keepAlways` and can be extracted from the `.xcresult` bundle.
 ///
 /// Run:
-///   xcodebuild test -project Ekonomi.xcodeproj -scheme Ekonomi \
+///   xcodebuild test -project Riksdaler.xcodeproj -scheme Riksdaler \
 ///     -destination 'platform=iOS Simulator,id=<UDID>' \
-///     -only-testing:EkonomiUITests/EkonomiTourTests \
+///     -only-testing:RiksdalerUITests/RiksdalerTourTests \
 ///     -resultBundlePath /tmp/ek-tour.xcresult
-final class EkonomiTourTests: XCTestCase {
+final class RiksdalerTourTests: XCTestCase {
 
     private var app: XCUIApplication!
 

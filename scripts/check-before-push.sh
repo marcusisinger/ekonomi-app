@@ -11,7 +11,7 @@ ok()  { printf "ok:   %s\n" "$*"; }
 cd "$(git rev-parse --show-toplevel)"
 
 # 1. Working tree: only known generated/untracked paths may be dirty.
-dirty=$(git status --porcelain | grep -vE "^\?\? (App/Info\.plist|Ekonomi\.xcodeproj/|build/)$" || true)
+dirty=$(git status --porcelain | grep -vE "^\?\? (App/Info\.plist|Riksdaler\.xcodeproj/|build/)$" || true)
 if [ -n "$dirty" ]; then
   say "Untracked/uncommitted changes beyond known generated files:"
   say "$dirty"
@@ -24,9 +24,9 @@ fi
 python3 - <<'PY' || fail=1
 import json, sys
 try:
-    d = json.load(open("Configuration/Ekonomi.storekit"))
+    d = json.load(open("Configuration/Riksdaler.storekit"))
 except Exception as e:
-    print(f"FAIL: Ekonomi.storekit is not valid JSON: {e}"); sys.exit(1)
+    print(f"FAIL: Riksdaler.storekit is not valid JSON: {e}"); sys.exit(1)
 s = d.get("settings", {})
 for key in ("_developerTeamID", "_applicationInternalID"):
     if key in s:
@@ -36,7 +36,7 @@ if not any(p.get("productID") == "com.isinger.Riksdaler.pro" and p.get("type") =
            and p.get("displayPrice") and p.get("localizations")
            for p in prods):
     print("FAIL: Riksdaler Pro product missing, mistyped, or without price/localizations"); sys.exit(1)
-print("ok:   Ekonomi.storekit valid, local-only, product present")
+print("ok:   Riksdaler.storekit valid, local-only, product present")
 PY
 
 # 3. No credential/secret files in the diff to push.

@@ -6,7 +6,7 @@ import XCTest
 /// into an existing category, a new category with zero subcategories, and
 /// double-adding an income snapshot. Each step asserts the app is still in
 /// the foreground, so a crash fails the test at the offending step.
-final class EkonomiCrashProbeTests: XCTestCase {
+final class RiksdalerCrashProbeTests: XCTestCase {
 
     private var app: XCUIApplication!
 
