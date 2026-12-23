@@ -355,21 +355,9 @@ struct CategoryList: View {
                 Label(EconomyLocale.isSwedish ? "Ny kategori" : "New category", systemImage: "plus")
             }
 
-            // Built-in categories (Boende, Livsmedel, …) with their
-            // default icon and colour — only those not already used.
-            Section(EconomyLocale.isSwedish ? "Standardkategorier" : "Default categories") {
-                ForEach(DefaultCategories.all) { def in
-                    if !categoryData.categories.contains(where: { $0.categoryType == def.type && DefaultCategories.titleMatches($0.title, def.title) }) {
-                        Button {
-                            newCategory = DefaultCategories.category(for: def)
-                            isAddingNewCategory = true
-                        } label: {
-                            Label(def.title, systemImage: def.symbol)
-                        }
-                    }
-                }
-            }
-
+            // "Lägg till" comes directly under "Ny kategori", before the
+            // long default-categories list — otherwise the linked/import
+            // actions are scrolled off and easy to miss.
             Section(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
                 // Linked rows are Pro. Tapping them without Pro opens the paywall.
                 Button {
@@ -390,6 +378,21 @@ struct CategoryList: View {
                     if store.isPro { showStatementImport = true } else { showPaywall = true }
                 } label: {
                     Label(EconomyLocale.isSwedish ? "Importera kontoutdrag" : "Import bank statement", systemImage: "square.and.arrow.down")
+                }
+            }
+
+            // Built-in categories (Boende, Livsmedel, …) with their
+            // default icon and colour — only those not already used.
+            Section(EconomyLocale.isSwedish ? "Standardkategorier" : "Default categories") {
+                ForEach(DefaultCategories.all) { def in
+                    if !categoryData.categories.contains(where: { $0.categoryType == def.type && DefaultCategories.titleMatches($0.title, def.title) }) {
+                        Button {
+                            newCategory = DefaultCategories.category(for: def)
+                            isAddingNewCategory = true
+                        } label: {
+                            Label(def.title, systemImage: def.symbol)
+                        }
+                    }
                 }
             }
         } label: {
