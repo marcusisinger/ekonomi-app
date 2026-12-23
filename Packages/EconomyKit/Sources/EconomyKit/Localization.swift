@@ -28,3 +28,21 @@ public enum EconomyLocale {
         krFormatter.string(from: NSNumber(value: value)) ?? "0"
     }
 }
+
+
+#if canImport(SwiftUI)
+import SwiftUI
+
+extension View {
+    /// `navigationSubtitle` is iOS 26+ only; on older systems this is a
+    /// no-op so callers can use it unconditionally with the iOS 17 target.
+    @ViewBuilder
+    public func navSubtitle(_ text: String) -> some View {
+        if #available(iOS 26, *) {
+            self.navigationSubtitle(text)
+        } else {
+            self
+        }
+    }
+}
+#endif

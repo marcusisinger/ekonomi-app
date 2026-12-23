@@ -21,16 +21,18 @@ public struct IncomeView: View {
     private var isSwedish: Bool { EconomyLocale.isSwedish }
 
     public var body: some View {
-        Group {
-            if mode == "parental" {
-                FkassaView(settings: CalcSettings.shared)
-            } else {
-                SalaryView()
+        NavigationStack {
+            Group {
+                if mode == "parental" {
+                    FkassaView(settings: CalcSettings.shared)
+                } else {
+                    SalaryView()
+                }
             }
-        }
-        .safeAreaInset(edge: .top) {
-            VStack(alignment: .leading, spacing: 8) {
-                householdTitleRow
+            .safeAreaInset(edge: .top) {
+                // Tier 2: both income types visible at once as a segmented
+                // control. The tab title (Inkomst) and household name live
+                // in the navigation bar, like every other tab.
                 HStack(spacing: 8) {
                     incomeTypePicker
                     Spacer()
@@ -38,21 +40,20 @@ public struct IncomeView: View {
                         memberMenu
                     }
                 }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
+            .navigationTitle(isSwedish ? "Inkomst" : "Income")
+            .navSubtitle(householdSubtitle)
         }
     }
 
-    /// Tier 1: the current household as a plain title (deliberately not a
-    /// button — household switching and management lives in the Settings tab).
-    private var householdTitleRow: some View {
+    /// Household name for the nav-bar subtitle (households are switched and
+    /// managed in Settings, so this is display-only).
+    private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
-        return Text(name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name)
-            .font(.title2.weight(.bold))
-            .lineLimit(1)
-            .foregroundStyle(name.isEmpty ? .secondary : .primary)
+        return name.isEmpty ? (isSwedish ? "Hushåll" : "Household") : name
     }
 
     /// Tier 2: both income types visible at once as a segmented control.

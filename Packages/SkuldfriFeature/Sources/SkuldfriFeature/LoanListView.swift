@@ -123,42 +123,26 @@ struct LoanList: View {
                 }
             }
             }
-            // Header inset on the sidebar VStack: an inset on the
-            // NavigationSplitView reserves no space, so the first section
-            // header ("Kostnad") sat behind the header. No nav bar is kept
-            // here either — it would sit under the header.
-            .safeAreaInset(edge: .top) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(householdTitle)
-                        .font(.title2.weight(.bold))
-                        .lineLimit(1)
-                    HStack(spacing: 8) {
-                        Text(EconomyLocale.isSwedish ? "Lån" : "Loans")
-                            .font(.title2.weight(.bold))
-                            .lineLimit(1)
-                        Spacer()
-                        Button {
-                            // Free tier: one loan. Additional loans are Pro.
-                            if loanData.loans.count >= 1 && !store.isPro {
-                                showPaywall = true
-                            } else {
-                                newLoan = Loan(size: nil, interest: 3, years: 1)
-                                isAddingNewLoan = true
-                            }
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.title3)
-                                .padding(6)
-                                .background(Color(.secondarySystemBackground), in: Circle())
+            // Real navigation bar (title = tab, subtitle = household);
+            // the + button lives in the toolbar instead of a hand-rolled header.
+            .navigationTitle(EconomyLocale.isSwedish ? "Lån" : "Loans")
+            .navSubtitle(householdSubtitle)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        // Free tier: one loan. Additional loans are Pro.
+                        if loanData.loans.count >= 1 && !store.isPro {
+                            showPaywall = true
+                        } else {
+                            newLoan = Loan(size: nil, interest: 3, years: 1)
+                            isAddingNewLoan = true
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till lån" : "Add loan")
-                        .accessibilityIdentifier("add-loan-button")
+                    } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till lån" : "Add loan")
+                    .accessibilityIdentifier("add-loan-button")
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
             }
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .sheet(isPresented: $isAddingNewLoan) {
@@ -202,7 +186,7 @@ struct LoanList: View {
         }.navigationSplitViewStyle(.balanced)
     }
 
-    private var householdTitle: String {
+    private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
         return name.isEmpty
             ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name

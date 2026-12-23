@@ -215,28 +215,12 @@ struct CategoryList: View {
                     })
                 }
             }
-            // Header inset on the List itself: an inset on the
-            // NavigationSplitView reserves no space for the sidebar, so the
-            // first section header ("Balans") sat behind the header. No nav
-            // bar is kept here either — it would sit under the header.
-            .safeAreaInset(edge: .top) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !householdStore.household.name.trimmingCharacters(in: .whitespaces).isEmpty {
-                        Text(householdTitle)
-                            .font(.title2.weight(.bold))
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: 8) {
-                        Text(EconomyLocale.isSwedish ? "Hushållsbudget" : "Household budget")
-                            .font(.title2.weight(.bold))
-                            .lineLimit(1)
-                        Spacer()
-                        addMenu
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
+            // Real navigation bar (title = tab, subtitle = household);
+            // the + menu lives in the toolbar instead of a hand-rolled header.
+            .navigationTitle(EconomyLocale.isSwedish ? "Budget" : "Budget")
+            .navSubtitle(householdSubtitle)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { addMenu }
             }
             .sheet(isPresented: $isAddingNewCategory) {
                 NavigationStack {
@@ -307,8 +291,10 @@ struct CategoryList: View {
         }.navigationSplitViewStyle(.balanced)
     }
 
-    private var householdTitle: String {
-        householdStore.household.name.trimmingCharacters(in: .whitespaces)
+    private var householdSubtitle: String {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty
+            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
     }
 
     /// The + menu in the top header: new category, or link a loan / parental

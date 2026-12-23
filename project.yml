@@ -17,6 +17,13 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    # Automatic signing with the personal team. Kept here (not only in the
+    # generated, gitignored Ekonomi.xcodeproj) so `xcodegen generate`
+    # does not reset the team and force re-applying signing in Xcode.
+    # Provisioning profiles themselves stay machine-local; Xcode manages
+    # them under Automatic signing.
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: B427YH677C
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:

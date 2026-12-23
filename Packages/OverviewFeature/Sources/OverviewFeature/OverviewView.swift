@@ -8,6 +8,7 @@ import BudgetFeature
 /// `EconomyValues`, so this screen can never disagree with the tabs it sums.
 public struct OverviewView: View {
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var householdStore = HouseholdStore.shared
 
     private var swedish: Bool { EconomyLocale.isSwedish }
     private var values: EconomyValues { economy.values }
@@ -92,7 +93,13 @@ public struct OverviewView: View {
                 }
             }
             .navigationTitle(swedish ? "Hem" : "Home")
+            .navSubtitle(householdSubtitle)
         }
+    }
+
+    private var householdSubtitle: String {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? (swedish ? "Hushåll" : "Household") : name
     }
 
     private func householdRow(_ title: String, value: String, color: Color) -> some View {

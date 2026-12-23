@@ -30,6 +30,12 @@ struct SettingsView: View {
         (ApiStatus.riksbank, "Public API — referensränta", "https://api.riksbank.se"),
     ]
 
+    private var householdSubtitle: String {
+        let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty
+            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
+    }
+
     private var currentYear: Int {
         Calendar.current.component(.year, from: Date())
     }
@@ -199,6 +205,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
+        .navSubtitle(householdSubtitle)
         .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
             await refetchTax()
         }
