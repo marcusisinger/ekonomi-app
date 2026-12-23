@@ -1,5 +1,5 @@
 import XCTest
-@testable import SkuldfriFeature
+@testable import SkuldfriCore
 
 final class LoanMathTests: XCTestCase {
     override func setUp() {

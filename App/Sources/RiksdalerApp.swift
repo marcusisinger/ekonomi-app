@@ -3,6 +3,7 @@ import OverviewFeature
 import SalaryFeature
 import BudgetFeature
 import SkuldfriFeature
+import SkuldfriCore
 import EconomyKit
 
 @main

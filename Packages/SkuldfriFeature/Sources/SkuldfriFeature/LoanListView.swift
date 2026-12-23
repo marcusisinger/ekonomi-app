@@ -1,7 +1,10 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+#if os(iOS)
 import SlidingRuler
+#endif
+import SkuldfriCore
 
 enum Selection: Hashable {
     case loan(id: Loan.ID)
@@ -102,6 +105,8 @@ struct LoanList: View {
             else {
                 Text("year \(String(Int(round(year)) + loanReferenceYear))").bold()
             }
+            Group {
+            #if os(iOS)
             SlidingRuler(value: $year,
                          in: minYear...maxYear,
                          step: 10,
@@ -112,6 +117,16 @@ struct LoanList: View {
                 LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
           ))
             .padding(10)
+            #else
+            // macOS fallback (SlidingRuler is iOS-only); only used so `swift test` builds.
+            Picker("", selection: $year) {
+                ForEach(Int(minYear)...Int(maxYear), id: \.self) { offset in
+                    Text("\(offset + loanReferenceYear)").tag(Double(offset))
+                }
+            }
+            .padding(10)
+            #endif
+            }
             .onAppear {
                 // Align the schedule with SalaryFeature's income year (shared key "year",
                 // stored there as a calendar year). The ruler is an offset from loanReferenceYear.

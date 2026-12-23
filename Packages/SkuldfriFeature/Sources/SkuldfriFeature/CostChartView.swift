@@ -2,6 +2,7 @@
 import SwiftUI
 import EconomyKit
 import Charts
+import SkuldfriCore
 
 struct CostView: View {
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +44,9 @@ struct CostView: View {
                 })
             }
             .navigationTitle(EconomyLocale.isSwedish ? "Årlig kostnad" : "Yearly cost")
+            #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
     
     }
 }

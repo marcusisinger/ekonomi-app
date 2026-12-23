@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SkuldfriFeature",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "SkuldfriFeature", targets: ["SkuldfriFeature"])
     ],
@@ -12,7 +12,8 @@ let package = Package(
         .package(path: "../SlidingRuler")
     ],
     targets: [
-        .target(name: "SkuldfriFeature", dependencies: ["EconomyKit", "SlidingRuler"]),
-        .testTarget(name: "SkuldfriFeatureTests", dependencies: ["SkuldfriFeature"])
+        .target(name: "SkuldfriCore", dependencies: ["EconomyKit"]),
+        .target(name: "SkuldfriFeature", dependencies: ["SkuldfriCore", "EconomyKit", "SlidingRuler"]),
+        .testTarget(name: "SkuldfriCoreTests", dependencies: ["SkuldfriCore"])
     ]
 )

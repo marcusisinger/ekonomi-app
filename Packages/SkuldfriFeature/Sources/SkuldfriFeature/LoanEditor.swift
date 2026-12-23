@@ -2,7 +2,10 @@
 import SwiftUI
 import EconomyKit
 import Combine
+#if os(iOS)
 import SlidingRuler
+#endif
+import SkuldfriCore
 
 struct PercentSlidingRuler: View {
     @Binding var value: Double
@@ -17,6 +20,7 @@ struct PercentSlidingRuler: View {
     var body: some View {
         // Step 0.1 with 10 fractions gives 0.01 resolution, matching the
         // two decimals shown for interest rates.
+        #if os(iOS)
         SlidingRuler(value: $value,
                      in: 0...15.0,
                      step: 0.1,
@@ -24,6 +28,10 @@ struct PercentSlidingRuler: View {
                      formatter: formatter).mask(
                         LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing)
                      )
+        #else
+        // macOS fallback (SlidingRuler is iOS-only); only used so `swift test` builds.
+        Slider(value: $value, in: 0...15.0, step: 0.01)
+        #endif
     }
 }
 
@@ -41,6 +49,7 @@ struct DeltaSlidingRuler: View {
     }
 
     var body: some View {
+        #if os(iOS)
         SlidingRuler(value: $value,
                      in: -3...3,
                      step: 0.1,
@@ -48,6 +57,10 @@ struct DeltaSlidingRuler: View {
                      formatter: formatter).mask(
                         LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing)
                      )
+        #else
+        // macOS fallback (SlidingRuler is iOS-only); only used so `swift test` builds.
+        Slider(value: $value, in: -3...3, step: 0.01)
+        #endif
     }
 }
 
@@ -192,7 +205,10 @@ struct LoanEditor: View {
             
             HStack {
                 TextField(EconomyLocale.isSwedish ? "Lånets storlek" : "Size of loan", value: $loan.size, format: .number.precision(.fractionLength(0)))
-                    .bold().font(.title2).keyboardType(.numbersAndPunctuation)
+                    .bold().font(.title2)
+                    #if canImport(UIKit)
+                    .keyboardType(.numbersAndPunctuation)
+                    #endif
                 Text(Locale.current.currencySymbol ?? "kr").bold()
             }.padding(5)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }

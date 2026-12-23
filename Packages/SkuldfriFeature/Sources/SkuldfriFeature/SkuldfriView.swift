@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SkuldfriCore
 
 /// Skuldfri module entry point — ported from loan-app's loanApp.swift.
 /// Loads/saves loans and publishes totals; first-launch guidance is the

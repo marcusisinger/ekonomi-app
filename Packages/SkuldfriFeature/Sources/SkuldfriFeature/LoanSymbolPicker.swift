@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SkuldfriCore
 
 struct SymbolPicker: View {
     @Binding var loan: Loan

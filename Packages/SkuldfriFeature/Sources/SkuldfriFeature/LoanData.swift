@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SkuldfriCore
 
 class LoanData: ObservableObject {        
     @Published var loans: [Loan] = []

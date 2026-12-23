@@ -120,7 +120,7 @@ public struct PlotPoint: Identifiable, Hashable, Sendable {
 
 public extension Cost {
     /// Interest and mortgage per year, labelled for the chart.
-    func getPlotPoints() -> [(String, [PlotPoint])] {
+    public func getPlotPoints() -> [(String, [PlotPoint])] {
         let sortedBills = bills.sorted { $0.year < $1.year }
         let minYear = sortedBills.first?.year ?? 0
         let maxYear = sortedBills.last?.year ?? 50
