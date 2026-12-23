@@ -106,6 +106,17 @@ struct RootTabView: View {
             get: { !hasShownOnboarding },
             set: { if !$0 { hasShownOnboarding = true } }
         )) { GuidedTour() }
+        .onAppear {
+            // Hem reads budget totals from the shared store; publish them
+            // now instead of waiting for the Budget tab to load.
+            #if DEBUG
+            if !EconomyStore.shared.demoSeeded {
+                BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
+            }
+            #else
+            BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
+            #endif
+        }
         .onChange(of: economy.tabRequest) { _, tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.
             guard let tab else { return }

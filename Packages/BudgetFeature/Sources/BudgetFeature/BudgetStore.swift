@@ -92,4 +92,23 @@ final class CategoryData: ObservableObject {
         }
     }
 }
+
+/// Publishes budget totals for a household without opening the Budget tab,
+/// so Hem shows real numbers on launch instead of waiting for BudgetView.
+/// Read-only: applies the same pure transforms BudgetView applies before
+/// publishing, but never saves or consumes income snapshots. BudgetView
+/// re-publishes with its full pipeline when it appears.
+public enum BudgetTotals {
+    public static func publish(householdID: UUID?) {
+        let data = CategoryData()
+        data.load(householdID: householdID)
+        let normalized = normalizingSnapshotRows(decouplingSalaryRows(data.categories))
+        let balance = BudgetData.balance(of: normalized)
+        EconomyStore.shared.update {
+            $0.budgetBalance = balance.absolute
+            $0.budgetIncome = balance.income
+            $0.budgetExpenses = balance.expenses
+        }
+    }
+}
 #endif
