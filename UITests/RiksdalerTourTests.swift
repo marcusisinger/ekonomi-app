@@ -198,47 +198,6 @@ final class RiksdalerTourTests: XCTestCase {
         snap("detail-chart")
     }
 
-    // TEMP PROBE: is the add-category sheet's Add button enabled when a
-    // default category pre-fills the title (user reported it greyed out)?
-    func testProbeDefaultCategoryAddButtonEnabled() throws {
-        tapTab("Budget", "Budget")
-        sleep(1)
-        XCTAssertTrue(app.buttons["budget-add-menu"].waitForExistence(timeout: 5))
-        app.buttons["budget-add-menu"].tap()
-        var picked = false
-        for name in ["Övrigt", "Other", "Hälsa", "Health", "Transport",
-                     "Nöje & fritid", "Entertainment & leisure", "Livsmedel", "Food", "Boende", "Home"] {
-            let b = app.buttons[name]
-            if b.waitForExistence(timeout: 3) { b.tap(); picked = true; break }
-        }
-        XCTAssertTrue(picked, "a default category menu item should exist")
-        // The + menu button behind the sheet also carries the label
-        // "Lägg till", so wait on the sheet button's unique identifier.
-        let btn = app.buttons["budget-add-category-confirm"]
-        XCTAssertTrue(btn.waitForExistence(timeout: 10), "sheet Add button should appear")
-        print("PROBE default-category Add isEnabled=\(btn.isEnabled)")
-        XCTAssertTrue(btn.isEnabled, "Add should be enabled when a default category pre-fills the title")
-    }
-
-    // TEMP PROBE: typing a title into a fresh "Ny kategori" sheet.
-    func testProbeTypedTitleEnablesAddButton() throws {
-        tapTab("Budget", "Budget")
-        sleep(1)
-        XCTAssertTrue(app.buttons["budget-add-menu"].waitForExistence(timeout: 5))
-        app.buttons["budget-add-menu"].tap()
-        sleep(1)
-        XCTAssertTrue(tapButton(namedAnyOf: ["Ny kategori", "New category"]), "Ny kategori should exist")
-        let field = app.textFields["Ny kategori"].exists ? app.textFields["Ny kategori"] : app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "title field should appear")
-        field.tap()
-        field.typeText("Probtitel")
-        sleep(2)
-        let btn = app.buttons["budget-add-category-confirm"]
-        XCTAssertTrue(btn.waitForExistence(timeout: 10), "sheet Add button should appear")
-        print("PROBE typed-title Add isEnabled=\(btn.isEnabled)")
-        XCTAssertTrue(btn.isEnabled, "Add should be enabled once a title is typed")
-    }
-
     func testTabsSmoke() throws {
         snap("smoke-hem")
         tapTab("Inkomst", "Income")
