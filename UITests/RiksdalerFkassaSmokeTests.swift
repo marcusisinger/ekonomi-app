@@ -52,7 +52,7 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         clear.tap()
         sleep(2)
         var found: [String] = []
-        for el in app.descendants(matching: .any) {
+        for el in app.descendants(matching: .any).allElementsBoundByIndex {
             let label = el.label
             let ident = el.identifier
             if ["Rensa", "Clear", "Avbryt", "Cancel", "calendar-clear-confirm"].contains(where: { label.contains($0) || ident.contains($0) }) {
