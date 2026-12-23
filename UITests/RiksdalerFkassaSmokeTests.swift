@@ -53,12 +53,15 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         // The title is a large title below the toolbar (y > 100), same
         // as the salary view — switching segments must not change the
         // nav-bar display mode.
-        let title = app.staticTexts["Inkomst"].exists
-            ? app.staticTexts["Inkomst"]
-            : app.staticTexts["Income"]
+        // Scope to the navigation bar: the tab bar also has an
+        // "Income" label, which would match an unscoped query.
+        let title = app.navigationBars.staticTexts["Inkomst"].exists
+            ? app.navigationBars.staticTexts["Inkomst"]
+            : app.navigationBars.staticTexts["Income"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "navigation title missing")
         XCTAssertGreaterThan(title.frame.minY, 100,
                           "title should be a large title below the toolbar, got frame \(title.frame)")
+        snap("fkassa-large-title")
 
         // Clear the month first so the starting state is empty,
         // regardless of what a previous test run left behind.
@@ -80,6 +83,6 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         sleep(1)
         XCTAssertEqual(first.value as? String ?? "", "100",
                        "tapping day 1 should set it to 100%")
-        snap("fkassa-title-inline-day-tap")
+        snap("fkassa-day-tap")
     }
 }
