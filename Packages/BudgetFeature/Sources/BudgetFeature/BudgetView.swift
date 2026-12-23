@@ -310,6 +310,21 @@ struct CategoryList: View {
                 Label(EconomyLocale.isSwedish ? "Ny kategori" : "New category", systemImage: "plus")
             }
 
+            // Built-in categories (Boende, Livsmedel, …) with their
+            // default icon and colour — only those not already used.
+            Section(EconomyLocale.isSwedish ? "Standardkategorier" : "Default categories") {
+                ForEach(DefaultCategories.all) { def in
+                    if !categoryData.categories.contains(where: { $0.categoryType == def.type && DefaultCategories.titleMatches($0.title, def.title) }) {
+                        Button {
+                            newCategory = DefaultCategories.category(for: def)
+                            isAddingNewCategory = true
+                        } label: {
+                            Label(def.title, systemImage: def.symbol)
+                        }
+                    }
+                }
+            }
+
             Section(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
                 // Linked rows are Pro. Tapping them without Pro opens the paywall.
                 Button {

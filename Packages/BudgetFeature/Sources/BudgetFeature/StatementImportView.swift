@@ -177,10 +177,14 @@ struct StatementImportView: View {
             // Only the likely ones start checked — the rest are a
             // review list, not a decision already made.
             selected = Set(suggestions.filter { $0.confidence == .high }.map(\.id))
+            // Pre-select the target category: an existing one whose
+            // title matches the bank category / payee, else the
+            // matching default (or the generic one, so an unknown
+            // payee still collapses into a shared category).
             // reduce, not Dictionary(uniqueKeysWithValues:) — a
             // duplicate id must never crash the import.
             categoryChoice = suggestions.reduce(into: [String: UUID?]()) { dict, suggestion in
-                dict[suggestion.id] = nil
+                dict[suggestion.id] = StatementImportView.initialChoice(for: suggestion, in: categoryData.categories)
             }
             errorMessage = nil
         } catch {
@@ -188,22 +192,54 @@ struct StatementImportView: View {
         }
     }
 
+    /// Initial picker choice for a suggestion: existing category by
+    /// folded title match, else a default sentinel, else nil (new).
+    static func initialChoice(for suggestion: StatementImport.Suggestion, in existing: [Category]) -> UUID? {
+        let type: CategoryType = suggestion.isIncome ? .income : .expense
+        for candidate in [suggestion.bankCategory, suggestion.payee].compactMap({ $0 }) {
+            if let match = existing.first(where: { $0.categoryType == type && DefaultCategories.titleMatches($0.title, candidate) }) {
+                return match.id
+            }
+        }
+        let def = DefaultCategories.matching(bankCategory: suggestion.bankCategory,
+                                             payee: suggestion.payee, type: type)
+            ?? DefaultCategories.generic(for: type)
+        return def.flatMap { DefaultCategories.sentinelID(forKey: $0.key) }
+    }
+
+    /// Resolve the chosen target to an index in `updated`, creating
+    /// the category when needed: a real id reuses it, a sentinel
+    /// creates (or reuses) the default, nil reuses an existing
+    /// category with the same title or creates a plain new one.
+    private func targetIndex(for suggestion: StatementImport.Suggestion, in updated: inout [Category]) -> Int {
+        let type: CategoryType = suggestion.isIncome ? .income : .expense
+        if let chosen = categoryChoice[suggestion.id] ?? nil {
+            if let index = updated.firstIndex(where: { $0.id == chosen }) { return index }
+            if let key = DefaultCategories.defaultKey(forSentinel: chosen),
+               let def = DefaultCategories.def(forKey: key) {
+                if let existing = updated.firstIndex(where: { $0.categoryType == type && DefaultCategories.titleMatches($0.title, def.title) }) {
+                    return existing
+                }
+                updated.append(DefaultCategories.category(for: def))
+                return updated.count - 1
+            }
+        }
+        let title = suggestion.bankCategory ?? suggestion.payee
+        if let index = updated.firstIndex(where: { $0.categoryType == type && DefaultCategories.titleMatches($0.title, title) }) {
+            return index
+        }
+        updated.append(Category(title: title, subcategories: [], categoryType: type))
+        return updated.count - 1
+    }
+
     private func apply() {
         var updated = categoryData.categories
         for suggestion in suggestions where selected.contains(suggestion.id) {
             let row = Subcategory(name: suggestion.payee, value: abs(suggestion.amount))
-            if let chosen = categoryChoice[suggestion.id] ?? nil,
-               let index = updated.firstIndex(where: { $0.id == chosen }) {
-                // Avoid adding the same payee twice.
-                if !updated[index].subcategories.contains(where: { $0.name == row.name }) {
-                    updated[index].subcategories.append(row)
-                }
-            } else {
-                updated.append(Category(
-                    title: suggestion.bankCategory ?? suggestion.payee,
-                    subcategories: [row],
-                    categoryType: suggestion.isIncome ? .income : .expense
-                ))
+            let index = targetIndex(for: suggestion, in: &updated)
+            // Avoid adding the same payee twice.
+            if !updated[index].subcategories.contains(where: { $0.name == row.name }) {
+                updated[index].subcategories.append(row)
             }
         }
         categoryData.categories = updated
@@ -249,6 +285,13 @@ private struct SuggestionRow: View {
 
     private var sv: Bool { EconomyLocale.isSwedish }
 
+    /// Defaults not already present under this type — shown so the
+    /// user can file a suggestion into a shared category instead of
+    /// creating a new one per payee.
+    private var missingDefaults: [DefaultCategoryDef] {
+        DefaultCategories.missing(from: categories, type: suggestion.isIncome ? .income : .expense)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { isSelected }, set: onToggle)) {
@@ -265,12 +308,21 @@ private struct SuggestionRow: View {
             if isSelected {
                 Picker(sv ? "Kategori" : "Category", selection: $categoryChoice) {
                     Text(sv ? "Ny kategori" : "New category").tag(UUID?.none)
-                    ForEach(categories) { category in
-                        Text(category.title.isEmpty ? "–" : category.title).tag(UUID?.some(category.id))
+                    Section(sv ? "Standard" : "Defaults") {
+                        ForEach(missingDefaults) { def in
+                            if let sentinel = DefaultCategories.sentinelID(forKey: def.key) {
+                                Text(def.title).tag(UUID?.some(sentinel))
+                            }
+                        }
+                    }
+                    Section(sv ? "Mina" : "Mine") {
+                        ForEach(categories) { category in
+                            Text(category.title.isEmpty ? "–" : category.title).tag(UUID?.some(category.id))
+                        }
                     }
                 }
                 .pickerStyle(.menu)
-                .disabled(categories.isEmpty)
+                .disabled(categories.isEmpty && missingDefaults.isEmpty)
             }
         }
         .padding(.vertical, 2)
