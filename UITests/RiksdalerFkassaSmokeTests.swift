@@ -58,6 +58,15 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         XCTAssertLessThan(title.frame.minY, 100,
                           "title should sit in the top bar, got frame \(title.frame)")
 
+        // Clear the month first so the starting state is empty,
+        // regardless of what a previous test run left behind.
+        let clear = app.buttons["Rensa"].exists
+            ? app.buttons["Rensa"]
+            : app.buttons["Clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "clear button missing")
+        clear.tap()
+        sleep(1)
+
         // Tapping a day cycles it: empty → 100%.
         let first = app.staticTexts["calendar-day-1"]
         XCTAssertTrue(first.waitForExistence(timeout: 10), "day 1 cell missing")
