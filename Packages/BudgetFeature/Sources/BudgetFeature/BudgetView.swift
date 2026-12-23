@@ -152,8 +152,11 @@ struct CategoryList: View {
 
     @State private var selection: Category?
     @State var newSelection: Selection?
-    @State private var isAddingNewCategory = false
-    @State private var newCategory = Category()
+    /// Initial value for the add-category sheet. The sheet owns its own
+    /// draft from this, so pre-filling a default category's title also
+    /// enables the confirm button — sharing a @State here made the
+    /// toolbar capture the empty title at presentation.
+    @State private var addCategoryInitial: Category?
     /// Source waiting for a category choice when linking from the + menu.
     @State private var pendingLink: BudgetRowSource?
     @State private var showPaywall = false
@@ -260,26 +263,9 @@ struct CategoryList: View {
                      ? "Länkade rader från Lön och Lån påverkas inte."
                      : "Linked rows from Salary and Loans are not affected.")
             }
-            .sheet(isPresented: $isAddingNewCategory) {
-                NavigationStack {
-                    CategoryEditor(category: $newCategory)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
-                                    isAddingNewCategory = false
-                                }
-                            }
-                            ToolbarItem {
-                                Button {
-                                    categoryData.add(removingBlankSubcategories(newCategory))
-                                    isAddingNewCategory = false
-                                } label: {
-                                    Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
-                                }
-                                .accessibilityIdentifier("budget-add-category-confirm")
-                                .disabled(newCategory.title.isEmpty)
-                            }
-                        }
+            .sheet(item: $addCategoryInitial) { initial in
+                AddCategorySheet(initial: initial) { draft in
+                    categoryData.add(removingBlankSubcategories(draft))
                 }
             }
             .sheet(isPresented: $showPaywall) { PaywallView() }
@@ -350,8 +336,7 @@ struct CategoryList: View {
     private var addMenu: some View {
         Menu {
             Button {
-                newCategory = Category(color: ColorOptions.random().rgbaColor)
-                isAddingNewCategory = true
+                addCategoryInitial = Category(color: ColorOptions.random().rgbaColor)
             } label: {
                 Label(EconomyLocale.isSwedish ? "Ny kategori" : "New category", systemImage: "plus")
             }
@@ -388,8 +373,7 @@ struct CategoryList: View {
                 ForEach(DefaultCategories.all) { def in
                     if !categoryData.categories.contains(where: { $0.categoryType == def.type && DefaultCategories.titleMatches($0.title, def.title) }) {
                         Button {
-                            newCategory = DefaultCategories.category(for: def)
-                            isAddingNewCategory = true
+                            addCategoryInitial = DefaultCategories.category(for: def)
                         } label: {
                             Label(def.title, systemImage: def.symbol)
                         }
@@ -413,6 +397,45 @@ struct CategoryList: View {
 /// leave) should live in, instead of always creating a new top-level row.
 /// Picking an existing category adds the amount as a linked subcategory of
 /// it; picking "Ny kategori" creates a standalone linked row as before.
+/// Add-category sheet. Owns its own draft, seeded from `initial`, so the
+/// toolbar's disabled state always reflects the draft the user sees —
+/// including when a default category pre-fills the title.
+struct AddCategorySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let initial: Category
+    let onConfirm: (Category) -> Void
+    @State private var draft: Category
+
+    init(initial: Category, onConfirm: @escaping (Category) -> Void) {
+        self.initial = initial
+        self.onConfirm = onConfirm
+        _draft = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            CategoryEditor(category: $draft)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
+                            dismiss()
+                        }
+                    }
+                    ToolbarItem {
+                        Button {
+                            onConfirm(draft)
+                            dismiss()
+                        } label: {
+                            Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
+                        }
+                        .accessibilityIdentifier("budget-add-category-confirm")
+                        .disabled(draft.title.isEmpty)
+                    }
+                }
+        }
+    }
+}
+
 struct LinkCategoryPicker: View {
     let source: BudgetRowSource
     @ObservedObject var economy: EconomyStoreModel
