@@ -198,6 +198,51 @@ final class RiksdalerTourTests: XCTestCase {
         snap("detail-chart")
     }
 
+    // TEMP PROBE: is the add-category sheet's Add button enabled when a
+    // default category pre-fills the title (user reported it greyed out)?
+    func testProbeDefaultCategoryAddButtonEnabled() throws {
+        tapTab("Budget", "Budget")
+        sleep(1)
+        XCTAssertTrue(app.buttons["budget-add-menu"].waitForExistence(timeout: 5))
+        app.buttons["budget-add-menu"].tap()
+        sleep(1)
+        var picked = false
+        for name in ["Övrigt", "Other", "Hälsa", "Health", "Transport",
+                     "Nöje & fritid", "Entertainment & leisure", "Livsmedel", "Food", "Boende", "Home"] {
+            let b = app.buttons[name]
+            if b.waitForExistence(timeout: 2) { b.tap(); picked = true; break }
+        }
+        XCTAssertTrue(picked, "a default category menu item should exist")
+        sleep(1)
+        snap("probe-default-sheet")
+        let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
+        XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
+        print("PROBE default-category Add isEnabled=\(btn.isEnabled)")
+        XCTAssertTrue(btn.isEnabled, "Add should be enabled when a default category pre-fills the title")
+    }
+
+    // TEMP PROBE: typing a title into a fresh "Ny kategori" sheet.
+    func testProbeTypedTitleEnablesAddButton() throws {
+        tapTab("Budget", "Budget")
+        sleep(1)
+        XCTAssertTrue(app.buttons["budget-add-menu"].waitForExistence(timeout: 5))
+        app.buttons["budget-add-menu"].tap()
+        sleep(1)
+        XCTAssertTrue(tapButton(namedAnyOf: ["Ny kategori", "New category"]), "Ny kategori should exist")
+        sleep(1)
+        snap("probe-new-category-empty")
+        let field = app.textFields["Ny kategori"].exists ? app.textFields["Ny kategori"] : app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "title field should appear")
+        field.tap()
+        field.typeText("Probtitel")
+        sleep(1)
+        snap("probe-new-category-typed")
+        let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
+        XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
+        print("PROBE typed-title Add isEnabled=\(btn.isEnabled)")
+        XCTAssertTrue(btn.isEnabled, "Add should be enabled once a title is typed")
+    }
+
     func testTabsSmoke() throws {
         snap("smoke-hem")
         tapTab("Inkomst", "Income")
