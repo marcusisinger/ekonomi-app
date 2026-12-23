@@ -214,7 +214,10 @@ final class RiksdalerTourTests: XCTestCase {
         }
         XCTAssertTrue(picked, "a default category menu item should exist")
         sleep(2)
-        let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
+        // Scope to the sheet: the + menu behind it also carries the
+        // accessibility label "Lägg till".
+        let sheet = app.sheets.firstMatch
+        let btn = sheet.buttons["Lägg till"].exists ? sheet.buttons["Lägg till"] : sheet.buttons["Add"]
         XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
         print("PROBE default-category Add isEnabled=\(btn.isEnabled)")
         XCTAssertTrue(btn.isEnabled, "Add should be enabled when a default category pre-fills the title")
@@ -234,7 +237,8 @@ final class RiksdalerTourTests: XCTestCase {
         field.tap()
         field.typeText("Probtitel")
         sleep(2)
-        let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
+        let sheet = app.sheets.firstMatch
+        let btn = sheet.buttons["Lägg till"].exists ? sheet.buttons["Lägg till"] : sheet.buttons["Add"]
         XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
         print("PROBE typed-title Add isEnabled=\(btn.isEnabled)")
         XCTAssertTrue(btn.isEnabled, "Add should be enabled once a title is typed")
