@@ -1,8 +1,8 @@
 import XCTest
 
-/// Smoke test for the föräldrapenning (Fkassa) view: the navigation title
-/// sits inline in the top bar, and calendar drag-painting is behind a
-/// toggle that starts off.
+/// Smoke test for the föräldrapenning (Fkassa) view: the navigation
+/// title sits inline in the top bar (only in this view), and tapping a
+/// calendar day cycles its coverage.
 final class RiksdalerFkassaSmokeTests: XCTestCase {
 
     private var app: XCUIApplication!
@@ -28,7 +28,8 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         add(attachment)
     }
 
-    func testFkassaTitleInlineAndPaintToggleOffByDefault() throws {
+    /// Taps the Inkomst/Income tab and switches to föräldrapenning.
+    private func openParentalLeave() throws {
         let incomeTab = app.tabBars.buttons["Inkomst"].exists
             ? app.tabBars.buttons["Inkomst"]
             : app.tabBars.buttons["Income"]
@@ -36,66 +37,34 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         incomeTab.tap()
         sleep(1)
 
-        // Switch to föräldrapenning.
         let parental = app.buttons["Föräldrapenning"].exists
             ? app.buttons["Föräldrapenning"]
             : app.buttons["Parental leave"]
         XCTAssertTrue(parental.waitForExistence(timeout: 10), "parental-leave segment missing")
         parental.tap()
         sleep(2)
-
-        // Trial auto-starts on first launch, so the Pro calendar shows.
-        let paintToggle = app.buttons["calendar-paint-mode"]
-        XCTAssertTrue(paintToggle.waitForExistence(timeout: 10), "paint-mode toggle missing")
-        XCTAssertEqual(paintToggle.value as? String ?? "", "0",
-                       "paint mode should be off by default")
-        snap("fkassa-title-inline-paint-off")
-
-        paintToggle.tap()
-        sleep(1)
-        XCTAssertEqual(paintToggle.value as? String ?? "", "1",
-                       "paint mode should be on after tapping the toggle")
-        let hint = app.staticTexts["calendar-legend-hint"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 5), "legend hint missing")
-        XCTAssertTrue(hint.label.contains("Dra över dagar") || hint.label.contains("Drag over days"),
-                      "legend hint should describe dragging while paint mode is on, got: \(hint.label)")
-        snap("fkassa-paint-on")
     }
 
-    func testPaintModeDragPaintsMultipleDays() throws {
-        let incomeTab = app.tabBars.buttons["Inkomst"].exists
-            ? app.tabBars.buttons["Inkomst"]
-            : app.tabBars.buttons["Income"]
-        XCTAssertTrue(incomeTab.waitForExistence(timeout: 10), "Income tab missing")
-        incomeTab.tap()
-        sleep(1)
+    func testFkassaTitleInlineAndDayTapCycles() throws {
+        try openParentalLeave()
 
-        let parental = app.buttons["Föräldrapenning"].exists
-            ? app.buttons["Föräldrapenning"]
-            : app.buttons["Parental leave"]
-        XCTAssertTrue(parental.waitForExistence(timeout: 10), "parental-leave segment missing")
-        parental.tap()
-        sleep(2)
+        // Trial auto-starts on first launch, so the Pro calendar shows.
+        // The title is inline in the top bar (y < 100), next to the
+        // member picker, rather than a large-title block below it.
+        let title = app.staticTexts["Inkomst"].exists
+            ? app.staticTexts["Inkomst"]
+            : app.staticTexts["Income"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "navigation title missing")
+        XCTAssertLessThan(title.frame.minY, 100,
+                          "title should sit in the top bar, got frame \(title.frame)")
 
-        let paintToggle = app.buttons["calendar-paint-mode"]
-        XCTAssertTrue(paintToggle.waitForExistence(timeout: 10), "paint-mode toggle missing")
-        paintToggle.tap()
-        sleep(1)
-        XCTAssertEqual(paintToggle.value as? String ?? "", "1",
-                       "paint mode should be on before dragging")
-
+        // Tapping a day cycles it: empty → 100%.
         let first = app.staticTexts["calendar-day-1"]
-        let fourth = app.staticTexts["calendar-day-4"]
         XCTAssertTrue(first.waitForExistence(timeout: 10), "day 1 cell missing")
-        XCTAssertTrue(fourth.waitForExistence(timeout: 10), "day 4 cell missing")
-        first.press(forDuration: 0.1, thenDragTo: fourth)
+        first.tap()
         sleep(1)
-
-        for day in 1...4 {
-            let cell = app.staticTexts["calendar-day-\(day)"]
-            XCTAssertEqual(cell.value as? String ?? "", "100",
-                           "day \(day) should be painted to 100% by the drag")
-        }
-        snap("fkassa-paint-drag")
+        XCTAssertEqual(first.value as? String ?? "", "100",
+                       "tapping day 1 should set it to 100%")
+        snap("fkassa-title-inline-day-tap")
     }
 }

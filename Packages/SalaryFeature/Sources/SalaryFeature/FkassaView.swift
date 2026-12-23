@@ -58,7 +58,7 @@ public struct FkassaView: View {
     /// föräldralön. Falls back to 30 % before the first calculation.
     @State private var lastTaxRate: Double = 0.30
     @State private var showResetConfirmation = false
-    /// Bumped by the calendar on every paint so this view re-reads the
+    /// Bumped by the calendar on every plan edit so this view re-reads the
     /// plan from storage (basis text, monthly breakdown). The plan lives
     /// in UserDefaults, so without this the parent only refreshes on
     /// incidental state changes — the old Beräkna button used to force it.
@@ -128,7 +128,7 @@ public struct FkassaView: View {
     public var body: some View {
         @Bindable var settings = settings
         // Reading planRevision makes the body re-evaluate when the
-        // calendar paints a day, so `plans` below is never stale.
+        // calendar edits a day, so `plans` below is never stale.
         let _ = planRevision
         ScrollView {
                 VStack(spacing: 20) {

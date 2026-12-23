@@ -49,23 +49,7 @@ struct PlanningCalendar: View {
     @State private var weekdayPattern: Set<Int> = [] // kalender-veckodagar: 1=sön ... 7=lör
     @State private var blockedTaps = 0 // ökar när budgeten stoppar ett tryck (haptisk feedback)
     @State private var planRevision = 0
-    /// Frames of day cells in the `calendarGrid` coordinate space, so a
-    /// drag can find the day under the finger.
-    @State private var cellFrames: [Date: CGRect] = [:]
-    /// Days already painted by the current press-and-drag, so a day is
-    /// cycled only once per press even if the finger lingers or leaves
-    /// and comes back. The grid re-renders after every paint, which can
-    /// interrupt and restart the gesture; a single "last day" guard does
-    /// not survive that, so keep the whole set for the press.
-    @State private var dragPaintedDates: Set<Date> = []
-    /// When the last day was painted; a gap over half a second means the
-    /// press ended without onEnded (gesture cancelled) and the next
-    /// onChanged starts a fresh press.
-    @State private var lastPaintAt: Date?
-    /// Drag-to-paint is opt-in: scrolling over the grid must not paint
-    /// days by accident. When off, a press cycles only the first day
-    /// touched; when on, every day under the finger cycles once.
-    @State private var paintMode = false
+
     
     private let budget = 195
     
@@ -93,22 +77,7 @@ struct PlanningCalendar: View {
 
             Spacer()
 
-            Button {
-                paintMode.toggle()
-            } label: {
-                Label(EconomyLocale.isSwedish ? "Måla" : "Paint",
-                      systemImage: "paintbrush.fill")
-                    .font(.caption)
-                    .bold()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 14)
-                        .fill(paintMode ? Color.accentColor : Color(.systemGray5)))
-                    .foregroundStyle(paintMode ? .white : .primary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("calendar-paint-mode")
-            .accessibilityValue(paintMode ? "1" : "0")
+
             
             Button(action: {
                 if let newDate = calendar.date(byAdding: .month, value: -1, to: selectedDate) {
@@ -195,19 +164,6 @@ struct PlanningCalendar: View {
             }
         }
         return grid
-            .coordinateSpace(name: "calendarGrid")
-            // Press and drag, like selecting photos: the first day cycles
-            // on touch-down, and (only in paint mode) every new day the
-            // finger passes over cycles once. A plain tap is just a drag
-            // that never moves. simultaneousGesture, not gesture: a plain
-            // .gesture on a ScrollView child is cancelled as soon as the
-            // scroll pan claims the touch, so only the first day painted.
-            .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("calendarGrid"))
-                .onChanged { value in paintDate(at: value.location) }
-                .onEnded { _ in endPaintPress() })
-            .onPreferenceChange(CellFrameKey.self) { frames in
-                cellFrames = Dictionary(frames.map { ($0.date, $0.frame) }, uniquingKeysWith: { _, last in last })
-            }
     }
     
     private func dayCell(for day: Int?, month: Date, byDate: [Date: Int]) -> some View {
@@ -229,12 +185,7 @@ struct PlanningCalendar: View {
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("calendar-day-\(day)")
                     .accessibilityValue(coverage.map { "\($0)" } ?? "")
-                    .background(GeometryReader { geo in
-                        Color.clear.preference(
-                            key: CellFrameKey.self,
-                            value: [CellFrame(date: date, frame: geo.frame(in: .named("calendarGrid")))]
-                        )
-                    })
+                    .onTapGesture { cycleDay(date: date) }
             } else {
                 Text("")
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -242,39 +193,7 @@ struct PlanningCalendar: View {
         }
     }
 
-    private struct CellFrame: Equatable {
-        let date: Date
-        let frame: CGRect
-    }
 
-    private struct CellFrameKey: PreferenceKey {
-        static var defaultValue: [CellFrame] = []
-        static func reduce(value: inout [CellFrame], nextValue: () -> [CellFrame]) {
-            value.append(contentsOf: nextValue())
-        }
-    }
-
-    /// Cycles the day under `location`, if it is a new day for this press.
-    /// Outside paint mode only the first day of a press is cycled, so a
-    /// scroll that starts on the grid cannot paint days.
-    private func paintDate(at location: CGPoint) {
-        // A long pause means the previous press is over even if onEnded
-        // never fired (the gesture was cancelled by a re-render).
-        if let lastPaintAt, Date().timeIntervalSince(lastPaintAt) > 0.5 {
-            dragPaintedDates.removeAll()
-        }
-        guard let date = cellFrames.first(where: { $0.value.contains(location) })?.key,
-              !dragPaintedDates.contains(date) else { return }
-        if !paintMode, !dragPaintedDates.isEmpty { return }
-        dragPaintedDates.insert(date)
-        lastPaintAt = Date()
-        cycleDay(date: date)
-    }
-
-    private func endPaintPress() {
-        dragPaintedDates.removeAll()
-        lastPaintAt = nil
-    }
     
     // MARK: - Snabbfyll
     
@@ -328,6 +247,19 @@ struct PlanningCalendar: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(weekdayPattern.isEmpty)
+                
+                Menu {
+                    Button(EconomyLocale.isSwedish ? "Nästa månad" : "Next month") { copyMonth(toNextMonths: 1) }
+                    Button(EconomyLocale.isSwedish ? "Nästa 3 månader" : "Next 3 months") { copyMonth(toNextMonths: 3) }
+                    Button(EconomyLocale.isSwedish ? "Nästa 6 månader" : "Next 6 months") { copyMonth(toNextMonths: 6) }
+                } label: {
+                    Label(EconomyLocale.isSwedish ? "Kopiera" : "Copy", systemImage: "doc.on.doc")
+                        .font(.footnote)
+                        .bold()
+                }
+                .buttonStyle(.bordered)
+                .disabled(!displayedMonthHasPlan)
+                .accessibilityIdentifier("calendar-copy-month")
                 
                 Button(action: clearMonth) {
                     Text(EconomyLocale.isSwedish ? "Rensa" : "Clear")
@@ -412,9 +344,7 @@ struct PlanningCalendar: View {
                     }
                 }
             }
-            Text(paintMode
-                 ? (EconomyLocale.isSwedish ? "Dra över dagar för att ändra" : "Drag over days to change them")
-                 : (EconomyLocale.isSwedish ? "Tryck på en dag för att ändra · slå på Måla för att dra" : "Tap a day to change it · turn on Paint to drag"))
+            Text(EconomyLocale.isSwedish ? "Tryck på en dag för att ändra" : "Tap a day to change it")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .accessibilityIdentifier("calendar-legend-hint")
@@ -524,6 +454,37 @@ struct PlanningCalendar: View {
     private func clearMonth() {
         var byDate = planByDate
         byDate = byDate.filter { !calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+        setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
+    }
+
+    private var displayedMonthHasPlan: Bool {
+        planByDate.keys.contains { calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+    }
+
+    /// Copies the displayed month's plan to the next `count` months,
+    /// day-of-month by day-of-month (day 1 → day 1, etc.), skipping
+    /// days that don't exist in the target month. Only empty days in
+    /// the target months are filled (existing entries are kept), and
+    /// the global budget still applies, so copying stops filling once
+    /// the budget is used up.
+    private func copyMonth(toNextMonths count: Int) {
+        var byDate = planByDate
+        var total = totalPct(byDate)
+        let sourceDays = byDate.filter { calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
+        guard !sourceDays.isEmpty else { return }
+        for offset in 1...count {
+            guard let targetMonth = calendar.date(byAdding: .month, value: offset, to: displayedMonth),
+                  let days = calendar.range(of: .day, in: .month, for: targetMonth) else { continue }
+            for day in days {
+                guard let sourceDate = calendar.date(byAdding: .day, value: day - 1, to: displayedMonth),
+                      let level = sourceDays[sourceDate] else { continue }
+                guard let targetDate = calendar.date(byAdding: .day, value: day - 1, to: targetMonth),
+                      byDate[targetDate] == nil else { continue }
+                guard total + level <= budget * 100 else { continue }
+                byDate[targetDate] = level
+                total += level
+            }
+        }
         setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
