@@ -1,4 +1,7 @@
-xcuserdata/
 *.xcuserstate
 .DS_Store
 .build/
+App/Info.plist
+Ekonomi.xcodeproj/
+build/
+xcuserdata/
