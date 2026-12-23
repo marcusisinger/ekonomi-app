@@ -1,0 +1,65 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "ED4AEF7B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "129.00",
+      "familyShareable" : false,
+      "internalID" : "4EE7C7CB",
+      "localizations" : [
+        {
+          "description" : "Lås upp alla Pro-funktioner en gång, för alltid.",
+          "displayName" : "Riksdaler Pro",
+          "locale" : "sv"
+        },
+        {
+          "description" : "Unlock all Pro features with a one-time purchase.",
+          "displayName" : "Riksdaler Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.isinger.Riksdaler.pro",
+      "referenceName" : "Riksdaler Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "sv",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "SWE",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionBundleGroups" : [
+
+  ],
+  "subscriptionGroups" : [
+
+  ],
+  "subscriptionSuiteGroups" : [
+
+  ],
+  "version" : {
+    "major" : 6,
+    "minor" : 3
+  }
+}
