@@ -205,20 +205,17 @@ final class RiksdalerTourTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.buttons["budget-add-menu"].waitForExistence(timeout: 5))
         app.buttons["budget-add-menu"].tap()
-        sleep(1)
         var picked = false
         for name in ["Övrigt", "Other", "Hälsa", "Health", "Transport",
                      "Nöje & fritid", "Entertainment & leisure", "Livsmedel", "Food", "Boende", "Home"] {
             let b = app.buttons[name]
-            if b.waitForExistence(timeout: 2) { b.tap(); picked = true; break }
+            if b.waitForExistence(timeout: 3) { b.tap(); picked = true; break }
         }
         XCTAssertTrue(picked, "a default category menu item should exist")
-        sleep(2)
-        // Scope to the sheet: the + menu behind it also carries the
-        // accessibility label "Lägg till".
-        let sheet = app.sheets.firstMatch
-        let btn = sheet.buttons["Lägg till"].exists ? sheet.buttons["Lägg till"] : sheet.buttons["Add"]
-        XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
+        // The + menu button behind the sheet also carries the label
+        // "Lägg till", so wait on the sheet button's unique identifier.
+        let btn = app.buttons["budget-add-category-confirm"]
+        XCTAssertTrue(btn.waitForExistence(timeout: 10), "sheet Add button should appear")
         print("PROBE default-category Add isEnabled=\(btn.isEnabled)")
         XCTAssertTrue(btn.isEnabled, "Add should be enabled when a default category pre-fills the title")
     }
@@ -231,15 +228,13 @@ final class RiksdalerTourTests: XCTestCase {
         app.buttons["budget-add-menu"].tap()
         sleep(1)
         XCTAssertTrue(tapButton(namedAnyOf: ["Ny kategori", "New category"]), "Ny kategori should exist")
-        sleep(2)
         let field = app.textFields["Ny kategori"].exists ? app.textFields["Ny kategori"] : app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "title field should appear")
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "title field should appear")
         field.tap()
         field.typeText("Probtitel")
         sleep(2)
-        let sheet = app.sheets.firstMatch
-        let btn = sheet.buttons["Lägg till"].exists ? sheet.buttons["Lägg till"] : sheet.buttons["Add"]
-        XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
+        let btn = app.buttons["budget-add-category-confirm"]
+        XCTAssertTrue(btn.waitForExistence(timeout: 10), "sheet Add button should appear")
         print("PROBE typed-title Add isEnabled=\(btn.isEnabled)")
         XCTAssertTrue(btn.isEnabled, "Add should be enabled once a title is typed")
     }

@@ -234,10 +234,12 @@ struct LoanEditor: View {
                     // Keep amount + suffix on one line: the currency
                     // format appends "kr", and letting "/ mån" wrap
                     // grows the row's height while the ruler changes
-                    // the amount, making the view jump.
+                    // the amount, making the view jump. The amount
+                    // gets layout priority over the title field so
+                    // it shrinks instead of clipping with "…".
                     HStack {
                         Text(loan.monthlyAtYear(year: 0), format:
-                                .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().lineLimit(1)
+                                .currency(code: Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0))).bold().lineLimit(1).minimumScaleFactor(0.7)
                         Text(EconomyLocale.isSwedish ? "/ mån" : " / month").font(.footnote).bold().offset(x:-5).lineLimit(1)
                     }
                     if EconomyLocale.isSwedish {
@@ -246,7 +248,7 @@ struct LoanEditor: View {
                     else {
                         Text(loan.annuitet ? "each month" : loan.start == 0 ? "first month" : "this month").font(.footnote)
                     }
-                }.frame(minWidth: 100)
+                }.layoutPriority(1)
                 
             }
             .padding(.top, 5)

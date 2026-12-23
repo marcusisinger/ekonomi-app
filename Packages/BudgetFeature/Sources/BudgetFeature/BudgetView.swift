@@ -276,6 +276,7 @@ struct CategoryList: View {
                                 } label: {
                                     Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
                                 }
+                                .accessibilityIdentifier("budget-add-category-confirm")
                                 .disabled(newCategory.title.isEmpty)
                             }
                         }
