@@ -44,11 +44,11 @@ public struct IncomeView: View {
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
-            // The title sits inline in the top bar only in the
-            // föräldrapenning view; the lön (salary) view keeps the
-            // large title.
+            // Always the large title, in both segments. Switching the
+            // display mode between inline and large when toggling the
+            // income type made the title and member picker jump.
             #if !os(macOS)
-            .navigationBarTitleDisplayMode(mode == "parental" ? .inline : .large)
+            .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbar {
                 if !householdStore.household.members.isEmpty {

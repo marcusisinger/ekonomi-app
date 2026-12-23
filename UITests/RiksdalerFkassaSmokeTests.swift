@@ -1,8 +1,9 @@
 import XCTest
 
 /// Smoke test for the föräldrapenning (Fkassa) view: the navigation
-/// title sits inline in the top bar (only in this view), and tapping a
-/// calendar day cycles its coverage.
+/// title is a large title (same as the salary view, so switching
+/// segments does not jump), and tapping a calendar day cycles its
+/// coverage.
 final class RiksdalerFkassaSmokeTests: XCTestCase {
 
     private var app: XCUIApplication!
@@ -45,18 +46,19 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         sleep(2)
     }
 
-    func testFkassaTitleInlineAndDayTapCycles() throws {
+    func testFkassaLargeTitleAndDayTapCycles() throws {
         try openParentalLeave()
 
         // Trial auto-starts on first launch, so the Pro calendar shows.
-        // The title is inline in the top bar (y < 100), next to the
-        // member picker, rather than a large-title block below it.
+        // The title is a large title below the toolbar (y > 100), same
+        // as the salary view — switching segments must not change the
+        // nav-bar display mode.
         let title = app.staticTexts["Inkomst"].exists
             ? app.staticTexts["Inkomst"]
             : app.staticTexts["Income"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "navigation title missing")
-        XCTAssertLessThan(title.frame.minY, 100,
-                          "title should sit in the top bar, got frame \(title.frame)")
+        XCTAssertGreaterThan(title.frame.minY, 100,
+                          "title should be a large title below the toolbar, got frame \(title.frame)")
 
         // Clear the month first so the starting state is empty,
         // regardless of what a previous test run left behind.
