@@ -36,13 +36,15 @@ public struct IncomeView: View {
                 // control, now full width — the member picker moved into
                 // the navigation bar toolbar (like every other tab's
                 // controls), which frees this row up.
+                // Background only on the picker itself, not the padded
+                // container: a .background(.bar) on the container paints
+                // over the large-title slot in iOS 26, hiding the
+                // navigation title (verified by screenshot).
                 incomeTypePicker
+                    .background(.bar)
                     .frame(maxWidth: .infinity)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                // No .background(.bar) here: in iOS 26 the inset's
-                // background paints over the large-title slot, hiding
-                // the navigation title (verified by screenshot).
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
