@@ -1,55 +1,68 @@
 # Roadmap
 
-Status as of 2026-12-23, HEAD `5f40031`. Sources: the two reviews in
-`docs/` (`ux-review-2026-12-21.md`, `cohesiveness-review-2026-12-22.md`)
-and the ruler investigation. Items fixed by a commit are noted as such;
-re-check before starting anything marked "verify".
+Status as of 2026-12-23. Sources: `docs/` reviews (2026-12-21 UX,
+2026-12-22 cohesiveness) and the ruler investigation. Both reviews
+predate several fixes that landed afterwards — items below are
+marked by their fixing commit, verified in code, not by review date.
 
 ## v1.0 — in progress (polish & fixes only)
 
-- [ ] Final App Store Connect wording pass (Lån, föräldrapenning).
-- [ ] Verify UX-review priority items still open: `mönsterPerMånad`
-      +3 double-count; stale-result handling in Föräldrapenning;
-      confirm before `reset()` / household delete; unify 4.33/4.34
-      and decide on flat-30% dagslön tax (document as estimate or
-      use the tax table).
+- [ ] **App Store Connect descriptions**: check/edit the actual
+      store text for "Skuldfri" → Lån and "F-kassa" → föräldrapenning.
+      No `fastlane/`/`metadata/` in the repo and no ASC access from
+      here — needs the user in App Store Connect. In-app strings were
+      fixed in `6986451`.
+- [ ] Remove dead `SalaryInputView` (only a stale comment still
+      references it).
 - [x] Member picker in the top bar (3eb931c).
 - [x] Loan ränta/amortering split in manual categories (5e856f3).
 - [x] Barnbidrag same-month postings summed to 2× (395b912).
 - [x] Default categories from import and Budget (25866c0).
-- [x] Budget clear button; loan year-card rates + start month (29a1b9e).
-- [x] Föräldrapenning: title in top bar; drag-paint off by default (81f4868).
+- [x] Budget clear (all / income only / expenses only, confirmed)
+      (29a1b9e).
+- [x] Loan year-card rates + start month (29a1b9e).
+- [x] Föräldrapenning: title in top bar; drag-paint off by default
+      (81f4868).
 - [x] Debug Pro toggle removed — StoreKit only (f061a72).
+- [x] Rename Ekonomi → Riksdaler everywhere (6cfca55).
+- [x] Skuldfri math decoupled from iOS-only UI; `swift test` green
+      (48db222).
+- [x] `mönsterPerMånad` +3 double-count; stale-result handling in
+      Föräldrapenning; single 4.348 weeks/month constant; flat-30%
+      dagslön tax documented as estimate (SFS 2010:110 2 kap. 22 §).
+- [x] Bilingual SettingsView + PlanningCalendar.
 
 ## Post-v1.0
 
 - [ ] **SlidingRuler macOS port.** Investigation done, implementation
       deferred. See `docs/ruler-macos-port-2026-12-23.md`.
-- [ ] **Households decision** (cohesiveness gap 1, top priority):
-      scope `categories.data` / `loans.data` per household with
-      migration, or drop the "unlimited households" Pro claim.
-- [ ] **Parental leave for two people** (gap 2): upsert
-      `parentalLeaveByPerson` by member id instead of replacing with
-      the selected member; `reset()` must not clear everyone.
-- [ ] **One income model** (gap 3): pick snapshots (fits multiple
-      earners) and remove the live `netSalaryMonthly` remnants, or
-      restore a real salary link from Budget.
-- [ ] Household overview screen (gap 4): total net income, loan
-      payments, budget balance, remaining debt in one place.
-- [ ] Consolidate the duplicated onboarding views into `EconomyKit`
-      (gap 5); show once at app entry.
+- [x] **Households decision** (cohesiveness gap 1): resolved by
+      scoping — `HouseholdDataFiles` gives each household its own
+      `categories-<id>.data` / `loans-<id>.data`, with legacy-file
+      migration, copy-on-create, and delete. Wired into BudgetStore
+      and LoanData.
+- [x] **Parental leave for two people** (gap 2):
+      `upsertParentalBenefit` by member id in EconomyStore.
+- [x] **Household overview** (gap 4): `OverviewView` (Hem tab)
+      shows month projection, income, expenses and totals from
+      `EconomyValues`.
+- [x] Onboarding consolidated (gap 5): single `GuidedTour` in
+      `OverviewFeature`.
+- [ ] **One income model** (gap 3): still open — live
+      `netSalaryMonthly` and decoupled snapshots coexist. Pick one
+      (snapshots fit multiple earners) and remove the remnants.
 - [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
-- [ ] Bilingual SettingsView + PlanningCalendar (UX priority 4).
-- [ ] Remove dead `SalaryInput` (UX priority 5).
+      Currently in Settings only.
 
 ## Later / maybe
 
 - US/UK markets — see `docs/us-uk-market.md` (tax tables, parental
   leave rules, currency; large effort, separate project).
-- Anything found in a future cohesiveness/UX re-review.
+- Per-member salary model vs. dropping the header pick (UX priority
+  2) — the picker moved to the nav bar, but the underlying model
+  question is still open.
 
 ## Deferred decisions (do not silently resolve)
 
-- Per-member salary vs. dropping the header pick (UX priority 2).
-  The member picker is now in the nav bar; the underlying
-  per-member model question is still open.
+- Per-member salary vs. dropping the header pick — see above.
+- US/UK scope and timing — no decision yet.
