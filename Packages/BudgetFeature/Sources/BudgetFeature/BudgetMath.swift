@@ -139,7 +139,7 @@ extension BudgetRowSource {
         switch self {
         case .salary: return EconomyLocale.isSwedish ? "från Lön" : "from Salary"
         case .loan: return EconomyLocale.isSwedish ? "från Lån" : "from Loans"
-        case .parentalLeave: return EconomyLocale.isSwedish ? "från F-kassan" : "from Parental Leave"
+        case .parentalLeave: return EconomyLocale.isSwedish ? "från föräldrapenning" : "from Parental Leave"
         }
     }
 

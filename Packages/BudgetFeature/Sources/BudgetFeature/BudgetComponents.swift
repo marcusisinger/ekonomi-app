@@ -472,7 +472,7 @@ struct CategoryEditor: View {
                      : (EconomyLocale.isSwedish ? "Inkomster" : "Income"))
             } footer: {
                 Text(EconomyLocale.isSwedish
-                     ? "Länkade rader uppdateras automatiskt från Lön, F-kassan eller Lån. En person med föräldrapenning pausar sin lön här tills länken tas bort."
+                     ? "Länkade rader uppdateras automatiskt från Lön, föräldrapenning eller Lån. En person med föräldrapenning pausar sin lön här tills länken tas bort."
                      : "Linked rows update automatically from Salary, Parental Leave, or Loans. A person with parental leave pauses their salary here until the link is removed.")
             }
 

@@ -36,7 +36,7 @@ public struct PaywallView: View {
                     feature("house.fill", EconomyLocale.isSwedish ? "Obegränsat med hushåll och medlemmar" : "Unlimited households and members")
                     feature("link", EconomyLocale.isSwedish ? "Länkade rader i budgeten (lån, föräldralön, nettolön)" : "Linked budget rows (loans, parental leave, net salary)")
                     feature("chart.line.uptrend.xyaxis", EconomyLocale.isSwedish ? "Ränta per år och flera lån" : "Per-year interest and multiple loans")
-                    feature("calendar", EconomyLocale.isSwedish ? "Planeringskalender och månadssammanställning i F-kassan" : "Planning calendar and monthly breakdown in F-kassan")
+                    feature("calendar", EconomyLocale.isSwedish ? "Planeringskalender och månadssammanställning i föräldrapenningen" : "Planning calendar and monthly breakdown in parental leave")
                 }
 
                 Section {
