@@ -20,10 +20,12 @@ struct NewContentView: View {
     }
 
     var body: some View {
-        // Centered vertically in the remaining space (the ruler used to sit high).
+        // Pinned under the top picker inset: the summary, amounts and
+        // ruler used to sit in the vertical middle, leaving a large
+        // empty gap between the picker and "Lund, tabell 34".
         SalaryInput2(settings: settings, skattekolumner: skattekolumner)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 12)
             .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
                 await refetchKolumner()
             }

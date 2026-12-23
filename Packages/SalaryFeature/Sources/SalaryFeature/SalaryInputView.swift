@@ -37,6 +37,14 @@ struct SalaryInput2 : View {
         return f
     }()
 
+    private static let percentFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .percent
+        f.maximumFractionDigits = 1
+        f.locale = EconomyLocale.isSwedish ? Locale(identifier: "sv_SE") : Locale(identifier: "en_US")
+        return f
+    }()
+
     private func kr(_ value: Int) -> String { Self.krFormatter.string(from: NSNumber(value: value)) ?? "\(value)" }
     
     private var skatt: Int {
@@ -57,29 +65,39 @@ struct SalaryInput2 : View {
         @Bindable var settings = settings
         
         VStack {
-            HStack {
+            // Tax summary in one region: ring + table/column/year/church
+            // tax + tax amount and effective rate. These details used to
+            // be split between a header line, the ring, and the footnote.
+            HStack(spacing: 12) {
                 if let kolumner = skattekolumner {
-                    let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
-                    Text(EconomyLocale.isSwedish
-                         ? "\(settings.kommun), tabell \(tabellnrText)"
-                         : "\(settings.kommun), table \(tabellnrText)").bold()
-                }
-                else {
+                    CircularProgressView(
+                        count: skatt,
+                        total: roundedSalary,
+                        progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
+                        fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
+                        lineWidth: 7,
+                        showText: false).frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
+                        Text(EconomyLocale.isSwedish
+                             ? "\(settings.kommun), tabell \(tabellnrText)"
+                             : "\(settings.kommun), table \(tabellnrText)").bold()
+                        Text(EconomyLocale.isSwedish
+                             ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka ? "med" : "utan") kyrkoavgift"
+                             : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka ? "with" : "without") church tax")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if memberSalary > 0 {
+                            Text(EconomyLocale.isSwedish
+                                 ? "Skatt \(kr(skatt)) kr · \(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")"
+                                 : "Tax \(kr(skatt)) kr · \(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")")
+                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
                     Text(EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings")
                 }
             }
             .padding(.horizontal)
-            
-            if skattekolumner != nil {
-                
-                CircularProgressView(
-                    count: skatt, 
-                    total: roundedSalary, 
-                    progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0, 
-                    fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing), 
-                    lineWidth: 7, 
-                    showText: false).frame(width:40, height:40)
-            }
 
             HStack {
                 VStack {
@@ -134,10 +152,11 @@ struct SalaryInput2 : View {
             .disabled(skattekolumner == nil || memberSalary <= 0)
             .padding(.bottom, 12)
 
-            // What these numbers are based on, and where to change it.
+            // The calculation details (municipality, column, year,
+            // church tax) now live in the tax summary above.
             Text(EconomyLocale.isSwedish
-                 ? "Beräknat med \(settings.kommun.isEmpty ? "ingen kommun" : settings.kommun), kolumn \(settings.kolumn), år \(settings.år) och \(settings.kyrka ? "med" : "utan") kyrkoavgift. Skattesatser hämtas från Skatteverkets offentliga API. Ändra i Inställningar."
-                 : "Calculated using \(settings.kommun.isEmpty ? "no municipality" : settings.kommun), column \(settings.kolumn), year \(settings.år) and \(settings.kyrka ? "with" : "without") church tax. Tax rates are fetched from Skatteverket's public API. Change them in Settings.")
+                 ? "Skattesatser hämtas från Skatteverkets offentliga API. Ändra kommun, kolumn och år i Inställningar."
+                 : "Tax rates are fetched from Skatteverket's public API. Change municipality, column and year in Settings.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
