@@ -153,4 +153,56 @@ extension LoanMathTests {
     func testRemainingDebtEmptyCost() {
         XCTAssertEqual(Cost(bills: []).remainingDebt(), 0)
     }
+
+    func testStartMonthProratesFirstYear() {
+        var loan = makeLoan()  // 1M, 0 %, 25 years
+        loan.startMonth = 7    // six months left in the first year
+        let schedule = loan.paybackSchedule
+        XCTAssertEqual(schedule.count, 25)
+        XCTAssertEqual(schedule[0].due, 20_000, accuracy: 0.001)      // half of 40 000
+        XCTAssertEqual(schedule[0].owed, 980_000, accuracy: 0.001)
+        XCTAssertEqual(schedule[0].monthlyMortgage, 40_000 / 12, accuracy: 0.001)
+        XCTAssertEqual(schedule[1].due, 40_000, accuracy: 0.001)     // full years again
+    }
+
+    func testStartMonthJanuaryMatchesFullYearSchedule() {
+        let loan = makeLoan()
+        XCTAssertEqual(loan.paybackSchedule[0].due, 40_000, accuracy: 0.001)
+        XCTAssertEqual(loan.paybackSchedule[0].owed, 960_000, accuracy: 0.001)
+    }
+
+    func testBillRecordsAppliedInterestRate() {
+        var loan = makeLoan()
+        loan.interest = 3.0
+        loan.interestByYear = [2025: 2.5]
+        let schedule = loan.paybackSchedule
+        XCTAssertEqual(schedule[0].interestRate ?? -1, 3.0, accuracy: 0.001)
+        XCTAssertEqual(schedule[1].interestRate ?? -1, 2.5, accuracy: 0.001)  // override wins
+        XCTAssertEqual(schedule[2].interestRate ?? -1, 3.0, accuracy: 0.001)
+    }
+
+    func testTotalBillsCarriesRateOnlyWhenUniform() {
+        let uniform = Cost(bills: [
+            Bill(owed: 900_000, due: 100_000, year: 0, monthlyInterest: 3_000, monthlyMortgage: 8_000, interestRate: 2.0),
+            Bill(owed: 800_000, due: 100_000, year: 1, monthlyInterest: 2_500, monthlyMortgage: 8_000, interestRate: 2.0)
+        ])
+        XCTAssertEqual(uniform.totalBills().first?.interestRate, 2.0)
+        let mixed = Cost(bills: [
+            Bill(owed: 900_000, due: 100_000, year: 0, monthlyInterest: 3_000, monthlyMortgage: 8_000, interestRate: 2.0),
+            Bill(owed: 800_000, due: 100_000, year: 0, monthlyInterest: 2_500, monthlyMortgage: 8_000, interestRate: 4.5)
+        ])
+        XCTAssertNil(mixed.totalBills().first?.interestRate)
+    }
+
+    func testBillDecodesWithoutInterestRate() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","owed":900000,"due":100000,"year":0,"monthlyInterest":3000,"monthlyMortgage":8000}"#
+        let bill = try JSONDecoder().decode(Bill.self, from: Data(json.utf8))
+        XCTAssertNil(bill.interestRate)
+    }
+
+    func testStartMonthDefaultsToJanuaryInOldSave() throws {
+        let json = #"{"id":"11111111-1111-1111-1111-111111111111","symbol":"house","color":{"r":1,"g":1,"b":1,"a":1},"title":"Hem","annuitet":false,"size":600000,"interest":2.0,"years":25,"deductible":false,"showSchema":false,"includeDownPayment":false,"downPayment":0,"includeRest":false,"restPercent":0,"startYear":2024}"#
+        let loan = try JSONDecoder().decode(Loan.self, from: Data(json.utf8))
+        XCTAssertEqual(loan.startMonth, 1)
+    }
 }

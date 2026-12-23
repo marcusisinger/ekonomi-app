@@ -19,6 +19,12 @@ enum BudgetData {
         return updated
     }
 
+    /// Manual (unlinked) categories of one type — or all types when
+    /// `categoryType` is nil. Linked rows (`source != nil`) are kept.
+    static func clearingManual(_ categories: [Category], categoryType: CategoryType? = nil) -> [Category] {
+        categories.filter { $0.source != nil || (categoryType != nil && $0.categoryType != categoryType) }
+    }
+
     static func balance(of categories: [Category]) -> Balance {
         Balance(income: sum(of: categories, categoryType: .income),
                 expenses: sum(of: categories, categoryType: .expense))

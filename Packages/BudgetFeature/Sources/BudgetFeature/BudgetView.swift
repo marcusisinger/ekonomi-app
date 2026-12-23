@@ -158,6 +158,7 @@ struct CategoryList: View {
     @State private var pendingLink: BudgetRowSource?
     @State private var showPaywall = false
     @State private var showStatementImport = false
+    @State private var showClearBudget = false
     @ObservedObject private var store = StoreManager.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
 
@@ -214,6 +215,20 @@ struct CategoryList: View {
                             .fontWeight(.bold)
                     })
                 }
+
+                if !manualCategories.isEmpty {
+                    Section {
+                        Button(role: .destructive) {
+                            showClearBudget = true
+                        } label: {
+                            Label(EconomyLocale.isSwedish ? "Rensa budget…" : "Clear budget…", systemImage: "trash")
+                        }
+                    } footer: {
+                        Text(EconomyLocale.isSwedish
+                             ? "Tar bort manuella kategorier. Länkade rader från Lön och Lån behålls."
+                             : "Removes manual categories. Linked rows from Salary and Loans are kept.")
+                    }
+                }
             }
             // Real navigation bar (title = tab, subtitle = household);
             // the + menu lives in the toolbar instead of a hand-rolled header.
@@ -221,6 +236,29 @@ struct CategoryList: View {
             .navSubtitle(householdSubtitle)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { addMenu }
+            }
+            .confirmationDialog(EconomyLocale.isSwedish ? "Rensa budget" : "Clear budget",
+                                isPresented: $showClearBudget) {
+                Button(EconomyLocale.isSwedish
+                       ? "Rensa inkomster (\(manualIncomeCount))"
+                       : "Clear income (\(manualIncomeCount))", role: .destructive) {
+                    categoryData.removeManualCategories(categoryType: .income)
+                }
+                Button(EconomyLocale.isSwedish
+                       ? "Rensa utgifter (\(manualExpenseCount))"
+                       : "Clear expenses (\(manualExpenseCount))", role: .destructive) {
+                    categoryData.removeManualCategories(categoryType: .expense)
+                }
+                Button(EconomyLocale.isSwedish
+                       ? "Rensa allt (\(manualCategories.count))"
+                       : "Clear all (\(manualCategories.count))", role: .destructive) {
+                    categoryData.removeManualCategories()
+                }
+                Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+            } message: {
+                Text(EconomyLocale.isSwedish
+                     ? "Länkade rader från Lön och Lån påverkas inte."
+                     : "Linked rows from Salary and Loans are not affected.")
             }
             .sheet(isPresented: $isAddingNewCategory) {
                 NavigationStack {
@@ -290,6 +328,13 @@ struct CategoryList: View {
             }
         }.navigationSplitViewStyle(.balanced)
     }
+
+    /// Manual (unlinked) categories — the only ones the clear button touches.
+    private var manualCategories: [Category] {
+        categoryData.categories.filter { $0.source == nil }
+    }
+    private var manualIncomeCount: Int { manualCategories.filter { $0.categoryType == .income }.count }
+    private var manualExpenseCount: Int { manualCategories.filter { $0.categoryType == .expense }.count }
 
     private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)

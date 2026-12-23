@@ -85,6 +85,10 @@ struct BillRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(String(bill.year + loanReferenceYear)).bold()
+                if let rate = bill.interestRate {
+                    Text(rate.formatted(.number.precision(.fractionLength(2))) + " %")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Text(EconomyLocale.isSwedish ? "Skuld kvar" : "Debt left")
                     .font(.caption).foregroundStyle(.secondary)

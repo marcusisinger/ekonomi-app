@@ -16,6 +16,12 @@ final class CategoryData: ObservableObject {
         categories.removeAll { $0.id == category.id }
     }
 
+    /// Clears manual (unlinked) categories — one type, or all when `nil`.
+    /// Linked rows (`source != nil`) follow Lön/Lån and are kept.
+    func removeManualCategories(categoryType: CategoryType? = nil) {
+        categories = BudgetData.clearingManual(categories, categoryType: categoryType)
+    }
+
     func moveSubcategory(_ subcategory: Subcategory, from sourceID: UUID, to destinationID: UUID) {
         categories = BudgetData.movingSubcategory(subcategory, from: sourceID, to: destinationID, in: categories)
     }

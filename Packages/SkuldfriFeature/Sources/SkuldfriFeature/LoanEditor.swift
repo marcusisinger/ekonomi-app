@@ -340,6 +340,15 @@ struct LoanEditor: View {
                         Text(String(loan.startYear)).bold().font(.title2)
                     }
                 }.padding(5)
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Startmånad:" : "Start month:")
+                    Spacer()
+                    Picker(EconomyLocale.isSwedish ? "Startmånad" : "Start month", selection: $loan.startMonth) {
+                        ForEach(1...12, id: \.self) { month in
+                            Text(DateFormatter().monthSymbols[month - 1]).tag(month)
+                        }
+                    }.pickerStyle(.menu)
+                }.padding(5)
                 Stepper(value: $loan.years, in: range, step: step) {
                     VStack(alignment: .leading) {
                         HStack(spacing: 4) {

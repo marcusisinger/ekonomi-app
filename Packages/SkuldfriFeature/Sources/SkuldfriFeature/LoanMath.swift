@@ -30,13 +30,17 @@ public struct Bill: Hashable, Codable, Sendable, Identifiable {
     public var year: Int
     public var monthlyInterest: Double
     public var monthlyMortgage: Double
+    /// Interest rate (percent) applied for this year, when known.
+    /// `nil` for aggregated bills whose loans used different rates.
+    public var interestRate: Double? = nil
 
-    public init(owed: Double, due: Double, year: Int, monthlyInterest: Double, monthlyMortgage: Double) {
+    public init(owed: Double, due: Double, year: Int, monthlyInterest: Double, monthlyMortgage: Double, interestRate: Double? = nil) {
         self.owed = owed
         self.due = due
         self.year = year
         self.monthlyInterest = monthlyInterest
         self.monthlyMortgage = monthlyMortgage
+        self.interestRate = interestRate
     }
 
     public static var example = Bill(owed: 10_000, due: 1000, year: 1, monthlyInterest: 100, monthlyMortgage: 200)
@@ -89,8 +93,16 @@ public struct Cost: Hashable, Codable, Sendable, Identifiable {
                 due: thisYear.reduce(0) { $0 + $1.due },
                 year: year,
                 monthlyInterest: thisYear.reduce(0) { $0 + $1.monthlyInterest },
-                monthlyMortgage: thisYear.reduce(0) { $0 + $1.monthlyMortgage })
+                monthlyMortgage: thisYear.reduce(0) { $0 + $1.monthlyMortgage },
+                interestRate: uniformInterestRate(of: thisYear))
         }
+    }
+
+    /// The shared rate, or `nil` when loans disagree (or none is recorded).
+    private func uniformInterestRate(of bills: [Bill]) -> Double? {
+        guard let first = bills.first?.interestRate,
+              bills.allSatisfy({ $0.interestRate == first }) else { return nil }
+        return first
     }
 }
 
@@ -162,6 +174,9 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public var includeRest: Bool = false       // restskuld / ballong
     public var restPercent: Int = 0
     public var startYear: Int = loanReferenceYear
+    /// Month (1–12) the loan started; the first schedule year is prorated
+    /// to the remaining months of that year.
+    public var startMonth: Int = 1
     /// Per-calendar-year interest overrides (absolute year -> percent).
     /// Years not listed use the base `interest` rate.
     public var interestByYear: [Int: Double] = [:]
@@ -181,6 +196,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
                 includeRest: Bool = false,
                 restPercent: Int = 0,
                 startYear: Int = loanReferenceYear,
+                startMonth: Int = 1,
                 interestByYear: [Int: Double] = [:]) {
         self.id = id
         self.symbol = symbol
@@ -197,6 +213,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         self.includeRest = includeRest
         self.restPercent = restPercent
         self.startYear = startYear
+        self.startMonth = startMonth
         self.interestByYear = interestByYear
     }
 
@@ -205,7 +222,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id, symbol, color, title, annuitet, size, interest, years, deductible,
              showSchema, includeDownPayment, downPayment, includeRest, restPercent,
-             startYear, interestByYear
+             startYear, startMonth, interestByYear
     }
 
     public init(from decoder: Decoder) throws {
@@ -226,6 +243,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             includeRest: try c.decodeIfPresent(Bool.self, forKey: .includeRest) ?? false,
             restPercent: try c.decodeIfPresent(Int.self, forKey: .restPercent) ?? 0,
             startYear: try c.decodeIfPresent(Int.self, forKey: .startYear) ?? loanReferenceYear,
+            startMonth: try c.decodeIfPresent(Int.self, forKey: .startMonth) ?? 1,
             interestByYear: try c.decodeIfPresent([Int: Double].self, forKey: .interestByYear) ?? [:]
         )
     }
@@ -247,6 +265,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         try c.encode(includeRest, forKey: .includeRest)
         try c.encode(restPercent, forKey: .restPercent)
         try c.encode(startYear, forKey: .startYear)
+        try c.encode(startMonth, forKey: .startMonth)
         if !interestByYear.isEmpty {
             try c.encode(interestByYear, forKey: .interestByYear)
         }
@@ -379,16 +398,22 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             // Annuity loans keep a constant total payment (set from the base
             // rate); per-year rates only change the interest/principal split.
             // Flat loans recompute the yearly payment with next year's rate.
+            // The first year is prorated when the loan starts mid-year.
+            let fraction = year == start ? Double(13 - startMonth) / 12.0 : 1.0
+            let leftoverBefore = leftover
             let f = interestFraction(forYear: loanReferenceYear + year)
-            let interestPart = f * leftover
-            let mortgagePart = yearly - interestPart
-            leftover = leftover * (1 + f) - yearly
+            let interestPart = f * leftover * fraction
+            let mortgagePart = (yearly - f * leftover) * fraction
+            leftover = leftover * (1 + f * fraction) - yearly * fraction
             if leftover < 0 { leftover = 0.0 }
+            // Monthly amounts stay the per-month payment; only the yearly
+            // totals (due, leftover) are prorated for a partial first year.
             bills.append(Bill(owed: leftover,
-                              due: yearly,
+                              due: yearly * fraction,
                               year: year,
-                              monthlyInterest: interestPart / 12.0,
-                              monthlyMortgage: mortgagePart / 12.0))
+                              monthlyInterest: f * leftoverBefore / 12.0,
+                              monthlyMortgage: (yearly - f * leftoverBefore) / 12.0,
+                              interestRate: f * 100.0))
             if !annuitet {
                 yearly = interestFraction(forYear: loanReferenceYear + year + 1) * Double(leftover) + mortgage
             }
