@@ -26,6 +26,12 @@ public struct SkuldfriView: View {
 
     private func loadLoans() {
         loanData.load(householdID: householdStore.selectedHouseholdID)
+        #if DEBUG
+        if EconomyStore.shared.demoSeeded, loanData.loans.isEmpty {
+            loanData.loans = Loan.demoLoans
+            loanData.save()
+        }
+        #endif
         publishLoanTotals()
     }
 
@@ -33,23 +39,7 @@ public struct SkuldfriView: View {
     private func publishLoanTotals() {
         let cost = loanData.getCost()
         let payment = cost.getMonthlyTotal(0)
-        // In demo mode (-EkSeed) keep the seeded payment when no loans exist yet.
-        if payment <= 0, EconomyStore.shared.demoSeeded { return }
-        let payments = loanData.loans.compactMap { loan -> EconomyValues.LoanPayment? in
-            let monthly = loan.monthlyAtYear(year: loan.start)
-            guard monthly > 0 else { return nil }
-            // First-year interest/principal split from the payback schedule,
-            // scaled so the parts sum to the (net of tax deduction) payment.
-            let firstBill = loan.paybackSchedule.first(where: { $0.year == loan.start })
-            var interest = firstBill?.monthlyInterest ?? 0
-            var mortgage = firstBill?.monthlyMortgage ?? 0
-            let gross = interest + mortgage
-            if gross > 0 {
-                interest *= monthly / gross
-                mortgage *= monthly / gross
-            }
-            return EconomyValues.LoanPayment(id: loan.id, title: loan.title.isEmpty ? "Lån" : loan.title, monthly: monthly, monthlyInterest: interest, monthlyMortgage: mortgage)
-        }
+        let payments = loanData.loans.compactMap { Loan.loanPayment(for: $0) }
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil
             $0.loanPayments = payments

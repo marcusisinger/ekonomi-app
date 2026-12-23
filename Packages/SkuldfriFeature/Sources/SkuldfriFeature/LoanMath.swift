@@ -264,6 +264,48 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         years: 50
     )
 
+    /// Demo loans for the `-EkSeed` screenshot/demo flow. Fixed UUIDs so the
+    /// app-level seed and the Lån tab publish identical `LoanPayment` ids —
+    /// Budget rows linked to a loan stay linked no matter which tab loads first.
+    public static var demoLoans: [Loan] {
+        [
+            Loan(id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
+                 symbol: "house.fill", title: "Bostadslån",
+                 size: 1_800_000, interest: 2.9, years: 40, deductible: true),
+            Loan(id: UUID(uuidString: "22222222-2222-2222-2222-222222222222")!,
+                 symbol: "car.fill", title: "Billån",
+                 size: 180_000, interest: 6.9, years: 5),
+            Loan(id: UUID(uuidString: "33333333-3333-3333-3333-333333333333")!,
+                 symbol: "creditcard.fill", title: "Kontokredit",
+                 size: 25_000, interest: 18, years: 3),
+        ]
+    }
+
+    /// The `LoanPayment` this loan publishes to `EconomyValues`, or `nil`
+    /// when it has no monthly payment. Single derivation used by both the
+    /// Lån tab and the app-level demo seed.
+    public static func loanPayment(for loan: Loan) -> EconomyValues.LoanPayment? {
+        guard let size = loan.size, size > 0 else { return nil }
+        let firstBill = loan.paybackSchedule.first(where: { $0.year == loan.start })
+        let monthly = loan.monthlyAtYear(year: loan.start)
+        guard monthly > 0 else { return nil }
+        // Scale the first-year interest/principal split so the parts sum to
+        // the (net of tax deduction) payment.
+        var interest = firstBill?.monthlyInterest ?? 0
+        var mortgage = firstBill?.monthlyMortgage ?? 0
+        let gross = interest + mortgage
+        if gross > 0 {
+            interest *= monthly / gross
+            mortgage *= monthly / gross
+        }
+        return EconomyValues.LoanPayment(
+            id: loan.id,
+            title: loan.title.isEmpty ? "Lån" : loan.title,
+            monthly: monthly,
+            monthlyInterest: interest,
+            monthlyMortgage: mortgage)
+    }
+
     /// Offset from the reference year (0 = starts this year).
     public var start: Int { startYear - loanReferenceYear }
 

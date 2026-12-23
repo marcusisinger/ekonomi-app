@@ -27,26 +27,16 @@ struct RootTabView: View {
         // the fully integrated state (linked rows, % line, surplus banner) without data entry.
         if CommandLine.arguments.contains("-EkSeed"), !EconomyStore.shared.demoSeeded {
             EconomyStore.shared.update {
-                $0.loanPaymentMonthly = 14_500
-                // The add menu and linked budget rows read `loanPayments`, not
-                // the legacy scalar above — seed one payment or "Lånebelopp"
-                // stays disabled (and UI tests probing it fail).
-                // BudgetView.addDemoRowsIfNeeded links the FIRST payment as a
-                // demo row, so seed extra payments that stay unlinked — the
-                // loan picker disables already-linked loans and UI tests need
-                // free ones to link.
-                $0.loanPayments = [
-                    EconomyValues.LoanPayment(
-                        id: UUID(), title: "Bostadslån", monthly: 14_500,
-                        monthlyInterest: 2_400, monthlyMortgage: 12_100),
-                    EconomyValues.LoanPayment(
-                        id: UUID(), title: "Billån", monthly: 3_800,
-                        monthlyInterest: 310, monthlyMortgage: 3_490),
-                    EconomyValues.LoanPayment(
-                        id: UUID(), title: "Kontokredit", monthly: 900,
-                        monthlyInterest: 720, monthlyMortgage: 180)
-                ]
-                $0.remainingDebt = 950_000
+                // Derive the demo seed from Loan.demoLoans so Hem, Lån and
+                // Budget all show the same loans. Fixed UUIDs keep Budget's
+                // linked row valid after the Lån tab publishes the same
+                // payments again. The first payment is linked by
+                // BudgetView.addDemoRowsIfNeeded; the rest stay unlinked so
+                // UI tests have free loans to link.
+                let demoPayments = Loan.demoLoans.compactMap { Loan.loanPayment(for: $0) }
+                $0.loanPaymentMonthly = demoPayments.reduce(0) { $0 + $1.monthly }
+                $0.loanPayments = demoPayments
+                $0.remainingDebt = Loan.demoLoans.reduce(0) { $0 + $1.owed }
                 $0.budgetBalance = 31_700
             }
             EconomyStore.shared.markDemoSeeded()
