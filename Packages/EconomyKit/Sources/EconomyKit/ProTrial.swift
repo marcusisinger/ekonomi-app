@@ -10,7 +10,6 @@ public enum ProTrial {
     public static let duration: TimeInterval = 7 * 24 * 60 * 60
 
     private static let trialStartKey = "proTrialStart"
-    private static let debugProKey = "debugPro"
 
     /// Starts the trial on first launch; a no-op afterwards.
     public static func startIfNeeded(in defaults: UserDefaults) {
@@ -30,13 +29,6 @@ public enum ProTrial {
         let remaining = duration - now.timeIntervalSince(start)
         return remaining > 0 ? Int(ceil(remaining / (24 * 60 * 60))) : 0
     }
-
-    #if DEBUG
-    public static var debugPro: Bool {
-        get { UserDefaults.standard.bool(forKey: debugProKey) }
-        set { UserDefaults.standard.set(newValue, forKey: debugProKey) }
-    }
-    #endif
 
     /// Test-only: forget the trial start.
     static func reset(in defaults: UserDefaults) {

@@ -24,11 +24,6 @@ public final class StoreManager: ObservableObject {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         ProTrial.startIfNeeded(in: defaults)
-        #if DEBUG
-        if CommandLine.arguments.contains("-EkPro") {
-            UserDefaults.standard.set(true, forKey: "debugPro")
-        }
-        #endif
         #if canImport(StoreKit)
         Task { [weak self] in await self?.refreshEntitlements() }
         Task.detached { [weak self] in
@@ -45,17 +40,8 @@ public final class StoreManager: ObservableObject {
     public var isTrialActive: Bool { ProTrial.isActive(in: defaults) }
     public var trialDaysRemaining: Int { ProTrial.daysRemaining(in: defaults) }
 
-    #if DEBUG
-    public var debugPro: Bool {
-        get { ProTrial.debugPro }
-        set { ProTrial.debugPro = newValue }
-    }
-    #else
-    public var debugPro: Bool { false }
-    #endif
-
     public var isPro: Bool {
-        hasPurchased || isTrialActive || debugPro
+        hasPurchased || isTrialActive
     }
 
     #if canImport(StoreKit)

@@ -53,11 +53,6 @@ struct SettingsView: View {
                 } else {
                     Button(EconomyLocale.isSwedish ? "Lås upp Pro" : "Unlock Pro") { showPaywall = true }
                 }
-                #if DEBUG
-                Toggle(EconomyLocale.isSwedish ? "Debug: Pro" : "Debug: Pro", isOn: Binding(
-                    get: { store.debugPro },
-                    set: { store.debugPro = $0 }))
-                #endif
             }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
