@@ -1,31 +1,42 @@
 {
   "identifier" : "Ekonomi.storekit",
   "configuration" : "com.apple.StoreKitTestConfiguration",
-  "storeKitConfigurationVersion" : {
-    "majorVersion" : "3"
-  },
   "products" : [
     {
-      "productID" : "com.isinger.Riksdaler.pro",
-      "type" : "Non-Consumable",
-      "referenceName" : "Riksdaler Pro",
-      "price" : "129.00",
+      "displayPrice" : "129.00",
       "familyShareable" : false,
-      "locales" : {
-        "en-US" : {
-          "name" : "Riksdaler Pro",
-          "description" : "One-time unlock: unlimited households, linked budget rows, per-year loan interest and multiple loans, F-kassa planning calendar."
+      "internalID" : "A1B2C3D4",
+      "localizations" : [
+        {
+          "description" : "One-time unlock: unlimited households, linked budget rows, per-year loan interest and multiple loans, F-kassa planning calendar.",
+          "displayName" : "Riksdaler Pro",
+          "locale" : "en_US"
         },
-        "sv" : {
-          "name" : "Riksdaler Pro",
-          "description" : "Engångsköp: obegränsat med hushåll, länkade budgetrader, ränta per år och flera lån, planeringskalender i F-kassan."
+        {
+          "description" : "Engångsköp: obegränsat med hushåll, länkade budgetrader, ränta per år och flera lån, planeringskalender i F-kassan.",
+          "displayName" : "Riksdaler Pro",
+          "locale" : "sv_SE"
         }
-      },
-      "subscriptions" : []
+      ],
+      "productID" : "com.isinger.Riksdaler.pro",
+      "referenceName" : "Riksdaler Pro",
+      "type" : "NonConsumable"
     }
   ],
-  "subscriptions" : [],
-  "inAppPurchases" : [],
-  "nonRenewingSubscriptions" : [],
-  "scenarios" : []
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "settings" : {
+    "_locale" : "sv_SE",
+    "_storefront" : "SE"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "subscriptions" : [
+
+  ],
+  "inAppPurchases" : [
+
+  ]
 }
