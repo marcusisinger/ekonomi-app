@@ -50,6 +50,8 @@ struct PlanningCalendar: View {
     @State private var blockedTaps = 0 // ökar när budgeten stoppar ett tryck (haptisk feedback)
     @State private var planRevision = 0
     @State private var showClearConfirmation = false
+    /// Visas efter "Fyll månad" när budgeten tog slut innan alla dagar i mönstret rymdes.
+    @State private var fillNotice: String? = nil
 
     
     private let budget = 195
@@ -66,6 +68,12 @@ struct PlanningCalendar: View {
             // Passing planRevision here makes plan writes re-render the grid.
             calendarGrid(for: displayedMonth, byDate: byDate, revision: planRevision)
             quickFill
+            if let fillNotice {
+                Text(fillNotice)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("calendar-fill-notice")
+            }
             summary(byDate: byDate)
             legend
         }
@@ -441,6 +449,7 @@ struct PlanningCalendar: View {
     /// Tryck: tom → 100 % → 75 % → 50 % → 25 % → tom
     /// Ökning förbjuds om det skulle ta slut på tilldelade dagar (budgeten).
     private func cycleDay(date: Date) {
+        fillNotice = nil
         var byDate = planByDate
         let current = byDate[date] ?? 0
         let next: Int? = current == 0 ? 100 : (current == 25 ? nil : current - 25)
@@ -460,22 +469,34 @@ struct PlanningCalendar: View {
     
     /// Fyller månadens tomma dagar enligt mönstret, utan att överskrida budgeten.
     /// Dagar som inte ryms helt fylls med det högsta uttag som finns kvar.
+    /// Tar budgeten slut mitt i månaden fylls ändå det som ryms och en avisering
+    /// visas — tidigare avbröts hela fyllningen tyst när inget uttag rymdes.
     private func fillMonth() {
         guard !weekdayPattern.isEmpty,
               let days = calendar.range(of: .day, in: .month, for: displayedMonth) else { return }
         var byDate = planByDate
         var total = totalPct(byDate)
+        var skipped = 0
         for day in days {
             guard let date = calendar.date(byAdding: .day, value: day - 1, to: displayedMonth) else { continue }
             guard weekdayPattern.contains(calendar.component(.weekday, from: date)), byDate[date] == nil else { continue }
-            guard let level = DayPlans.levels.last(where: { total + $0 <= budget * 100 }) else { return }
+            guard let level = DayPlans.levels.last(where: { total + $0 <= budget * 100 }) else {
+                skipped += 1
+                continue
+            }
             byDate[date] = level
             total += level
         }
+        fillNotice = skipped > 0
+            ? (EconomyLocale.isSwedish
+                ? "Budgeten räckte inte till alla dagar — \(skipped) \(skipped == 1 ? "dag lämnades tom" : "dagar lämnades tomma")."
+                : "Not enough days left in the budget — \(skipped) \(skipped == 1 ? "day left empty" : "days left empty").")
+            : nil
         setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
     }
     
     private func clearMonth() {
+        fillNotice = nil
         var byDate = planByDate
         byDate = byDate.filter { !calendar.isDate($0.key, equalTo: displayedMonth, toGranularity: .month) }
         setPlannedDays(DayPlans.save(byDate.map { DayPlan(date: $0.key, coverage: $0.value) }, calendar: calendar))
