@@ -60,10 +60,8 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
 
         // Clear the month first so the starting state is empty,
         // regardless of what a previous test run left behind.
-        let clear = app.buttons["Rensa"].exists
-            ? app.buttons["Rensa"]
-            : app.buttons["Clear"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 10), "clear button missing")
+        let clear = app.buttons["calendar-clear-month"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "calendar clear button missing")
         clear.tap()
         sleep(1)
 

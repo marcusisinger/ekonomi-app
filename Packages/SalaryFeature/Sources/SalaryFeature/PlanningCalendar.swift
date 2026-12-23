@@ -268,6 +268,7 @@ struct PlanningCalendar: View {
                         .foregroundStyle(.pink)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("calendar-clear-month")
             }
         }
     }
