@@ -43,11 +43,6 @@ final class RiksdalerFkassaDebugTests: XCTestCase {
                 found.append("\(el.elementType.rawValue) label=\(label.debugDescription) ident=\(ident.debugDescription) enabled=\(el.isEnabled)")
             }
         }
-        print("DEBUG-CLEAR-MATCHES-BEGIN")
-        for line in found { print("  \(line)") }
-        print("DEBUG-CLEAR-MATCHES-END count=\(found.count)")
-        print("DEBUG-ALERTS-EXISTS=\(app.alerts.count)")
-        print("DEBUG-SHEETS-EXISTS=\(app.sheets.count)")
-        print("DEBUG-WINDOWS=\(app.windows.count)")
+        XCTFail("DEBUG-DUMP alerts=\(app.alerts.count) sheets=\(app.sheets.count) windows=\(app.windows.count)\n" + found.joined(separator: "\n"))
     }
 }
