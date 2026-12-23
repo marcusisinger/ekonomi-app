@@ -52,9 +52,16 @@ struct PlanningCalendar: View {
     /// Frames of day cells in the `calendarGrid` coordinate space, so a
     /// drag can find the day under the finger.
     @State private var cellFrames: [Date: CGRect] = [:]
-    /// Last day painted by the current press-and-drag, to avoid cycling
-    /// the same day repeatedly while the finger lingers on it.
-    @State private var dragPaintedDate: Date?
+    /// Days already painted by the current press-and-drag, so a day is
+    /// cycled only once per press even if the finger lingers or leaves
+    /// and comes back. The grid re-renders after every paint, which can
+    /// interrupt and restart the gesture; a single "last day" guard does
+    /// not survive that, so keep the whole set for the press.
+    @State private var dragPaintedDates: Set<Date> = []
+    /// When the last day was painted; a gap over half a second means the
+    /// press ended without onEnded (gesture cancelled) and the next
+    /// onChanged starts a fresh press.
+    @State private var lastPaintAt: Date?
     /// Drag-to-paint is opt-in: scrolling over the grid must not paint
     /// days by accident. When off, a press cycles only the first day
     /// touched; when on, every day under the finger cycles once.
@@ -101,6 +108,7 @@ struct PlanningCalendar: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("calendar-paint-mode")
+            .accessibilityValue(paintMode ? "1" : "0")
             
             Button(action: {
                 if let newDate = calendar.date(byAdding: .month, value: -1, to: selectedDate) {
@@ -191,10 +199,12 @@ struct PlanningCalendar: View {
             // Press and drag, like selecting photos: the first day cycles
             // on touch-down, and (only in paint mode) every new day the
             // finger passes over cycles once. A plain tap is just a drag
-            // that never moves.
-            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("calendarGrid"))
+            // that never moves. simultaneousGesture, not gesture: a plain
+            // .gesture on a ScrollView child is cancelled as soon as the
+            // scroll pan claims the touch, so only the first day painted.
+            .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("calendarGrid"))
                 .onChanged { value in paintDate(at: value.location) }
-                .onEnded { _ in dragPaintedDate = nil })
+                .onEnded { _ in endPaintPress() })
             .onPreferenceChange(CellFrameKey.self) { frames in
                 cellFrames = Dictionary(frames.map { ($0.date, $0.frame) }, uniquingKeysWith: { _, last in last })
             }
@@ -217,6 +227,8 @@ struct PlanningCalendar: View {
                     )
                     .foregroundStyle(coverage == nil || coverage! < 50 ? Color.primary : Color.white)
                     .contentShape(Rectangle())
+                    .accessibilityIdentifier("calendar-day-\(day)")
+                    .accessibilityValue(coverage.map { "\($0)" } ?? "")
                     .background(GeometryReader { geo in
                         Color.clear.preference(
                             key: CellFrameKey.self,
@@ -246,11 +258,22 @@ struct PlanningCalendar: View {
     /// Outside paint mode only the first day of a press is cycled, so a
     /// scroll that starts on the grid cannot paint days.
     private func paintDate(at location: CGPoint) {
+        // A long pause means the previous press is over even if onEnded
+        // never fired (the gesture was cancelled by a re-render).
+        if let lastPaintAt, Date().timeIntervalSince(lastPaintAt) > 0.5 {
+            dragPaintedDates.removeAll()
+        }
         guard let date = cellFrames.first(where: { $0.value.contains(location) })?.key,
-              date != dragPaintedDate else { return }
-        if !paintMode, dragPaintedDate != nil { return }
-        dragPaintedDate = date
+              !dragPaintedDates.contains(date) else { return }
+        if !paintMode, !dragPaintedDates.isEmpty { return }
+        dragPaintedDates.insert(date)
+        lastPaintAt = Date()
         cycleDay(date: date)
+    }
+
+    private func endPaintPress() {
+        dragPaintedDates.removeAll()
+        lastPaintAt = nil
     }
     
     // MARK: - Snabbfyll
@@ -394,6 +417,7 @@ struct PlanningCalendar: View {
                  : (EconomyLocale.isSwedish ? "Tryck på en dag för att ändra · slå på Måla för att dra" : "Tap a day to change it · turn on Paint to drag"))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
+                .accessibilityIdentifier("calendar-legend-hint")
         }
     }
     
