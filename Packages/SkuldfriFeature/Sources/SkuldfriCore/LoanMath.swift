@@ -303,20 +303,22 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     /// The `LoanPayment` this loan publishes to `EconomyValues`, or `nil`
     /// when it has no monthly payment. Single derivation used by both the
     /// Lån tab and the app-level demo seed.
+    ///
+    /// Uses the *current* year's bill (offset 0), the same numbers the Lån
+    /// tab shows for this year — not the start year's. The start year's
+    /// split is misleading: `interestByYear` overrides make it an old,
+    /// often much lower bound rate, and annuity splits drift every year.
+    /// Monthly amounts in a bill are per-month values (only the yearly
+    /// totals are prorated for a mid-year start), so they are used as-is.
     public static func loanPayment(for loan: Loan) -> EconomyValues.LoanPayment? {
         guard let size = loan.size, size > 0 else { return nil }
-        let firstBill = loan.paybackSchedule.first(where: { $0.year == loan.start })
-        let monthly = loan.monthlyAtYear(year: loan.start)
+        let lastOffset = loan.start + loan.years - 1
+        let year = min(max(0, loan.start), lastOffset)
+        guard let bill = loan.paybackSchedule.first(where: { $0.year == year }) else { return nil }
+        let interest = bill.monthlyInterest
+        let mortgage = bill.monthlyMortgage
+        let monthly = interest + mortgage
         guard monthly > 0 else { return nil }
-        // Scale the first-year interest/principal split so the parts sum to
-        // the (net of tax deduction) payment.
-        var interest = firstBill?.monthlyInterest ?? 0
-        var mortgage = firstBill?.monthlyMortgage ?? 0
-        let gross = interest + mortgage
-        if gross > 0 {
-            interest *= monthly / gross
-            mortgage *= monthly / gross
-        }
         return EconomyValues.LoanPayment(
             id: loan.id,
             title: loan.title.isEmpty ? "Lån" : loan.title,

@@ -205,4 +205,32 @@ extension LoanMathTests {
         let loan = try JSONDecoder().decode(Loan.self, from: Data(json.utf8))
         XCTAssertEqual(loan.startMonth, 1)
     }
+
+    /// Regression: the published payment must use the CURRENT year's split,
+    /// not the start year's — a low bound rate in the start year made the
+    /// Budget's Ränta/Amortering rows disagree with the Lån tab.
+    func testLoanPaymentUsesCurrentYearSplitNotStartYear() {
+        var loan = makeLoan()
+        loan.startYear = 2022           // offset -2 with loanReferenceYear 2024
+        loan.interest = 3.58
+        loan.interestByYear = [2022: 1.2]   // low bound rate when it started
+        let payment = Loan.loanPayment(for: loan)
+        XCTAssertNotNil(payment)
+        let currentBill = loan.paybackSchedule.first(where: { $0.year == 0 })!
+        XCTAssertEqual(payment!.monthlyInterest, currentBill.monthlyInterest, accuracy: 0.001)
+        XCTAssertEqual(payment!.monthlyMortgage, currentBill.monthlyMortgage, accuracy: 0.001)
+        XCTAssertEqual(payment!.monthly, currentBill.monthlyInterest + currentBill.monthlyMortgage, accuracy: 0.001)
+        // And clearly not the start year's low-rate split.
+        let startBill = loan.paybackSchedule.first(where: { $0.year == loan.start })!
+        XCTAssertGreaterThan(payment!.monthlyInterest, startBill.monthlyInterest)
+    }
+
+    func testLoanPaymentFallsBackToFirstYearForFutureLoan() {
+        var loan = makeLoan()
+        loan.startYear = 2026           // offset +2: not started yet
+        loan.interest = 2.0
+        let payment = Loan.loanPayment(for: loan)
+        XCTAssertNotNil(payment)
+        XCTAssertEqual(payment!.monthlyInterest, loan.paybackSchedule[0].monthlyInterest, accuracy: 0.001)
+    }
 }
