@@ -63,6 +63,10 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         let clear = app.buttons["calendar-clear-month"]
         XCTAssertTrue(clear.waitForExistence(timeout: 10), "calendar clear button missing")
         clear.tap()
+        // Clear asks for confirmation first.
+        let confirm = app.buttons["calendar-clear-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "clear confirmation dialog missing")
+        confirm.tap()
         sleep(1)
 
         // Tapping a day cycles it: empty → 100%.

@@ -49,6 +49,7 @@ struct PlanningCalendar: View {
     @State private var weekdayPattern: Set<Int> = [] // kalender-veckodagar: 1=sön ... 7=lör
     @State private var blockedTaps = 0 // ökar när budgeten stoppar ett tryck (haptisk feedback)
     @State private var planRevision = 0
+    @State private var showClearConfirmation = false
 
     
     private let budget = 195
@@ -58,6 +59,10 @@ struct PlanningCalendar: View {
         VStack(spacing: 16) {
             calendarHeader
             monthStrip
+            HStack {
+                Spacer()
+                copyMonthMenu
+            }
             // Passing planRevision here makes plan writes re-render the grid.
             calendarGrid(for: displayedMonth, byDate: byDate, revision: planRevision)
             quickFill
@@ -203,6 +208,23 @@ struct PlanningCalendar: View {
         var id: Int { weekday }
     }
     
+    /// Copy the displayed month to the following months. Shown above
+    /// the calendar grid so it is tied to the month being viewed.
+    private var copyMonthMenu: some View {
+        Menu {
+            Button(EconomyLocale.isSwedish ? "Nästa månad" : "Next month") { copyMonth(toNextMonths: 1) }
+            Button(EconomyLocale.isSwedish ? "Nästa 3 månader" : "Next 3 months") { copyMonth(toNextMonths: 3) }
+            Button(EconomyLocale.isSwedish ? "Nästa 6 månader" : "Next 6 months") { copyMonth(toNextMonths: 6) }
+        } label: {
+            Label(EconomyLocale.isSwedish ? "Kopiera" : "Copy", systemImage: "doc.on.doc")
+                .font(.footnote)
+                .bold()
+        }
+        .buttonStyle(.bordered)
+        .disabled(!displayedMonthHasPlan)
+        .accessibilityIdentifier("calendar-copy-month")
+    }
+    
     private var quickFill: some View {
         VStack(spacing: 8) {
             // Välj vilka veckodagar som ska fyllas
@@ -248,20 +270,7 @@ struct PlanningCalendar: View {
                 .buttonStyle(.bordered)
                 .disabled(weekdayPattern.isEmpty)
                 
-                Menu {
-                    Button(EconomyLocale.isSwedish ? "Nästa månad" : "Next month") { copyMonth(toNextMonths: 1) }
-                    Button(EconomyLocale.isSwedish ? "Nästa 3 månader" : "Next 3 months") { copyMonth(toNextMonths: 3) }
-                    Button(EconomyLocale.isSwedish ? "Nästa 6 månader" : "Next 6 months") { copyMonth(toNextMonths: 6) }
-                } label: {
-                    Label(EconomyLocale.isSwedish ? "Kopiera" : "Copy", systemImage: "doc.on.doc")
-                        .font(.footnote)
-                        .bold()
-                }
-                .buttonStyle(.bordered)
-                .disabled(!displayedMonthHasPlan)
-                .accessibilityIdentifier("calendar-copy-month")
-                
-                Button(action: clearMonth) {
+                Button(action: { showClearConfirmation = true }) {
                     Text(EconomyLocale.isSwedish ? "Rensa" : "Clear")
                         .font(.footnote)
                         .bold()
@@ -269,6 +278,20 @@ struct PlanningCalendar: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("calendar-clear-month")
+                .confirmationDialog(
+                    EconomyLocale.isSwedish ? "Rensa månaden?" : "Clear this month?",
+                    isPresented: $showClearConfirmation
+                ) {
+                    Button(EconomyLocale.isSwedish ? "Rensa" : "Clear", role: .destructive) {
+                        clearMonth()
+                    }
+                    .accessibilityIdentifier("calendar-clear-confirm")
+                    Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+                } message: {
+                    Text(EconomyLocale.isSwedish
+                        ? "Alla planerade dagar den här månaden tas bort."
+                        : "All planned days this month will be removed.")
+                }
             }
         }
     }
