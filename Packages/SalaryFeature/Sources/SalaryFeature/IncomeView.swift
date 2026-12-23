@@ -40,7 +40,9 @@ public struct IncomeView: View {
                     .frame(maxWidth: .infinity)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(.bar)
+                // No .background(.bar) here: in iOS 26 the inset's
+                // background paints over the large-title slot, hiding
+                // the navigation title (verified by screenshot).
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
