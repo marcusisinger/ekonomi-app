@@ -48,6 +48,22 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
 
     /// TEMPORARY debug: dump the nav-bar accessibility tree for both
     /// segments, to see why the large title does not paint.
+    private func dumpTree(_ el: XCUIElement, _ indent: String) -> [String] {
+        var lines = ["\(indent)\(el.elementType.rawValue) label=\(el.label.debugDescription) frame=\(el.frame)"]
+        for child in el.children(matching: .any) {
+            lines += dumpTree(child, indent + "  ")
+        }
+        return lines
+    }
+
+    private func dumpNavBars(_ label: String) -> String {
+        var lines = ["\(label):"]
+        for bar in app.navigationBars.allElementsBoundByIndex {
+            lines += dumpTree(bar, "  ")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     func testDumpNavBars() throws {
         let incomeTab = app.tabBars.buttons["Inkomst"].exists
             ? app.tabBars.buttons["Inkomst"]
@@ -55,23 +71,15 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
         XCTAssertTrue(incomeTab.waitForExistence(timeout: 10))
         incomeTab.tap()
         sleep(2)
-        let salaryDump = app.navigationBars.allElementsBoundByIndex.map {
-            "  bar \($0.frame): " + $0.allElementsBoundByIndex.map {
-                "\($0.elementType.rawValue)(label=\($0.label.debugDescription), frame=\($0.frame))"
-            }.joined(separator: " | ")
-        }.joined(separator: "\n")
+        let salaryDump = dumpNavBars("SALARY")
         let parental = app.buttons["Föräldrapenning"].exists
             ? app.buttons["Föräldrapenning"]
             : app.buttons["Parental leave"]
         XCTAssertTrue(parental.waitForExistence(timeout: 10))
         parental.tap()
         sleep(2)
-        let parentalDump = app.navigationBars.allElementsBoundByIndex.map {
-            "  bar \($0.frame): " + $0.allElementsBoundByIndex.map {
-                "\($0.elementType.rawValue)(label=\($0.label.debugDescription), frame=\($0.frame))"
-            }.joined(separator: " | ")
-        }.joined(separator: "\n")
-        XCTFail("SALARY:\n\(salaryDump)\nPARENTAL:\n\(parentalDump)")
+        let parentalDump = dumpNavBars("PARENTAL")
+        XCTFail("\(salaryDump)\n\(parentalDump)")
     }
 
     func testFkassaLargeTitleAndDayTapCycles() throws {
