@@ -1,0 +1,68 @@
+# AGENTS.md — working notes for AI agents
+
+Riksdaler (public name), bundle id `com.isinger.Riksdaler`. Swedish
+household-economy app: Inkomst → Budget → Lån, shared state via
+`Packages/EconomyKit`. See `README.md` for the app overview and
+`ROADMAP.md` for what is open and what is deferred.
+
+## Where the code lives
+
+All work happens on the Mac, not locally:
+
+- SSH: `ssh -o BatchMode=yes -o ConnectTimeout=15 marcusi@10.0.1.107`
+- Repo: `~/git/ekonomi-app`
+- Simulator (iPhone): `F7D69D49-70F9-49C0-BAE2-9EC263758767`
+
+## Build and test
+
+- iOS app + UI tests:
+  `xcodebuild test -scheme Riksdaler -destination "platform=iOS Simulator,id=F7D69D49-70F9-49C0-BAE2-9EC263758767" -derivedDataPath build/DerivedData`
+- Package tests (macOS, fast): `cd Packages/<Pkg> && swift test`.
+  The `SkuldfriFeature` Xcode scheme has **no test action** — use
+  `swift test` there. `SkuldfriCore` holds the pure math; keep it
+  decoupled from iOS-only UI.
+- UI-test `XCTAttachment` screenshots are **not retained** in the
+  xcresult bundle with this setup. For visual verification, install
+  the built `.app`, launch it with launch args (below), and use
+  `xcrun simctl io <id> screenshot /tmp/shot.png`, then `scp` it back.
+
+## Launch args (DEBUG only, in `RiksdalerApp`)
+
+- `-EkSeed` — fills the store with demo data (members Marcus/Eleni,
+  loans, salary 32 000, first kommun).
+- `-EkSkipOnboarding` — pre-marks onboarding as seen.
+- `-EkTab N` — preselect tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
+- `-EkShowPaywall` — present the Pro paywall on launch.
+
+To force a mode that has no launch arg (e.g. `incomeMode=parental`),
+edit the app container plist while the app is terminated:
+`plutil -replace incomeMode -string parental
+"$CONTAINER/Library/Preferences/com.isinger.Riksdaler.plist"`
+(container path from `xcrun simctl get_app_container <id> com.isinger.Riksdaler data`).
+
+## Gotchas
+
+- **Never test platform availability with `canImport(SlidingRuler)`.**
+  It reports true on macOS for this local package even though the
+  types do not exist there. Use `#if os(iOS)`.
+- `SlidingRuler` is iOS-only (`#if canImport(UIKit)` everywhere).
+  macOS port is deferred to post-v1.0 — see
+  `docs/ruler-macos-port-2026-12-23.md`. Do not start it before v1.0.
+- Wording: **Skuldfri → Lån**, **F-kassan → föräldrapenning** in all
+  user-facing strings. UI is bilingual (Swedish / English) via
+  `EconomyLocale.isSwedish`.
+- The Income tab uses an inline navigation title (large titles are
+  swallowed by the top `safeAreaInset` bar background and leave an
+  empty block). Keep it inline.
+- PlanningCalendar drag-painting is behind an off-by-default
+  "Måla/Paint" toggle — it must stay off by default, or painting
+  fires when scrolling.
+
+## Conventions
+
+- Commit on `main` directly; conventional, descriptive messages.
+  One concern per commit.
+- `docs/` holds dated investigation/review notes; add a new dated
+  file rather than editing old ones.
+- Do not touch live homelab services from this repo. Simulator and
+  Mac build only.
