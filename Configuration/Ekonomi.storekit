@@ -9,6 +9,7 @@
       "productID" : "com.isinger.Riksdaler.pro",
       "type" : "Non-Consumable",
       "referenceName" : "Riksdaler Pro",
+      "price" : "129.00",
       "familyShareable" : false,
       "locales" : {
         "en-US" : {

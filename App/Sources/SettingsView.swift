@@ -53,7 +53,6 @@ struct SettingsView: View {
                     set: { store.debugPro = $0 }))
                 #endif
             }
-            .sheet(isPresented: $showPaywall) { PaywallView() }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
                 Picker(EconomyLocale.isSwedish ? "Hushåll" : "Household", selection: Binding(
@@ -203,6 +202,9 @@ struct SettingsView: View {
         .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
             await refetchTax()
         }
+        // Sheet on the root view, not on a Section: a Section-hosted sheet
+        // dismisses itself when @ObservedObject updates re-render the List.
+        .sheet(isPresented: $showPaywall) { PaywallView() }
     }
 
     private func addMember() {

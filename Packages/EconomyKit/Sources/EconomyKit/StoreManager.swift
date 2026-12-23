@@ -65,6 +65,15 @@ public final class StoreManager: ObservableObject {
         defer { isLoadingProducts = false }
         do {
             product = try await Product.products(for: [Self.productID]).first
+            if product == nil {
+                // Empty result (not an error) means the product is not
+                // available: usually the StoreKit config is not attached
+                // to the scheme, or the product is not live in App Store
+                // Connect. Say so instead of leaving a silently dead button.
+                purchaseError = EconomyLocale.isSwedish
+                    ? "Kunde inte hämta produkten. Kontrollera att StoreKit-konfigurationen är vald i schemat."
+                    : "Could not fetch the product. Check that the StoreKit configuration is selected in the scheme."
+            }
         } catch {
             purchaseError = error.localizedDescription
         }

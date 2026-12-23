@@ -29,7 +29,12 @@ targets:
         PRODUCT_NAME: Riksdaler
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    sources: [App]
+    sources:
+      - App
+      # StoreKit local test configuration. Must be in the project so it
+      # appears in Edit Scheme → Run → Options → StoreKit Configuration;
+      # without it, Product.products(for:) returns [] on device builds.
+      - Configuration/Ekonomi.storekit
     dependencies:
       - package: EconomyKit
       - package: SalaryFeature
