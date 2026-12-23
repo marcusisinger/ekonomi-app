@@ -22,6 +22,7 @@ struct RootTabView: View {
     @StateObject private var economy = EconomyStoreModel()
 
     init() {
+#if DEBUG
         // `-EkSeed` fills the store with plausible values so simulator screenshots show
         // the fully integrated state (linked rows, % line, surplus banner) without data entry.
         if CommandLine.arguments.contains("-EkSeed"), !EconomyStore.shared.demoSeeded {
@@ -61,14 +62,17 @@ struct RootTabView: View {
                 CalcSettings.shared.kommun = first
             }
         }
+#endif
+#if DEBUG
         // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
         if CommandLine.arguments.contains("-EkSkipOnboarding") {
             UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
         }
+#endif
     }
-
     /// Launch argument `-EkTab N` preselects a tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
     /// Used for screenshots/UI tests; harmless in normal use.
+#if DEBUG
     @State private var selection: Int = {
         if let i = CommandLine.arguments.firstIndex(of: "-EkTab"),
            i + 1 < CommandLine.arguments.count,
@@ -77,8 +81,15 @@ struct RootTabView: View {
         }
         return 0
     }()
+#else
+    @State private var selection: Int = 0
+#endif
     /// `-EkShowPaywall` presents the Pro paywall on launch (screenshots/UI tests).
+#if DEBUG
     @State private var showPaywall = CommandLine.arguments.contains("-EkShowPaywall")
+#else
+    @State private var showPaywall = false
+#endif
     /// First-launch guided tour (over the Hem tab). Settings can show it again.
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
 

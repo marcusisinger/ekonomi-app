@@ -3,27 +3,7 @@ import SwiftUI
 import EconomyKit
 
 class LoanData: ObservableObject {        
-    @Published var loans: [Loan] = [Loan(symbol: "house.fill", 
-             color: Color.blue.rgbaColor, 
-             title: EconomyLocale.isSwedish ? "Bolån" : "Home equity", 
-             size: EconomyLocale.isSwedish ? 1_000_000 : 100_000,
-             interest: 2.5,
-             years: 50,
-             includeDownPayment: true,
-             downPayment: 15,
-             startYear: 2021
-                ),
-        Loan(symbol: "car.fill", 
-                 color: Color.yellow.rgbaColor, 
-             title: EconomyLocale.isSwedish ? "Billån" : "Car loan", 
-             annuitet: true,
-             size: EconomyLocale.isSwedish ? 200_000 : 20_000,
-             interest: 8.0,
-             years: 3,
-             includeRest: true,
-             restPercent: 50
-            )
-    ] // dict init
+    @Published var loans: [Loan] = []
     
     
     func add(_ loan: Loan) {
