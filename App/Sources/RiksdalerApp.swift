@@ -51,6 +51,12 @@ struct RootTabView: View {
             if CalcSettings.shared.kommun.isEmpty, let first = CalcSettings.kommunlista().first {
                 CalcSettings.shared.kommun = first
             }
+            // Members so the member picker in the Inkomst nav bar shows up
+            // in screenshots/UI tests.
+            if HouseholdStore.shared.household.members.isEmpty {
+                _ = HouseholdStore.shared.addMember(named: "Marcus")
+                _ = HouseholdStore.shared.addMember(named: "Eleni")
+            }
         }
 #endif
 #if DEBUG

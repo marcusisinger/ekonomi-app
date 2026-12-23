@@ -9,11 +9,13 @@ import EconomyKit
 ///
 /// Header tiers, top to bottom: the household as a plain title (not
 /// tappable here — households are switched and managed in Settings), then
-/// the income type as a segmented control showing both options, then the
-/// selected member as a dropdown. The body follows below.
+/// the income type as a segmented control showing both options. The
+/// selected member is picked from the navigation bar toolbar. The body
+/// follows below.
 public struct IncomeView: View {
     /// "salary" or "parental".
     @AppStorage("incomeMode") private var mode: String = "salary"
+    @State private var showMemberPicker = false
     @ObservedObject private var householdStore = HouseholdStore.shared
 
     public init() {}
@@ -31,21 +33,22 @@ public struct IncomeView: View {
             }
             .safeAreaInset(edge: .top) {
                 // Tier 2: both income types visible at once as a segmented
-                // control. The tab title (Inkomst) and household name live
-                // in the navigation bar, like every other tab.
-                HStack(spacing: 8) {
-                    incomeTypePicker
-                    Spacer()
-                    if !householdStore.household.members.isEmpty {
-                        memberMenu
-                    }
-                }
+                // control, now full width — the member picker moved into
+                // the navigation bar toolbar (like every other tab's
+                // controls), which frees this row up.
+                incomeTypePicker
+                    .frame(maxWidth: .infinity)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .background(.bar)
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
+            .toolbar {
+                if !householdStore.household.members.isEmpty {
+                    ToolbarItem(placement: .primaryAction) { memberPickerButton }
+                }
+            }
         }
     }
 
@@ -67,32 +70,38 @@ public struct IncomeView: View {
         .accessibilityIdentifier("income-type-picker")
     }
 
-    private var memberMenu: some View {
-        Menu {
-            ForEach(householdStore.household.members) { member in
-                Button {
-                    householdStore.selectMember(id: member.id)
-                } label: {
-                    Label(member.name, systemImage: householdStore.selectedMemberID == member.id ? "checkmark" : "person")
-                }
-            }
+    private var memberPickerButton: some View {
+        // A Menu in the toolbar collapses to an icon-only glass button on
+        // iOS 26, hiding whose income is shown. A Button keeps its text
+        // label; the member list opens as a confirmation dialog.
+        Button {
+            showMemberPicker = true
         } label: {
             HStack(spacing: 6) {
-                Label(householdStore.selectedMember?.name ?? (isSwedish ? "Person" : "Person"),
-                      systemImage: "person.fill")
+                Image(systemName: "person.fill")
+                Text(householdStore.selectedMember?.name ?? (isSwedish ? "Person" : "Person"))
                 Image(systemName: "chevron.down")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color(.secondarySystemBackground), in: Capsule())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("member-menu")
+        .confirmationDialog(isSwedish ? "Välj person" : "Choose person", isPresented: $showMemberPicker) {
+            ForEach(householdStore.household.members) { member in
+                Button {
+                    householdStore.selectMember(id: member.id)
+                } label: {
+                    if householdStore.selectedMemberID == member.id {
+                        Label(member.name, systemImage: "checkmark")
+                    } else {
+                        Text(member.name)
+                    }
+                }
+            }
+            Button(isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
+        }
     }
-
 
 }
 #endif

@@ -65,39 +65,60 @@ struct SalaryInput2 : View {
         @Bindable var settings = settings
         
         VStack {
-            // Tax summary in one region: ring + table/column/year/church
-            // tax + tax amount and effective rate. These details used to
-            // be split between a header line, the ring, and the footnote.
-            HStack(spacing: 12) {
-                if let kolumner = skattekolumner {
-                    CircularProgressView(
-                        count: skatt,
-                        total: roundedSalary,
-                        progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
-                        fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
-                        lineWidth: 7,
-                        showText: false).frame(width: 40, height: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
-                        Text(EconomyLocale.isSwedish
-                             ? "\(settings.kommun), tabell \(tabellnrText)"
-                             : "\(settings.kommun), table \(tabellnrText)").bold()
-                        Text(EconomyLocale.isSwedish
-                             ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka ? "med" : "utan") kyrkoavgift"
-                             : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka ? "with" : "without") church tax")
-                            .font(.caption).foregroundStyle(.secondary)
-                        if memberSalary > 0 {
+            // Tax summary in one region: an outlined card with the ring
+            // and table/column/year/church-tax details on top, and the
+            // tax amount and effective rate as two separate stats below.
+            // These details used to be split between a header line, the
+            // ring, and the footnote.
+            if let kolumner = skattekolumner {
+                VStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        CircularProgressView(
+                            count: skatt,
+                            total: roundedSalary,
+                            progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
+                            fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
+                            lineWidth: 7,
+                            showText: false).frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
                             Text(EconomyLocale.isSwedish
-                                 ? "Skatt \(kr(skatt)) kr · \(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")"
-                                 : "Tax \(kr(skatt)) kr · \(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")")
-                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                 ? "\(settings.kommun), tabell \(tabellnrText)"
+                                 : "\(settings.kommun), table \(tabellnrText)").bold()
+                            Text(EconomyLocale.isSwedish
+                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka ? "med" : "utan") kyrkoavgift"
+                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka ? "with" : "without") church tax")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                } else {
-                    Text(EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings")
+                    if memberSalary > 0 {
+                        Divider()
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(EconomyLocale.isSwedish ? "Skatt" : "Tax")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text("\(kr(skatt)) kr").font(.subheadline.weight(.semibold))
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(EconomyLocale.isSwedish ? "Effektiv skattesats" : "Effective tax rate")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
                 }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
+                .padding(.horizontal)
+            } else {
+                Text(EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings")
+                    .padding(.horizontal)
             }
-            .padding(.horizontal)
 
             HStack {
                 VStack {
