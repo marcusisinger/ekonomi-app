@@ -213,8 +213,7 @@ final class RiksdalerTourTests: XCTestCase {
             if b.waitForExistence(timeout: 2) { b.tap(); picked = true; break }
         }
         XCTAssertTrue(picked, "a default category menu item should exist")
-        sleep(1)
-        snap("probe-default-sheet")
+        sleep(2)
         let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
         XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
         print("PROBE default-category Add isEnabled=\(btn.isEnabled)")
@@ -229,14 +228,12 @@ final class RiksdalerTourTests: XCTestCase {
         app.buttons["budget-add-menu"].tap()
         sleep(1)
         XCTAssertTrue(tapButton(namedAnyOf: ["Ny kategori", "New category"]), "Ny kategori should exist")
-        sleep(1)
-        snap("probe-new-category-empty")
+        sleep(2)
         let field = app.textFields["Ny kategori"].exists ? app.textFields["Ny kategori"] : app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "title field should appear")
         field.tap()
         field.typeText("Probtitel")
-        sleep(1)
-        snap("probe-new-category-typed")
+        sleep(2)
         let btn = app.buttons["Lägg till"].exists ? app.buttons["Lägg till"] : app.buttons["Add"]
         XCTAssertTrue(btn.waitForExistence(timeout: 5), "Add button should appear in sheet")
         print("PROBE typed-title Add isEnabled=\(btn.isEnabled)")
