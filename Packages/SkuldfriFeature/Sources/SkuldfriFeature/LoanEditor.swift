@@ -9,14 +9,20 @@ import SkuldfriCore
 
 struct PercentSlidingRuler: View {
     @Binding var value: Double
-    
+    private let onEditingChanged: (Bool) -> Void
+
     private var formatter: NumberFormatter {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.maximumFractionDigits = 2
         return f
     }
-    
+
+    init(value: Binding<Double>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+        self._value = value
+        self.onEditingChanged = onEditingChanged
+    }
+
     var body: some View {
         // Step 0.1 with 10 fractions gives 0.01 resolution, matching the
         // two decimals shown for interest rates.
@@ -25,6 +31,7 @@ struct PercentSlidingRuler: View {
                      in: 0...15.0,
                      step: 0.1,
                      tick: .fraction,
+                     onEditingChanged: onEditingChanged,
                      formatter: formatter).mask(
                         LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black,Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing)
                      )
@@ -76,6 +83,13 @@ struct LoanEditor: View {
     /// to all of them with "Tillämpa".
     @State private var selectedInterestYears: Set<Int> = []
     @State private var pendingApplyRate: Double = 0
+    /// Value staged while the interest ruler is being dragged. Drag
+    /// ticks only update this local state, so the published `loan`
+    /// (and the whole list/schedule behind it) does not re-render on
+    /// every tick; the value is written through on drag end.
+    @State private var stagedInterestRate: Double?
+    /// Selection the staged value belongs to, captured at drag start.
+    @State private var stagedInterestSelection: Set<Int>?
     /// Interest simulator: percentage-point delta applied on top of
     /// every saved rate for preview only. Never writes to `loan`.
     @State private var simDelta: Double = 0
@@ -99,26 +113,60 @@ struct LoanEditor: View {
         return loan.interest
     }
 
-    /// Ruler binding: no selection ("Alla år") writes the base rate;
-    /// one year creates/updates its override live, seeded from the
-    /// base rate so picking a year never jumps the value; several
-    /// years only stage `pendingApplyRate` until "Tillämpa".
+    /// Ruler binding: drag ticks only stage the value locally (see
+    /// `stagedInterestRate`); the write-through happens in
+    /// `commitStagedInterest()` on drag end.
     private var selectedInterestRateBinding: Binding<Double> {
         Binding(
-            get: { self.selectedInterestRate },
-            set: { newValue in
-                if self.selectedInterestYears.count == 1, let year = self.selectedInterestYears.first {
-                    self.loan.interestByYear[year] = newValue
-                } else if self.selectedInterestYears.isEmpty {
-                    self.loan.interest = newValue
-                } else {
-                    self.pendingApplyRate = newValue
-                }
-            }
+            get: { self.stagedInterestRate ?? self.selectedInterestRate },
+            set: { newValue in self.stagedInterestRate = newValue }
         )
     }
 
+    /// Writes a rate through to the loan: no selection ("Alla år")
+    /// writes the base rate; one year creates/updates its override
+    /// (seeded from the base rate so picking a year never jumps the
+    /// value); several years only stage `pendingApplyRate` until
+    /// "Tillämpa".
+    private func writeInterestRate(_ newValue: Double) {
+        if selectedInterestYears.count == 1, let year = selectedInterestYears.first {
+            loan.interestByYear[year] = newValue
+        } else if selectedInterestYears.isEmpty {
+            loan.interest = newValue
+        } else {
+            pendingApplyRate = newValue
+        }
+    }
+
+    private func beginInterestDrag() {
+        stagedInterestSelection = selectedInterestYears
+        // Keep any uncommitted staged value instead of discarding it
+        // (e.g. a flick interrupted by a touch).
+        if stagedInterestRate == nil {
+            stagedInterestRate = selectedInterestRate
+        }
+    }
+
+    private func endInterestDrag() {
+        // SlidingRuler may snap *after* reporting the drag end, so
+        // defer the write until the snap has landed in the staged
+        // value.
+        DispatchQueue.main.async { self.commitStagedInterest() }
+    }
+
+    /// Flushes a staged drag value into the loan. Idempotent; safe
+    /// to call from selection changes and on disappearance, which
+    /// cover drag-end paths that never report an editing change.
+    private func commitStagedInterest() {
+        guard let staged = stagedInterestRate,
+              stagedInterestSelection == selectedInterestYears else { return }
+        stagedInterestRate = nil
+        stagedInterestSelection = nil
+        writeInterestRate(staged)
+    }
+
     private func toggleInterestYear(_ year: Int) {
+        commitStagedInterest()
         if selectedInterestYears.contains(year) {
             selectedInterestYears.remove(year)
         } else {
@@ -132,6 +180,7 @@ struct LoanEditor: View {
     }
 
     private func applyPendingRateToSelectedYears() {
+        commitStagedInterest()
         for year in selectedInterestYears {
             loan.interestByYear[year] = pendingApplyRate
         }
@@ -271,6 +320,7 @@ struct LoanEditor: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button {
+                                commitStagedInterest()
                                 selectedInterestYears = []
                             } label: {
                                 Text(EconomyLocale.isSwedish ? "Alla år" : "All years")
@@ -292,12 +342,14 @@ struct LoanEditor: View {
                     }
                     HStack {
                         Button(EconomyLocale.isSwedish ? "Välj alla" : "Select all") {
+                            commitStagedInterest()
                             selectedInterestYears = Set(validInterestYears)
                             pendingApplyRate = loan.interest
                         }
                         Spacer()
                         if !selectedInterestYears.isEmpty {
                             Button(EconomyLocale.isSwedish ? "Rensa" : "Clear") {
+                                commitStagedInterest()
                                 selectedInterestYears = []
                             }
                         }
@@ -307,8 +359,10 @@ struct LoanEditor: View {
                             : selectedInterestYears.isEmpty ? (EconomyLocale.isSwedish ? "Alla år" : "All years")
                             : (EconomyLocale.isSwedish ? "\(selectedInterestYears.count) år valda" : "\(selectedInterestYears.count) years selected"))
                             .font(.footnote).foregroundStyle(.secondary)
-                        Text(String(format: "%.2f %%", selectedInterestRate)).bold().font(.title2)
-                        PercentSlidingRuler(value: selectedInterestRateBinding)
+                        Text(String(format: "%.2f %%", stagedInterestRate ?? selectedInterestRate)).bold().font(.title2)
+                        PercentSlidingRuler(value: selectedInterestRateBinding, onEditingChanged: { editing in
+                            if editing { beginInterestDrag() } else { endInterestDrag() }
+                        })
                         if selectedInterestYears.count > 1 {
                             Button {
                                 applyPendingRateToSelectedYears()
@@ -327,6 +381,7 @@ struct LoanEditor: View {
                         Spacer()
                         Text(String(format: "%.2f %%", loan.interestByYear[year] ?? loan.interest)).bold()
                         Button(role: .destructive) {
+                            commitStagedInterest()
                             loan.interestByYear.removeValue(forKey: year)
                             selectedInterestYears.remove(year)
                         } label: {
@@ -508,6 +563,7 @@ struct LoanEditor: View {
             })
             
         }.listRowSeparator(.hidden, edges: .all)
+        .onDisappear { commitStagedInterest() }
         
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
