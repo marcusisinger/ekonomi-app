@@ -48,7 +48,7 @@ else
 fi
 
 # 4. Secret patterns in added lines of the diff to push.
-added=$(git diff origin/main...HEAD 2>/dev/null | grep "^+" | grep -v "^+++" || true)
+added=$(git diff origin/main...HEAD -- . ":(exclude)scripts/check-before-push.sh" 2>/dev/null | grep "^+" | grep -v "^+++" || true)
 if printf "%s" "$added" | grep -Eq "ghp_|github_pat_|gho_|xox[baprs]-|AKIA[0-9A-Z]{16}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|Bearer [A-Za-z0-9._-]{20,}"; then
   bad "secret-like pattern found in diff to push"
 else
