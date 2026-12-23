@@ -44,6 +44,12 @@ public struct IncomeView: View {
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
+            // Inline: the title lives in the top bar next to the member
+            // picker instead of a large-title block, which the top
+            // safeAreaInset's .bar background otherwise swallows.
+            #if !os(macOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 if !householdStore.household.members.isEmpty {
                     ToolbarItem(placement: .primaryAction) { memberPickerButton }
