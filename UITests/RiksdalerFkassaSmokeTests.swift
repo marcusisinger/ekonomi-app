@@ -50,7 +50,7 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
     /// segments, to see why the large title does not paint.
     private func dumpTree(_ el: XCUIElement, _ indent: String) -> [String] {
         var lines = ["\(indent)\(el.elementType.rawValue) label=\(el.label.debugDescription) frame=\(el.frame)"]
-        for child in el.children(matching: .any) {
+        for child in el.children(matching: .any).allElementsBoundByIndex {
             lines += dumpTree(child, indent + "  ")
         }
         return lines
