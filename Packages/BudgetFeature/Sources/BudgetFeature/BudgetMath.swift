@@ -156,10 +156,20 @@ extension BudgetRowSource {
 /// individual payment instead of the aggregate.
 public func linkedCategory(for source: BudgetRowSource, values: EconomyValues, loanID: UUID? = nil, memberID: UUID? = nil) -> Category {
     let title = linkedTitle(for: source, values: values, loanID: loanID, memberID: memberID)
+    // Linked categories need a visible colour from the start — the
+    // Category default (black) and any legacy white colour are
+    // invisible in the donut and list in one of the two appearances.
+    let color: RGBAColor
+    switch source {
+    case .loan: color = RGBAColor(r: 0.69, g: 0.32, b: 0.87, a: 1)        // purple
+    case .parentalLeave: color = RGBAColor(r: 0.0, g: 0.78, b: 0.75, a: 1) // teal
+    case .salary: color = RGBAColor(r: 0.20, g: 0.78, b: 0.35, a: 1)      // green
+    }
     if source == .loan, loanID != nil {
         // A per-loan link is split into interest and principal rows.
         // Without a loanID the aggregate fallback stays a single row.
         return Category(
+            color: color,
             title: title,
             subcategories: loanSplitSubcategories(title: title, loanID: loanID, in: values),
             categoryType: source.categoryType,
@@ -170,6 +180,7 @@ public func linkedCategory(for source: BudgetRowSource, values: EconomyValues, l
     }
     let amount = linkedAmount(for: source, loanID: loanID, memberID: memberID, in: values) ?? 0
     return Category(
+        color: color,
         title: title,
         subcategories: [Subcategory(name: title, value: amount, source: source, sourceLoanID: loanID, sourcePersonID: memberID)],
         categoryType: source.categoryType,

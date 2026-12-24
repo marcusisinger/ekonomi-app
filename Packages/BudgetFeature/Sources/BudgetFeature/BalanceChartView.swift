@@ -61,13 +61,14 @@ struct BalanceView: View {
         guard totalExpenses > 0 else { return [] }
         var main: [Slice] = []
         var otherAmount = 0
-        for cat in cats {
+        for (index, cat) in cats.enumerated() {
             let amount = abs(cat.sum)
             if cats.count > 4 && Double(amount) / Double(totalExpenses) < 0.03 {
                 otherAmount += amount
             } else {
                 main.append(Slice(id: cat.title, title: cat.title,
-                                  amount: amount, color: Color(cat.color),
+                                  amount: amount,
+                                  color: visibleColor(for: cat, index: index),
                                   category: cat))
             }
         }
@@ -77,6 +78,19 @@ struct BalanceView: View {
                               amount: otherAmount, color: .gray, category: nil))
         }
         return main
+    }
+
+    private static let slicePalette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .red, .indigo]
+
+    /// Stored colours can be invisible (legacy white, fully transparent)
+    /// and vanish from the ring and legend. Fall back to a palette colour
+    /// by position so every slice stays readable.
+    private func visibleColor(for cat: Category, index: Int) -> Color {
+        let c = cat.color
+        if c.a < 0.1 || (c.r >= 0.95 && c.g >= 0.95 && c.b >= 0.95) {
+            return Self.slicePalette[index % Self.slicePalette.count]
+        }
+        return Color(c)
     }
 
     private var allCategoriesView: some View {
