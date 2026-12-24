@@ -31,13 +31,7 @@ struct LoanList: View {
     @ObservedObject var economy: EconomyStoreModel
     @State private var selection: Loan?
     @State var newSelection: Selection?
-    // DEBUG launch arg `-EkOpenLoanEditor` opens a blank loan editor on
-    // launch (screenshots/UI tests).
-#if DEBUG
-    @State private var isAddingNewLoan = CommandLine.arguments.contains("-EkOpenLoanEditor")
-#else
     @State private var isAddingNewLoan = false
-#endif
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
     @State private var newLoan = Loan()
