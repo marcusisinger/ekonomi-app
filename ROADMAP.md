@@ -53,6 +53,13 @@ marked by their fixing commit, verified in code, not by review date.
       (snapshots fit multiple earners) and remove the remnants.
 - [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
       Currently in Settings only.
+- [ ] **Future simulation (what-if projection).** Grow income and
+      expenses over N years by user-set inflation / salary-growth
+      assumptions and show how the monthly surplus evolves. Pure-math
+      projector in EconomyKit/SkuldfriCore (SkuldfriCore already
+      projects loan years), read-only scenario view. Frame as
+      "what-if", not a forecast. Depends on the one-income-model gap
+      closing first, so the income side has a single source of truth.
 
 ## Later / maybe
 
