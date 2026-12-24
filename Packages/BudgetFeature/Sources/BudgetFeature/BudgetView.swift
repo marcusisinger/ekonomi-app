@@ -288,11 +288,23 @@ struct CategoryList: View {
                     }
                 }
             }
+            .onAppear {
+                #if DEBUG
+                // Screenshot hook: `-EkOpenBalance` preselects the Balans
+                // chart view (detail matches on case, not on the id).
+                if CommandLine.arguments.contains("-EkOpenBalance") {
+                    newSelection = .balance(id: categoryData.getBalance().id)
+                }
+                #endif
+            }
             // Detta bestämmer vad som händer vid en selection av en cell
         } detail: {
             switch (newSelection) {
             case .balance:
-                BalanceView(category: nil, categories: categoryData.categories.filter { $0.categoryType == .expense })
+                BalanceView(category: nil,
+                            categories: categoryData.categories.filter { $0.categoryType == .expense },
+                            balance: categoryData.getBalance(),
+                            onSelectCategory: { newSelection = .category(id: $0.id) })
             case .category(let id):
                 if let category = categoryData.categories.first(where: { $0.id == id }) {
                     if let categoryBinding = categoryData.getBindingToCategory(category) {

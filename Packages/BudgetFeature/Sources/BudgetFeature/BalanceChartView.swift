@@ -1,120 +1,331 @@
 #if canImport(SwiftUI)
-import SwiftUI
 import Charts
+import SwiftUI
 import EconomyKit
 
-/// Donut/pie charts, ported from budget-app's BalanceView.
+/// Donut charts for the budget. The all-categories view is a working
+/// breakdown, not decoration: it states the total against income, lists
+/// every slice with share and amount, and taps through to the category.
+/// The single-category variant is embedded in the category editor.
 struct BalanceView: View {
-    @Environment(\.dismiss) private var dismiss
     let category: Category?
     let categories: [Category]?
+    let balance: Balance?
+    let onSelectCategory: ((Category) -> Void)?
 
-    /// Muted palette for the donut, cycled by row order: deep green, gold,
-    /// teal, ochre, slate, plum — matches the app's calm colour scheme
-    /// instead of the default bright blue/green.
-    private static let palette: [Color] = [
-        Color(red: 0.07, green: 0.38, blue: 0.29),
-        Color(red: 0.85, green: 0.64, blue: 0.25),
-        Color(red: 0.24, green: 0.56, blue: 0.49),
-        Color(red: 0.69, green: 0.49, blue: 0.17),
-        Color(red: 0.36, green: 0.48, blue: 0.55),
-        Color(red: 0.54, green: 0.43, blue: 0.48),
-    ]
+    init(category: Category?,
+         categories: [Category]?,
+         balance: Balance? = nil,
+         onSelectCategory: ((Category) -> Void)? = nil) {
+        self.category = category
+        self.categories = categories
+        self.balance = balance
+        self.onSelectCategory = onSelectCategory
+    }
+
+    private var swedish: Bool { EconomyLocale.isSwedish }
 
     var body: some View {
-        if let cats = categories {
-            Text(EconomyLocale.isSwedish ? "Utgifter" : "Expenses").font(.title)
-            Chart(cats) { cat in
-                SectorMark(
-                    angle: .value(
-                        Text(verbatim: cat.title),
-                        Double(abs(cat.sum))
-                    ),
-                    innerRadius: .ratio(0.8),
-                    angularInset: 2
-                )
-                .cornerRadius(5)
-                .foregroundStyle(
-                    by: .value(
-                        Text(verbatim: cat.title).font(.title),
-                        cat.title
-                    )
-                )
-            }
-            .frame(height: 280)
-            .padding(.top, 8)
-            .chartBackground { proxy in
-                GeometryReader { geo in
-                    let frame = geo[proxy.plotFrame!]
-                    VStack {
-                        Text(EconomyLocale.isSwedish ? "Totalt" : "Total")
-                            .font(.callout)
-                        Text("\(EconomyLocale.kr(categories!.reduce(0) { $0 + abs($1.sum) })) kr")
-                            .font(.title2.bold())
-                    }
-                    .position(x: frame.midX, y: frame.midY)
-                }
+        if let category {
+            singleCategoryView(category)
+        } else {
+            allCategoriesView
+        }
+    }
+
+    // MARK: - All categories
+
+    private struct Slice: Identifiable {
+        let id: String          // display title, used as the chart key
+        let title: String
+        let amount: Int         // absolute value
+        let color: Color
+        let category: Category? // nil for the grouped "Other" slice
+    }
+
+    private var expenseCategories: [Category] {
+        (categories ?? [])
+            .filter { $0.categoryType == .expense && $0.sum != 0 }
+            .sorted { abs($0.sum) > abs($1.sum) }
+    }
+
+    private var totalExpenses: Int {
+        expenseCategories.reduce(0) { $0 + abs($1.sum) }
+    }
+
+    /// Slices sorted biggest first. With more than four categories,
+    /// slices under 3% are grouped into one "Other" slice so the ring
+    /// stays readable and the legend stays short.
+    private var slices: [Slice] {
+        let cats = expenseCategories
+        guard totalExpenses > 0 else { return [] }
+        var main: [Slice] = []
+        var otherAmount = 0
+        for cat in cats {
+            let amount = abs(cat.sum)
+            if cats.count > 4 && Double(amount) / Double(totalExpenses) < 0.03 {
+                otherAmount += amount
+            } else {
+                main.append(Slice(id: cat.title, title: cat.title,
+                                  amount: amount, color: Color(cat.color),
+                                  category: cat))
             }
         }
+        if otherAmount > 0 {
+            main.append(Slice(id: swedish ? "Övrigt" : "Other",
+                              title: swedish ? "Övrigt" : "Other",
+                              amount: otherAmount, color: .gray, category: nil))
+        }
+        return main
+    }
 
-        if let subcats = category?.subcategories.filter({ !$0.isPaused && !$0.name.isEmpty && $0.value != 0 }),
-           let sum = category?.sum, subcats.count > 1, sum != 0 {
-            // Donut + custom legend: name, share and amount per row.
-            // (No in-chart title — the navigation bar already shows it.)
-            let names = subcats.map(\.name)
-            let colors = names.indices.map { Self.palette[$0 % Self.palette.count] }
-            VStack(spacing: 14) {
-                Chart(subcats) { subcat in
+    private var allCategoriesView: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(swedish ? "Utgifter" : "Expenses")
+                    .font(.title).bold()
+                Text(contextLine)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let insight {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lightbulb")
+                    Text(insight)
+                }
+                .font(.callout)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+            }
+
+            if slices.isEmpty {
+                Text(swedish ? "Inga utgifter ännu." : "No expenses yet.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Chart(slices) { slice in
                     SectorMark(
-                        angle: .value(
-                            Text(verbatim: subcat.name),
-                            Double(abs(subcat.value)) / Double(abs(sum))
-                        ),
-                        innerRadius: .ratio(0.62),
-                        angularInset: 2
+                        angle: .value("Amount", slice.amount),
+                        innerRadius: .ratio(0.62)
                     )
-                    .cornerRadius(4)
-                    .foregroundStyle(by: .value(Text(verbatim: subcat.name), subcat.name))
+                    .foregroundStyle(by: .value("Category", slice.title))
                 }
-                .chartForegroundStyleScale(domain: names, range: colors)
+                .chartForegroundStyleScale(domain: slices.map(\.title),
+                                           range: slices.map(\.color))
                 .chartLegend(.hidden)
-                .frame(height: 190)
-                .chartBackground { proxy in
-                    GeometryReader { geo in
-                        let frame = geo[proxy.plotFrame!]
-                        VStack(spacing: 1) {
-                            Text(EconomyLocale.isSwedish ? "Totalt" : "Total")
-                                .font(.caption).foregroundStyle(.secondary)
-                            Text("\(EconomyLocale.kr(sum)) kr")
-                                .font(.title3.bold())
-                        }
-                        .position(x: frame.midX, y: frame.midY)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 220)
+                .overlay {
+                    VStack(spacing: 2) {
+                        Text("\(EconomyLocale.kr(totalExpenses)) kr")
+                            .font(.title2).bold()
+                        Text(swedish ? "per månad" : "per month")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
-                VStack(spacing: 0) {
-                    ForEach(Array(zip(subcats, colors).enumerated()), id: \.offset) { offset, pair in
-                        let (subcat, color) = pair
-                        let share = Double(abs(subcat.value)) / Double(abs(sum))
-                        HStack(spacing: 10) {
-                            Circle().fill(color).frame(width: 10, height: 10)
-                            Text(subcat.name).lineLimit(1)
-                            Spacer(minLength: 12)
-                            Text("\(Int((share * 100).rounded())) %")
-                                .foregroundStyle(.secondary)
-                            Text("\(EconomyLocale.kr(subcat.value)) kr")
-                                .fontWeight(.semibold)
-                                .frame(minWidth: 92, alignment: .trailing)
-                        }
-                        .padding(.vertical, 7)
-                        if offset != subcats.count - 1 {
-                            Divider()
-                        }
+                fixedFlexibleStrip
+
+                breakdownList
+            }
+
+            if pausedTotal > 0 {
+                Text(swedish
+                     ? "Pausade rader räknas inte in: \(EconomyLocale.kr(pausedTotal)) kr"
+                     : "Paused rows are not counted: \(EconomyLocale.kr(pausedTotal)) kr")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var contextLine: String {
+        guard let balance, balance.income > 0 else {
+            return "\(EconomyLocale.kr(totalExpenses)) kr \(swedish ? "per månad · planerade utgifter" : "per month · planned expenses")"
+        }
+        let spent = "\(EconomyLocale.kr(-balance.expenses)) kr \(swedish ? "av" : "of") \(EconomyLocale.kr(balance.income)) kr \(swedish ? "inkomst" : "income")"
+        if balance.absolute >= 0 {
+            return "\(spent) · \(EconomyLocale.kr(balance.absolute)) kr \(swedish ? "kvar" : "left")"
+        }
+        return "\(spent) · \(EconomyLocale.kr(-balance.absolute)) kr \(swedish ? "underskott" : "deficit")"
+    }
+
+    /// One restrained, data-driven tip. Priority: deficit, thin
+    /// margin, dominance, fixed share, flexible room. Never more
+    /// than one — this view informs, it does not nag.
+    private var insight: String? {
+        if let balance, balance.income > 0 {
+            if balance.absolute < 0 {
+                return swedish
+                    ? "Utgifterna är \(EconomyLocale.kr(-balance.absolute)) kr högre än inkomsten — börja med de flexibla raderna."
+                    : "Expenses are \(EconomyLocale.kr(-balance.absolute)) kr above income — start with the flexible rows."
+            }
+            if Double(balance.absolute) / Double(balance.income) < 0.10 {
+                return swedish
+                    ? "Marginalen är liten: \(EconomyLocale.kr(balance.absolute)) kr kvar av \(EconomyLocale.kr(balance.income)) kr inkomst."
+                    : "The margin is thin: \(EconomyLocale.kr(balance.absolute)) kr left of \(EconomyLocale.kr(balance.income)) kr income."
+            }
+        }
+        if let largest = slices.first, totalExpenses > 0,
+           Double(largest.amount) / Double(totalExpenses) >= 0.5 {
+            return swedish
+                ? "\(largest.title) tar \(percent(largest.amount, of: totalExpenses))% av utgifterna — den största posten."
+                : "\(largest.title) takes \(percent(largest.amount, of: totalExpenses))% of expenses — the largest item."
+        }
+        if fixedAmount > 0, totalExpenses > 0,
+           Double(fixedAmount) / Double(totalExpenses) >= 0.6 {
+            return swedish
+                ? "\(percent(fixedAmount, of: totalExpenses))% är fast (lån) — resten är det du kan ändra."
+                : "\(percent(fixedAmount, of: totalExpenses))% is fixed (loans) — the rest is what you can change."
+        }
+        if totalExpenses > 0 && fixedAmount < totalExpenses {
+            return swedish
+                ? "\(EconomyLocale.kr(totalExpenses - fixedAmount)) kr är flexibelt — där finns utrymme om du behöver justera."
+                : "\(EconomyLocale.kr(totalExpenses - fixedAmount)) kr is flexible — room to adjust if you need to."
+        }
+        return nil
+    }
+
+    /// Amount of counted, non-paused expense rows linked to a loan —
+    /// the part of the budget that cannot be changed month to month.
+    private var fixedAmount: Int {
+        (categories ?? [])
+            .filter { $0.categoryType == .expense }
+            .flatMap(\.subcategories)
+            .filter { !$0.isPaused && $0.source == .loan }
+            .reduce(0) { $0 + abs($1.value) }
+    }
+
+    private var pausedTotal: Int {
+        (categories ?? [])
+            .filter { $0.categoryType == .expense }
+            .flatMap(\.subcategories)
+            .filter { $0.isPaused && $0.value != 0 }
+            .reduce(0) { $0 + abs($1.value) }
+    }
+
+    @ViewBuilder
+    private var fixedFlexibleStrip: some View {
+        if fixedAmount > 0 && totalExpenses > 0 {
+            let flexible = totalExpenses - fixedAmount
+            VStack(alignment: .leading, spacing: 6) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(Color.secondary.opacity(0.2))
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(.primary)
+                            .frame(width: geo.size.width * Double(fixedAmount) / Double(totalExpenses))
+                    }
+                }
+                .frame(height: 10)
+
+                HStack {
+                    Text("\(swedish ? "Fast" : "Fixed") \(EconomyLocale.kr(fixedAmount)) kr · \(percent(fixedAmount, of: totalExpenses))%")
+                    Spacer()
+                    Text("\(swedish ? "Flexibelt" : "Flexible") \(EconomyLocale.kr(flexible)) kr")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+            }
+        }
+    }
+
+    private var breakdownList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
+                if let onSelectCategory, let category = slice.category {
+                    Button {
+                        onSelectCategory(category)
+                    } label: {
+                        breakdownRow(slice)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    breakdownRow(slice)
+                }
+                if index < slices.count - 1 {
+                    Divider()
+                }
+            }
+        }
+    }
+
+    private func breakdownRow(_ slice: Slice) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(slice.color)
+                .frame(width: 12, height: 12)
+            Text(slice.title)
+            Spacer()
+            Text("\(percent(slice.amount, of: totalExpenses))%")
+                .foregroundStyle(.secondary)
+            Text("\(EconomyLocale.kr(slice.amount)) kr")
+                .fontWeight(.semibold)
+        }
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+    }
+
+    private func percent(_ amount: Int, of total: Int) -> Int {
+        guard total != 0 else { return 0 }
+        return Int((Double(amount) / Double(total) * 100).rounded())
+    }
+
+    // MARK: - Single category (embedded in the category editor)
+
+    private func singleCategoryView(_ category: Category) -> some View {
+        let subcats = category.subcategories
+            .filter { $0.value != 0 }
+            .sorted { abs($0.value) > abs($1.value) }
+        let total = subcats.reduce(0) { $0 + abs($1.value) }
+        let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .red, .indigo]
+
+        return VStack(spacing: 14) {
+            Chart(subcats) { subcat in
+                SectorMark(
+                    angle: .value("Amount", abs(subcat.value)),
+                    innerRadius: .ratio(0.62)
+                )
+                .foregroundStyle(by: .value("Name", subcat.name))
+            }
+            .chartForegroundStyleScale(
+                domain: subcats.map(\.name),
+                range: subcats.enumerated().map { _, subcat in
+                    palette[abs(subcat.name.hashValue) % palette.count]
+                }
+            )
+            .chartLegend(.hidden)
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 220)
+            .overlay {
+                Text("\(EconomyLocale.kr(total)) kr")
+                    .font(.title2).bold()
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(subcats.enumerated()), id: \.element.id) { index, subcat in
+                    HStack {
+                        Circle()
+                            .fill(palette[abs(subcat.name.hashValue) % palette.count])
+                            .frame(width: 10, height: 10)
+                        Text(subcat.name)
+                        Spacer()
+                        Text("\(percent(abs(subcat.value), of: total))%")
+                            .foregroundStyle(.secondary)
+                        Text("\(EconomyLocale.kr(abs(subcat.value))) kr")
+                    }
+                    .padding(.vertical, 6)
+                    if index < subcats.count - 1 {
+                        Divider()
                     }
                 }
             }
         }
-
     }
 }
 #endif
