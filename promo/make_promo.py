@@ -19,7 +19,8 @@ GOLD = (232, 184, 75)         # #E8B84B accent
 WHITE = (255, 255, 255)
 MINT = (201, 228, 214)
 
-FDIR = Path("/usr/share/fonts/opentype/inter")
+# Fonts live in the repo (promo/fonts/) so this runs on macOS and Linux alike.
+FDIR = ROOT / "fonts"
 def font(name, size):
     return ImageFont.truetype(str(FDIR / name), size)
 
