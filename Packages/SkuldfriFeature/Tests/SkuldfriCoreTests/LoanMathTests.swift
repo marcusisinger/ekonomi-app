@@ -14,8 +14,8 @@ final class LoanMathTests: XCTestCase {
         loan.years = 25
         loan.startYear = 2024
         loan.annuitet = annuitet
-        // Setting size >= 1M triggers the Swedish minimum-term rule in the
-        // size didSet (years = 40, 15 % down payment). Undo it explicitly so
+        // Setting size >= 1M triggers the minimum-term rule in the
+        // size didSet (years = 50, 10 % down payment). Undo it explicitly so
         // these tests exercise a plain 1M / 25-year loan with no down payment.
         loan.includeDownPayment = false
         loan.downPayment = 0
@@ -31,6 +31,31 @@ final class LoanMathTests: XCTestCase {
         XCTAssertEqual(loan.owedAtYear(0), 1_000_000)
         XCTAssertEqual(loan.owedAtYear(24), 0)         // fully paid in the last year
         XCTAssertEqual(loan.monthlyAtYear(year: 0), loan.firstMonthly, accuracy: 0.001)
+    }
+
+    func testMinimumTermRuleRaisesLargeLoansToFiftyYears() {
+        var loan = Loan()
+        loan.years = 1
+        loan.size = 1_000_000
+        XCTAssertEqual(loan.years, 50)
+        XCTAssertTrue(loan.includeDownPayment)
+        XCTAssertEqual(loan.downPayment, 10)
+
+        // A hand-picked longer term is never shrunk, and an already
+        // chosen down payment is left alone.
+        var kept = Loan()
+        kept.includeDownPayment = true
+        kept.downPayment = 25
+        kept.years = 30
+        kept.size = 5_000_000
+        XCTAssertEqual(kept.years, 50)
+        XCTAssertEqual(kept.downPayment, 25)
+
+        // Smaller loans get the smaller minimums.
+        var small = Loan()
+        small.years = 1
+        small.size = 600_000
+        XCTAssertEqual(small.years, 10)
     }
 
     func testFlatLoanOwedDecreasesLinearly() {

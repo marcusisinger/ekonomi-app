@@ -142,26 +142,28 @@ public var loanReferenceYear: Int = Calendar(identifier: .gregorian).dateCompone
 public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var symbol: String = CategorySymbols.randomName()
-    public var color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1)
+    public var color: RGBAColor = RGBAColor(r: 0, g: 0, b: 0, a: 1)
     public var title: String = ""
     public var annuitet: Bool = false
     public var size: Int? = 600_000 {
         didSet {
-            // Swedish minimum-term rules from the original app.
-            if EconomyLocale.isSwedish {
-                if let size = size {
-                    if size == 0 { years = 1 }
-                    if size >= 100_000, years < 3 { years = 3 }
-                    if size >= 500_000, years < 10 { years = 10 }
-                    if size >= 1_000_000, years < 40 {
-                        years = 40
+            // Minimum-term rules: a home-sized loan should not start life
+            // at a one-year term (which makes the monthly cost absurd
+            // before the user adjusts anything). Raise only — never
+            // shrink a term the user picked by hand.
+            if let size = size {
+                if size == 0 { years = 1 }
+                if size >= 100_000, years < 3 { years = 3 }
+                if size >= 500_000, years < 10 { years = 10 }
+                if size >= 1_000_000, years < 50 {
+                    years = 50
+                    if !includeDownPayment {
                         includeDownPayment = true
-                        downPayment = 15
+                        downPayment = 10
                     }
-                    if size >= 2_000_000, years < 50 { years = 50 }
-                } else {
-                    years = 1
                 }
+            } else {
+                years = 1
             }
         }
     }
@@ -183,7 +185,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
 
     public init(id: UUID = UUID(),
                 symbol: String = CategorySymbols.randomName(),
-                color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1),
+                color: RGBAColor = RGBAColor(r: 0, g: 0, b: 0, a: 1),
                 title: String = "",
                 annuitet: Bool = false,
                 size: Int? = 600_000,
@@ -230,7 +232,7 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         self.init(
             id: try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
             symbol: try c.decodeIfPresent(String.self, forKey: .symbol) ?? CategorySymbols.randomName(),
-            color: try c.decodeIfPresent(RGBAColor.self, forKey: .color) ?? RGBAColor(r: 1, g: 1, b: 1, a: 1),
+            color: try c.decodeIfPresent(RGBAColor.self, forKey: .color) ?? RGBAColor(r: 0, g: 0, b: 0, a: 1),
             title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
             annuitet: try c.decodeIfPresent(Bool.self, forKey: .annuitet) ?? false,
             size: c.contains(.size) ? try c.decodeIfPresent(Int.self, forKey: .size) : 600_000,
