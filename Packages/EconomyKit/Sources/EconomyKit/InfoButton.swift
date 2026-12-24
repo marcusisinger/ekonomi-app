@@ -31,26 +31,28 @@ public struct InfoButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .popover(isPresented: $isPresented) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Divider()
-                Text(text)
-                    .font(.body)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
+            // On phones a popover anchored near the top of a sheet gets
+            // placed above the anchor and clipped off the screen edge,
+            // so present as a bottom sheet there; iPad keeps the popover.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                    Text(text)
+                        .font(.body)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(20)
+                // Fixed width + generous padding: a maxWidth-only frame let the
+                // popover shrink to the narrowest line on small phones.
+                .frame(width: 320, alignment: .leading)
             }
-            .padding(20)
-            // Fixed width + generous padding: a maxWidth-only frame let the
-            // popover shrink to the narrowest line on small phones.
-            .frame(width: 320, alignment: .leading)
-            .presentationCompactAdaptation(.popover)
+            .presentationCompactAdaptation(.sheet)
+            .presentationDetents([.fraction(0.4)])
         }
-        // Always open below the icon: near the top of a sheet iOS
-        // otherwise places the popover above the anchor and clips
-        // it off the screen edge.
-        .popoverArrowEdge(.bottom)
     }
 }
 #endif
