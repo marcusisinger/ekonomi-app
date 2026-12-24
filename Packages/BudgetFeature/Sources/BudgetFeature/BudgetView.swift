@@ -391,17 +391,10 @@ struct CategoryList: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "plus")
-                    .font(.subheadline.weight(.semibold))
-                Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color.secondary.opacity(0.15), in: Capsule())
+            // Same plain plus icon as the Loans tab — the toolbar styles it
+            // (glass circle) instead of a hand-rolled pill.
+            Image(systemName: "plus")
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
         .accessibilityIdentifier("budget-add-menu")
     }
