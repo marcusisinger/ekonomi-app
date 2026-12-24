@@ -31,7 +31,13 @@ struct LoanList: View {
     @ObservedObject var economy: EconomyStoreModel
     @State private var selection: Loan?
     @State var newSelection: Selection?
+    // DEBUG launch arg `-EkOpenLoanEditor` opens a blank loan editor on
+    // launch (screenshots/UI tests).
+#if DEBUG
+    @State private var isAddingNewLoan = CommandLine.arguments.contains("-EkOpenLoanEditor")
+#else
     @State private var isAddingNewLoan = false
+#endif
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
     @State private var newLoan = Loan()
@@ -160,17 +166,6 @@ struct LoanList: View {
                 }
             }
             .sheet(isPresented: $showPaywall) { PaywallView() }
-#if DEBUG
-            // `-EkOpenLoanEditor` opens a blank loan editor on launch
-            // (screenshots/UI tests). Flip in onAppear: a sheet whose
-            // isPresented starts true does not present on first render.
-            .onAppear {
-                if CommandLine.arguments.contains("-EkOpenLoanEditor") {
-                    newLoan = Loan(size: nil, interest: 3, years: 1)
-                    DispatchQueue.main.async { isAddingNewLoan = true }
-                }
-            }
-#endif
             .sheet(isPresented: $isAddingNewLoan) {
                 NavigationStack {
                     LoanEditor(loan: $newLoan)
