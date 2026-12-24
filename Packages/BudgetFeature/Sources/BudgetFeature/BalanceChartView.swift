@@ -165,8 +165,8 @@ struct BalanceView: View {
             }
             if Double(balance.absolute) / Double(balance.income) < 0.10 {
                 return swedish
-                    ? "Marginalen är liten: \(EconomyLocale.kr(balance.absolute)) kr kvar av \(EconomyLocale.kr(balance.income)) kr inkomst."
-                    : "The margin is thin: \(EconomyLocale.kr(balance.absolute)) kr left of \(EconomyLocale.kr(balance.income)) kr income."
+                    ? "Marginalen är liten: \(EconomyLocale.kr(balance.absolute)) kr kvar av \(EconomyLocale.kr(balance.income)) kr inkomst. Sikta på en buffert för oväntade utgifter."
+                    : "The margin is thin: \(EconomyLocale.kr(balance.absolute)) kr left of \(EconomyLocale.kr(balance.income)) kr income. Aim to keep a buffer for unexpected expenses."
             }
         }
         if let largest = slices.first, totalExpenses > 0,
@@ -224,12 +224,18 @@ struct BalanceView: View {
                 .frame(height: 10)
 
                 HStack {
-                    Text("\(swedish ? "Fast" : "Fixed") \(EconomyLocale.kr(fixedAmount)) kr · \(percent(fixedAmount, of: totalExpenses))%")
+                    Text("\(swedish ? "Fast (lån)" : "Fixed (loans)") \(EconomyLocale.kr(fixedAmount)) kr · \(percent(fixedAmount, of: totalExpenses))%")
                     Spacer()
                     Text("\(swedish ? "Flexibelt" : "Flexible") \(EconomyLocale.kr(flexible)) kr")
                         .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
+
+                Text(swedish
+                     ? "Fast = lånebetalningar. Flexibelt = allt annat — inte alltid lika lätt att ändra."
+                     : "Fixed = loan payments. Flexible = everything else — not always easy to change.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
