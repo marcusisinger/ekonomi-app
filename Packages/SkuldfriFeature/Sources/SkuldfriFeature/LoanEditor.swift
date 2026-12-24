@@ -94,11 +94,20 @@ struct LoanEditor: View {
     /// every saved rate for preview only. Never writes to `loan`.
     @State private var simDelta: Double = 0
     @State private var showPaywall = false
+    @State private var showMonthPicker = false
     @ObservedObject private var store = StoreManager.shared
 
     private var validInterestYears: [Int] {
         guard loan.years > 0 else { return [] }
         return Array(loan.startYear...(loan.startYear + loan.years - 1))
+    }
+
+    /// Month name in the app's language (not the device locale), so it
+    /// always matches the Swedish/English labels around it.
+    private func monthName(_ month: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: EconomyLocale.isSwedish ? "sv_SE" : "en_US")
+        return formatter.monthSymbols[month - 1]
     }
 
     private var sortedOverrideYears: [Int] {
@@ -413,14 +422,24 @@ struct LoanEditor: View {
                         Text(String(loan.startYear)).bold().font(.title2)
                     }
                 }.padding(5)
-                HStack {
-                    Text(EconomyLocale.isSwedish ? "Startmånad:" : "Start month:")
-                    Spacer()
-                    Picker(EconomyLocale.isSwedish ? "Startmånad" : "Start month", selection: $loan.startMonth) {
-                        ForEach(1...12, id: \.self) { month in
-                            Text(DateFormatter().monthSymbols[month - 1]).tag(month)
+                VStack(alignment: .leading) {
+                    Text(EconomyLocale.isSwedish ? "Startmånad:" : "Start month:").font(.footnote)
+                    Button {
+                        showMonthPicker = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(monthName(loan.startMonth)).bold().font(.title2)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote)
                         }
-                    }.pickerStyle(.menu)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(EconomyLocale.isSwedish ? "Startmånad" : "Start month"), \(monthName(loan.startMonth))")
+                    .confirmationDialog(EconomyLocale.isSwedish ? "Välj startmånad" : "Choose start month",
+                                        isPresented: $showMonthPicker, titleVisibility: .visible) {
+                        ForEach(1...12, id: \.self) { month in
+                            Button(monthName(month)) { loan.startMonth = month }
+                        }
+                    }
                 }.padding(5)
                 Stepper(value: $loan.years, in: range, step: step) {
                     VStack(alignment: .leading) {

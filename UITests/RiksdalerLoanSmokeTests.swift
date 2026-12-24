@@ -47,7 +47,7 @@ final class RiksdalerLoanSmokeTests: XCTestCase {
         addButton.tap()
         sleep(1)
 
-        // Menu-style picker renders as a Button labelled "Start month, <month>".
+        // Start-month control is a Button labelled "Start month, <month>".
         let monthPicker = app.buttons["Start month, January"]
         XCTAssertTrue(monthPicker.waitForExistence(timeout: 10),
                       "loan editor should offer a start-month picker")
