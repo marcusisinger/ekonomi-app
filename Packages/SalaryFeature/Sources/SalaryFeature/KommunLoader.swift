@@ -1,8 +1,8 @@
 import Foundation
 
-// Helpers extracted from the old (deleted) ContentView.swift. They are still
-// used by CalcSettings.kommunlista() and SalaryInputView, so they live on in
-// their own file. Pure Foundation — no SwiftUI needed.
+// Helpers extracted from the old (deleted) ContentView.swift. Still used by
+// CalcSettings.kommunlista(), so they live on in their own file. Pure
+// Foundation — no SwiftUI needed.
 
 struct Kommuner: Codable {
     let lista: [String]
