@@ -153,6 +153,16 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(categories.count, 2)
     }
 
+    func testMergingSnapshotRenamesLegacySalaryHeading() {
+        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus"), into: [])
+        // A fresh import under the current heading merges into the legacy
+        // row and renames it instead of creating a second salary category.
+        categories = mergingSnapshot(.init(amount: 33_000, title: "Lön — Marcus"), into: categories)
+        XCTAssertEqual(categories.count, 1)
+        XCTAssertEqual(categories[0].title, "Lön")
+        XCTAssertEqual(categories[0].subcategories.first?.value, 33_000)
+    }
+
     func testNormalizingSnapshotRowsMergesOldPerPersonRows() {
         let old = [
             Category(title: "Nettolön — Marcus", subcategories: [Subcategory(name: "Nettolön — Marcus", value: 32_000)], categoryType: .income),

@@ -155,8 +155,8 @@ struct SalaryInput2 : View {
             Button {
                 guard skattekolumner != nil, memberSalary > 0 else { return }
                 let title = selectedMember.map {
-                    EconomyLocale.isSwedish ? "Nettolön — \($0.name)" : "Net salary — \($0.name)"
-                } ?? (EconomyLocale.isSwedish ? "Nettolön" : "Net salary")
+                    EconomyLocale.isSwedish ? "Lön — \($0.name)" : "Salary — \($0.name)"
+                } ?? (EconomyLocale.isSwedish ? "Lön" : "Salary")
                 EconomyStore.shared.enqueueIncomeSnapshot(
                     .init(amount: roundedSalary - skatt, title: title))
                 justAddedIncome = true

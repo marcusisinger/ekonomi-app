@@ -90,7 +90,7 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
 
     public init(id: UUID = UUID(),
                 symbol: String = CategorySymbols.randomName(),
-                color: RGBAColor = RGBAColor(r: 1, g: 1, b: 1, a: 1),
+                color: RGBAColor = RGBAColor(r: 0, g: 0, b: 0, a: 1),
                 title: String = "",
                 subcategories: [Subcategory] = [Subcategory(name: "", value: 0)],
                 categoryType: CategoryType = .expense,
@@ -128,7 +128,7 @@ extension BudgetRowSource {
     /// Row title shown in the budget and in the "Lägg till" menu.
     public var displayName: String {
         switch self {
-        case .salary: return EconomyLocale.isSwedish ? "Nettolön" : "Net salary"
+        case .salary: return EconomyLocale.isSwedish ? "Lön" : "Salary"
         case .loan: return EconomyLocale.isSwedish ? "Lånebelopp" : "Loan payment"
         case .parentalLeave: return EconomyLocale.isSwedish ? "Föräldrapenning" : "Parental leave"
         }
@@ -425,8 +425,20 @@ private func splitSnapshotTitle(_ title: String) -> (type: String, person: Strin
     return (parts[0], parts[1])
 }
 
+/// Snapshot headings used before the rename to "Lön"/"Salary". An
+/// existing row under an old heading is matched and renamed instead of
+/// spawning a second salary category.
+private func isLegacySalaryTitle(_ title: String) -> Bool {
+    title == "Nettolön" || title == "Net salary"
+}
+
+/// All salary heading spellings: current ("Lön"/"Salary") plus legacy.
+private func isSalaryHeading(_ title: String) -> Bool {
+    title == "Lön" || title == "Salary" || isLegacySalaryTitle(title)
+}
+
 /// Merges a decoupled income snapshot into `categories`: one category per
-/// income type ("Nettolön"), one subcategory per person. Re-adding the
+/// income type ("Lön"), one subcategory per person. Re-adding the
 /// same person's income updates that person's row instead of creating a
 /// duplicate category. `source` stays nil, so `applyingLinkedValues` never
 /// touches the row and the salary ruler can move freely. The heading shows
@@ -436,7 +448,8 @@ public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
                             into categories: [Category]) -> [Category] {
     let (type, person) = splitSnapshotTitle(snapshot.title)
     guard let index = categories.firstIndex(where: {
-        $0.source == nil && $0.categoryType == .income && $0.title == type
+        $0.source == nil && $0.categoryType == .income
+            && ($0.title == type || (isSalaryHeading(type) && isSalaryHeading($0.title)))
     }) else {
         return categories + [Category(symbol: "banknote.fill",
                                       color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
@@ -447,6 +460,10 @@ public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
     }
     var updated = categories
     var category = updated[index]
+    if isLegacySalaryTitle(category.title) && !isLegacySalaryTitle(type) {
+        // Renaming a legacy "Nettolön" heading to the current "Lön".
+        category.title = type
+    }
     if let subIndex = category.subcategories.firstIndex(where: { $0.name == (person ?? "") }) {
         category.subcategories[subIndex].value = snapshot.amount
     } else {

@@ -133,9 +133,9 @@ public struct BudgetView: View {
         }
         // Salary is decoupled: seed it as a frozen snapshot row, not a live link.
         // (No live net-salary value is published; the demo amount is fixed.)
-        if !categoryData.categories.contains(where: { $0.title == "Nettolön" }) {
+        if !categoryData.categories.contains(where: { $0.title == "Lön" || $0.title == "Nettolön" }) {
             categoryData.categories = mergingSnapshot(
-                .init(amount: 32_000, title: "Nettolön"), into: categoryData.categories)
+                .init(amount: 32_000, title: "Lön"), into: categoryData.categories)
         }
         if let firstLoan = economy.values.loanPayments.first,
            !isLinkedLoan(firstLoan.id, in: categoryData.categories) {
