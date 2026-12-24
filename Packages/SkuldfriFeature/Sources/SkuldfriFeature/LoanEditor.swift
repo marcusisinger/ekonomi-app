@@ -209,13 +209,7 @@ struct LoanEditor: View {
         return amount > 0 ? "+" + s : s
     }
     private let step = 1
-
-    /// Stepper-free term control: a plain Stepper needs 50 taps to reach a
-    /// home-loan term. Steps grow with the value so the whole 1...50 range
-    /// is a handful of taps, while small terms stay fine-grained.
-    private func yearsStep(_ years: Int) -> Int {
-        years <= 5 ? 1 : years <= 15 ? 2 : years <= 30 ? 5 : 10
-    }
+    private let range = 1...50
     
     private let rangeInterest = 0.1...15.0
     private let stepInterest = 0.05
@@ -428,15 +422,8 @@ struct LoanEditor: View {
                         }
                     }.pickerStyle(.menu)
                 }.padding(5)
-                HStack {
-                    Button { loan.years = max(1, loan.years - yearsStep(loan.years)) } label: {
-                        Image(systemName: "minus.circle")
-                    }.buttonStyle(.plain).disabled(loan.years <= 1)
-                    Button { loan.years = min(50, loan.years + yearsStep(loan.years)) } label: {
-                        Image(systemName: "plus.circle")
-                    }.buttonStyle(.plain).disabled(loan.years >= 50)
-                    Spacer()
-                    VStack(alignment: .trailing) {
+                Stepper(value: $loan.years, in: range, step: step) {
+                    VStack(alignment: .leading) {
                         HStack(spacing: 4) {
                             Text(EconomyLocale.isSwedish ? "Löptid:" : "Term:").font(.footnote)
                             InfoButton(title: EconomyLocale.isSwedish ? "Bolån" : "Home loan",
