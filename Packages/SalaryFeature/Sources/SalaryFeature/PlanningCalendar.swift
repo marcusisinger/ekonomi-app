@@ -90,6 +90,16 @@ struct PlanningCalendar: View {
 
             Spacer()
 
+            Button(action: { withAnimation { selectedDate = Date() } }) {
+                Text(EconomyLocale.isSwedish ? "Idag" : "Today")
+                    .font(.footnote)
+                    .bold()
+            }
+            .buttonStyle(.bordered)
+            .disabled(calendar.isDate(displayedMonth, equalTo: Date(), toGranularity: .month))
+            .accessibilityIdentifier("calendar-today")
+            .padding(.trailing, 4)
+
 
             
             Button(action: {
@@ -184,6 +194,7 @@ struct PlanningCalendar: View {
             if let day = day {
                 let date = dayDate(day: day, month: month) ?? Date()
                 let coverage = byDate[date]
+                let isToday = calendar.isDate(date, inSameDayAs: Date())
 
                 Text("\(day)")
                     .font(.subheadline)
@@ -193,6 +204,13 @@ struct PlanningCalendar: View {
                             .fill(coverage == nil
                                   ? Color(.systemGray5)
                                   : Color.green.opacity(Double(coverage!) / 100))
+                    )
+                    .overlay(
+                        // Subtle ring on today — kept thin so it does
+                        // not fight the coverage fill underneath.
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(isToday ? Color.accentColor : .clear, lineWidth: 1.5)
+                            .padding(2)
                     )
                     .foregroundStyle(coverage == nil || coverage! < 50 ? Color.primary : Color.white)
                     .contentShape(Rectangle())
