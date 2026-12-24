@@ -330,9 +330,10 @@ struct CategoryList: View {
     }
 
     /// The + menu in the top header: new category, or link a loan / parental
-    /// leave amount into a category. Salary is deliberately absent: it is added
-    /// decoupled from the Lön tab ("Lägg till inkomst i budget"), so several
-    /// household incomes can coexist without following the salary ruler.
+    /// leave amount into a category. Salary has no direct add here: it is
+    /// snapshotted decoupled from the Lön tab ("Lägg till inkomst i budget"),
+    /// so several household incomes can coexist without following the salary
+    /// ruler. The Lön item below jumps to that tab instead.
     private var addMenu: some View {
         Menu {
             Button {
@@ -345,6 +346,15 @@ struct CategoryList: View {
             // long default-categories list — otherwise the linked/import
             // actions are scrolled off and easy to miss.
             Section(EconomyLocale.isSwedish ? "Lägg till" : "Add") {
+                // Salary is snapshotted on the Lön tab (needs the tax table
+                // and salary ruler), so this jumps there instead of adding
+                // a row directly.
+                Button {
+                    EconomyStore.shared.requestTab(.salary)
+                } label: {
+                    Label(EconomyLocale.isSwedish ? "Lön" : "Salary", systemImage: "banknote")
+                }
+
                 // Linked rows are Pro. Tapping them without Pro opens the paywall.
                 Button {
                     if store.isPro { pendingLink = .loan } else { showPaywall = true }
@@ -381,10 +391,15 @@ struct CategoryList: View {
                 }
             }
         } label: {
-            Image(systemName: "plus")
-                .font(.title3)
-                .padding(6)
-                .background(Color.secondary.opacity(0.15), in: Circle())
+            HStack(spacing: 5) {
+                Image(systemName: "plus")
+                    .font(.subheadline.weight(.semibold))
+                Text(EconomyLocale.isSwedish ? "Lägg till" : "Add")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.secondary.opacity(0.15), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(EconomyLocale.isSwedish ? "Lägg till" : "Add")
