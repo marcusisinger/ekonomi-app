@@ -94,7 +94,6 @@ struct LoanEditor: View {
     /// every saved rate for preview only. Never writes to `loan`.
     @State private var simDelta: Double = 0
     @State private var showPaywall = false
-    @State private var showMonthPicker = false
     @ObservedObject private var store = StoreManager.shared
 
     private var validInterestYears: [Int] {
@@ -422,24 +421,19 @@ struct LoanEditor: View {
                         Text(String(loan.startYear)).bold().font(.title2)
                     }
                 }.padding(5)
-                VStack(alignment: .leading) {
-                    Text(EconomyLocale.isSwedish ? "Startmånad:" : "Start month:").font(.footnote)
-                    Button {
-                        showMonthPicker = true
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(monthName(loan.startMonth)).bold().font(.title2)
-                            Image(systemName: "chevron.up.chevron.down").font(.footnote)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(EconomyLocale.isSwedish ? "Startmånad" : "Start month"), \(monthName(loan.startMonth))")
-                    .confirmationDialog(EconomyLocale.isSwedish ? "Välj startmånad" : "Choose start month",
-                                        isPresented: $showMonthPicker, titleVisibility: .visible) {
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Startmånad:" : "Start month:")
+                    Spacer()
+                    // Empty picker label: the HStack label above is the only
+                    // one shown (menu pickers render their label too, which
+                    // used to print "Start month" twice).
+                    Picker("", selection: $loan.startMonth) {
                         ForEach(1...12, id: \.self) { month in
-                            Button(monthName(month)) { loan.startMonth = month }
+                            Text(monthName(month)).tag(month)
                         }
                     }
+                    .pickerStyle(.menu)
+                    .accessibilityLabel("\(EconomyLocale.isSwedish ? "Startmånad" : "Start month"), \(monthName(loan.startMonth))")
                 }.padding(5)
                 Stepper(value: $loan.years, in: range, step: step) {
                     VStack(alignment: .leading) {

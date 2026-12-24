@@ -47,6 +47,10 @@ public struct InfoButton: View {
             .frame(width: 320, alignment: .leading)
             .presentationCompactAdaptation(.popover)
         }
+        // Always open below the icon: near the top of a sheet iOS
+        // otherwise places the popover above the anchor and clips
+        // it off the screen edge.
+        .popoverArrowEdge(.bottom)
     }
 }
 #endif
