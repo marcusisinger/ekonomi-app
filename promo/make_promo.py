@@ -122,32 +122,45 @@ def draw_centered_lines(draw, lines, y, size, line_gap=18):
     return y, size
 
 
+FRAME = ROOT / "frames" / "iphone-16-pro-frame.png"
+# Measured from the frame PNG (FeatureFrame, free for commercial use):
+# screen hole is 1206x2624 at x=188, y=141. The site's "y 142" leaves a
+# 1px gap; stretching the 2622px capture to 2624 is invisible.
+HOLE_X, HOLE_Y, HOLE_W, HOLE_H = 188, 141, 1206, 2624
+
 def phone_layer(path, top, bottom_margin):
-    shot = Image.open(RAW / path).convert("RGB")
+    frame = Image.open(FRAME).convert("RGBA")
+    shot = Image.open(RAW / path).convert("RGB").resize((HOLE_W, HOLE_H), Image.LANCZOS)
+    # Clip the shot to the hole's rounded-corner shape. A rectangular shot
+    # pasted at the hole bbox would poke white sharp corners out past the
+    # body silhouette at all four corners.
+    fa = frame.getchannel("A").load()
+    hole_mask = Image.new("L", frame.size, 0)
+    hm = hole_mask.load()
+    # The hole is the transparent run *between* the left and right bezel on
+    # each row. Transparent pixels outside the body (the soft shadow) must
+    # stay empty, or the shot's sharp corners show past the silhouette.
+    for y in range(HOLE_Y, HOLE_Y + HOLE_H):
+        # Rim (side rails / top / bottom bands) lies outside the hole bbox,
+        # so scan the full width to find the bracketing opaque pixels.
+        first = last = None
+        for x in range(frame.width):
+            if fa[x, y] >= 128:
+                if first is None:
+                    first = x
+                last = x
+        if first is None:
+            continue
+        for x in range(first, last + 1):
+            if fa[x, y] < 128:
+                hm[x, y] = 255
+    layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    layer.paste(shot, (HOLE_X, HOLE_Y),
+                hole_mask.crop((HOLE_X, HOLE_Y, HOLE_X + HOLE_W, HOLE_Y + HOLE_H)))
+    layer.alpha_composite(frame)  # bezel, Dynamic Island, buttons, own shadow
     max_h = H - top - bottom_margin
-    scale = max_h / shot.height
-    pw, ph = round(shot.width * scale), max_h
-    shot = shot.resize((pw, ph), Image.LANCZOS)
-    bezel, side = 12, 8  # side = room for physical buttons
-    ox, oy = bezel + side, bezel
-    cw, ch = pw + bezel * 2 + side * 2, ph + bezel * 2
-    layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    # physical side buttons (dark titanium)
-    btn = (42, 42, 46, 255)
-    d.rounded_rectangle([0, 260, side, 380], radius=4, fill=btn)   # silent switch
-    d.rounded_rectangle([0, 410, side, 540], radius=4, fill=btn)   # volume up
-    d.rounded_rectangle([0, 560, side, 690], radius=4, fill=btn)   # volume down
-    d.rounded_rectangle([cw - side, 300, cw, 470], radius=4, fill=btn)  # power
-    d.rounded_rectangle([side, 0, cw - side, ch], radius=96, fill=(13, 13, 15, 255))
-    mask = Image.new("L", (pw, ph), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, pw, ph], radius=84, fill=255)
-    layer.paste(shot, (ox, oy), mask)
-    # Dynamic Island (raw simulator captures have no notch/island)
-    iw, ih = 252, 56
-    d.rounded_rectangle([ox + (pw - iw) // 2, oy + 16, ox + (pw - iw) // 2 + iw, oy + 16 + ih],
-                        radius=ih // 2, fill=(0, 0, 0, 255))
-    return layer, cw
+    scale = max_h / layer.height
+    return layer.resize((round(layer.width * scale), max_h), Image.LANCZOS)
 
 
 def compose(locale, shot, out_name, headline, sub):
@@ -174,14 +187,9 @@ def compose(locale, shot, out_name, headline, sub):
         sf = font(REG, sf.size - 2)
     draw.text(((W - draw.textlength(sub, font=sf)) / 2, y), sub, font=sf, fill=MINT)
 
-    # phone with shadow
-    layer, pw = phone_layer(shot, top, 84)
-    shadow = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle([0, 0, pw, layer.height], radius=96, fill=(0, 0, 0, 140))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(24))
-    px = (W - pw) // 2
-    img.alpha_composite(shadow, (px, top + 12))
-    img.alpha_composite(layer, (px, top))
+    # phone (frame PNG already includes its own soft shadow)
+    layer = phone_layer(shot, top, 84)
+    img.alpha_composite(layer, ((W - layer.width) // 2, top))
 
     out = ROOT / locale / f"{out_name}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
