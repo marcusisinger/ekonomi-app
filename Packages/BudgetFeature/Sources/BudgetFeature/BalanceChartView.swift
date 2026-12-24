@@ -80,6 +80,7 @@ struct BalanceView: View {
     }
 
     private var allCategoriesView: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(swedish ? "Utgifter" : "Expenses")
@@ -139,6 +140,8 @@ struct BalanceView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+        }
+        .padding(16)
         }
     }
 
@@ -284,9 +287,14 @@ struct BalanceView: View {
     // MARK: - Single category (embedded in the category editor)
 
     private func singleCategoryView(_ category: Category) -> some View {
+        // Paused rows are excluded here too, matching Category.sum and
+        // the all-categories donut — they stay stored, just not counted.
         let subcats = category.subcategories
-            .filter { $0.value != 0 }
+            .filter { !$0.isPaused && $0.value != 0 }
             .sorted { abs($0.value) > abs($1.value) }
+        let paused = category.subcategories
+            .filter { $0.isPaused && $0.value != 0 }
+            .reduce(0) { $0 + abs($1.value) }
         let total = subcats.reduce(0) { $0 + abs($1.value) }
         let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .red, .indigo]
 
@@ -330,6 +338,14 @@ struct BalanceView: View {
                         Divider()
                     }
                 }
+            }
+
+            if paused > 0 {
+                Text(swedish
+                     ? "Pausade rader räknas inte in: \(EconomyLocale.kr(paused)) kr"
+                     : "Paused rows are not counted: \(EconomyLocale.kr(paused)) kr")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
     }
