@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Compose App Store promo screenshots (1320x2868, 6.9") from raw simulator
-screenshots in promo/raw/. Deep-green brand backdrop, phone in a bezel with
-shadow, headline + subtext above. Outputs promo/{sv,en}/N-*.png.
+screenshots in promo/raw/{sv,en}/ (one set per locale — the app UI inside
+the phone frame must be in that locale). Deep-green brand backdrop, phone
+in a bezel with shadow, headline + subtext above. Outputs
+promo/{sv,en}/N-*.png.
 
 Usage: python3 promo/make_promo.py
 """
@@ -200,4 +202,4 @@ def compose(locale, shot, out_name, headline, sub):
 
 for locale, screens in SCREENS.items():
     for shot, name, headline, sub in screens:
-        compose(locale, shot, name, headline, sub)
+        compose(locale, f"{locale}/{shot}", name, headline, sub)
