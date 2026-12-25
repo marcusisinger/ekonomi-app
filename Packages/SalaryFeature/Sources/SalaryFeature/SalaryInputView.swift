@@ -51,8 +51,9 @@ struct SalaryInput2 : View {
     }
 
     /// Part-time helper: shows the implied employment degree against an
-    /// optional full-time salary, with quick-set chips. The monthly salary
-    /// (ruler) stays the source of truth; chips only set it.
+    /// optional full-time salary, with quick-set chips. The monthly
+    /// salary stays the source of truth for tax; the ruler edits the
+    /// full-time salary and chips set the degree (rescaling monthly).
     private var fullTimeSection: some View {
         VStack(spacing: 8) {
             if fullTimeSalary != nil {
@@ -110,12 +111,14 @@ struct SalaryInput2 : View {
         }
     }
 
+    // The ruler and gross figure show the full-time salary, so the
+    // actual part-time gross belongs here as a note.
     @ViewBuilder
     private var degreeCaption: some View {
         if let degree = employmentDegree {
             Text(EconomyLocale.isSwedish
-                 ? "Nuvarande: ≈ \(degree) % av heltidslönen"
-                 : "Current: ≈ \(degree) % of full-time salary")
+                 ? "Deltid, brutto: \(kr(memberSalary)) kr · ≈ \(degree) % av heltidslönen"
+                 : "Part-time, gross: \(kr(memberSalary)) kr · ≈ \(degree) % of full-time salary")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -175,10 +178,22 @@ struct SalaryInput2 : View {
 
     // Rulern har ett minimum (10 000) men lönen kan vara 0 (inte angiven).
     // Position 10 000 används då bara för att visa rulern; texten visar "–".
+    // With a full-time salary set, the ruler edits it (and rescales the
+    // monthly pay, keeping the degree); otherwise it edits the monthly
+    // salary directly, as before.
     private var salaryBinding: Binding<Double> {
         Binding(
-            get: { Double(memberSalary == 0 ? 10_000 : memberSalary) },
-            set: { settings.setSalary(Int($0), forMemberID: selectedMember?.id) }
+            get: {
+                let value = fullTimeSalary ?? memberSalary
+                return Double(value == 0 ? 10_000 : value)
+            },
+            set: {
+                if fullTimeSalary != nil {
+                    settings.setFullTimeSalary(Int($0), forMemberID: selectedMember?.id)
+                } else {
+                    settings.setSalary(Int($0), forMemberID: selectedMember?.id)
+                }
+            }
         )
     }
     
@@ -243,10 +258,17 @@ struct SalaryInput2 : View {
 
             HStack {
                 VStack {
-                    Text(EconomyLocale.isSwedish ? "Månadslön" : "Monthly salary")
+                    // Gross figure: full-time salary when set, otherwise
+                    // the monthly salary. Net (after tax) is always based
+                    // on the actual monthly pay.
+                    Text(EconomyLocale.isSwedish
+                         ? (fullTimeSalary != nil ? "Heltidslön" : "Månadslön")
+                         : (fullTimeSalary != nil ? "Full-time salary" : "Monthly salary"))
                     // One line only: flexible width + shrink instead of
                     // wrapping "196 500 kr" across two lines.
-                    Text(memberSalary == 0 ? "–" : "\(kr(roundedSalary)) kr").bold().font(.title)
+                    Text(fullTimeSalary.map { "\(kr($0)) kr" }
+                         ?? (memberSalary == 0 ? "–" : "\(kr(roundedSalary)) kr"))
+                        .bold().font(.title)
                         .lineLimit(1).minimumScaleFactor(0.75)
                 }.frame(maxWidth: .infinity).padding(.trailing, 10)
                 

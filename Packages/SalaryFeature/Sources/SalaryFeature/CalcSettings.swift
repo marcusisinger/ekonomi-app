@@ -67,9 +67,9 @@ public final class CalcSettings {
 
     /// Per-member full-time (heltids) gross monthly salary, keyed by member
     /// UUID string. Optional convenience for part-time workers: the monthly
-    /// salary stays the single source of truth (tax tables and SGI are
-    /// monthly), this only lets the Lön tab show the implied employment
-    /// degree and quick-set it. No legacy fallback — nil when unset.
+    /// salary stays the single source of truth for tax tables and SGI
+    /// (monthly), while the Lön ruler and gross figure show this full-time
+    /// value when set. No legacy fallback — nil when unset.
     public var fullTimeSalaryByMember: [String: Int] = [:] {
         didSet {
             if let data = try? JSONEncoder().encode(fullTimeSalaryByMember) {
@@ -85,9 +85,18 @@ public final class CalcSettings {
     }
 
     /// Stores a full-time salary for a member; passing nil clears it.
+    /// Changing an existing value rescales the member's monthly salary by
+    /// the same ratio, so the employment degree is preserved (the ruler
+    /// edits the full-time salary; the chips edit the degree). First
+    /// setting it, or clearing it, leaves the monthly salary untouched.
     public func setFullTimeSalary(_ value: Int?, forMemberID id: UUID?) {
         guard let id else { return }
         if let value {
+            if let old = fullTimeSalaryByMember[id.uuidString], old > 0,
+               let monthly = salaryByMember[id.uuidString], monthly > 0 {
+                salaryByMember[id.uuidString] =
+                    Int(round(Double(monthly) * Double(value) / Double(old)))
+            }
             fullTimeSalaryByMember[id.uuidString] = value
         } else {
             fullTimeSalaryByMember.removeValue(forKey: id.uuidString)

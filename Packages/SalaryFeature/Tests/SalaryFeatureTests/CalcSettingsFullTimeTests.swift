@@ -33,6 +33,41 @@ final class CalcSettingsFullTimeTests: XCTestCase {
         XCTAssertNil(CalcSettings().fullTimeSalary(forMemberID: a))
     }
 
+    func testFirstFullTimeSalaryKeepsMonthlySalary() {
+        let settings = CalcSettings()
+        let a = UUID()
+        settings.setSalary(32_000, forMemberID: a)
+        settings.setFullTimeSalary(40_000, forMemberID: a)
+        XCTAssertEqual(settings.salary(forMemberID: a), 32_000) // 80% degree implied, salary untouched
+    }
+
+    func testChangingFullTimeSalaryRescalesMonthlyKeepingDegree() {
+        let settings = CalcSettings()
+        let a = UUID()
+        settings.setSalary(32_000, forMemberID: a)
+        settings.setFullTimeSalary(40_000, forMemberID: a)
+        settings.setFullTimeSalary(50_000, forMemberID: a)
+        XCTAssertEqual(settings.salary(forMemberID: a), 40_000) // still 80%
+    }
+
+    func testClearingFullTimeSalaryKeepsMonthlySalary() {
+        let settings = CalcSettings()
+        let a = UUID()
+        settings.setSalary(32_000, forMemberID: a)
+        settings.setFullTimeSalary(40_000, forMemberID: a)
+        settings.setFullTimeSalary(nil, forMemberID: a)
+        XCTAssertEqual(settings.salary(forMemberID: a), 32_000)
+        XCTAssertNil(settings.fullTimeSalary(forMemberID: a))
+    }
+
+    func testChangingFullTimeSalaryWithoutMonthlyCreatesNone() {
+        let settings = CalcSettings()
+        let a = UUID()
+        settings.setFullTimeSalary(40_000, forMemberID: a)
+        settings.setFullTimeSalary(50_000, forMemberID: a)
+        XCTAssertEqual(settings.salary(forMemberID: a), 0)
+    }
+
     func testEmploymentDegree() {
         XCTAssertEqual(CalcSettings.employmentDegree(monthly: 20_000, fullTime: 40_000), 50)
         XCTAssertEqual(CalcSettings.employmentDegree(monthly: 30_000, fullTime: 40_000), 75)
