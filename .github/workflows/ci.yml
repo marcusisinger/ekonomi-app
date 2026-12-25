@@ -21,7 +21,10 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
-        run: xcodegen generate
+        # scripts/generate.sh stamps CURRENT_PROJECT_VERSION from the
+        # git commit count before generating (bare `xcodegen generate`
+        # would reset the build number to whatever project.yml says).
+        run: scripts/generate.sh
       - name: Build (iOS Simulator, unsigned)
         run: >
           xcodebuild -project Riksdaler.xcodeproj -scheme Riksdaler

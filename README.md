@@ -56,7 +56,7 @@ The `.xcodeproj` is generated, not committed. On a Mac:
 
 ```sh
 brew install xcodegen
-xcodegen generate
+scripts/generate.sh   # stamps build number from git, then runs xcodegen generate
 open Riksdaler.xcodeproj   # scheme "Riksdaler"
 ```
 

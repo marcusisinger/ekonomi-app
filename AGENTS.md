@@ -15,6 +15,12 @@ All work happens on the Mac, not locally:
 
 ## Build and test
 
+- Generate the project with `scripts/generate.sh`, never bare
+  `xcodegen generate` — the script stamps `CURRENT_PROJECT_VERSION`
+  in `project.yml` from the git commit count, so build numbers
+  increase automatically and survive regeneration. (Xcode's own
+  increment only edits the generated, gitignored `.xcodeproj`.)
+  `MARKETING_VERSION` stays manual.
 - iOS app + UI tests:
   `xcodebuild test -scheme Riksdaler -destination "platform=iOS Simulator,id=F7D69D49-70F9-49C0-BAE2-9EC263758767" -derivedDataPath build/DerivedData`
 - Package tests (macOS, fast): `cd Packages/<Pkg> && swift test`.
