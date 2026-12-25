@@ -55,53 +55,84 @@ struct SalaryInput2 : View {
     /// (ruler) stays the source of truth; chips only set it.
     private var fullTimeSection: some View {
         VStack(spacing: 8) {
-            if let fullTime = fullTimeSalary {
-                HStack {
-                    Text(EconomyLocale.isSwedish ? "Heltidslön" : "Full-time salary")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(kr(fullTime)) kr").font(.subheadline.weight(.semibold))
-                    Button {
-                        settings.setFullTimeSalary(nil, forMemberID: selectedMember?.id)
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                }
-                HStack(spacing: 8) {
-                    ForEach([25, 50, 75, 100], id: \.self) { pct in
-                        Button("\(pct) %") {
-                            settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
-                                               forMemberID: selectedMember?.id)
-                        }
-                        .buttonStyle(employmentDegree == pct ? .borderedProminent : .bordered)
-                    }
-                    Spacer()
-                }
-                if let degree = employmentDegree {
-                    Text(EconomyLocale.isSwedish
-                         ? "Nuvarande: ≈ \(degree) % av heltidslönen"
-                         : "Current: ≈ \(degree) % of full-time salary")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+            if fullTimeSalary != nil {
+                fullTimeSummary
+                degreeChips
+                degreeCaption
             } else if showingFullTimeEditor {
-                HStack(spacing: 8) {
-                    TextField(EconomyLocale.isSwedish ? "Heltidslön (kr/mån)" : "Full-time salary (kr/month)", text: $fullTimeDraft)
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-                    Button(EconomyLocale.isSwedish ? "Spara" : "Save") { saveFullTimeSalary() }
-                        .buttonStyle(.borderedProminent)
-                }
+                fullTimeEditor
             } else {
-                Button(EconomyLocale.isSwedish ? "Ange heltidslön" : "Set full-time salary") {
-                    fullTimeDraft = ""
-                    showingFullTimeEditor = true
-                }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.bordered)
+                addFullTimeButton
             }
         }
         .padding(.horizontal)
         .padding(.bottom, 4)
+    }
+
+    // All amounts here are gross (brutto) — tax is calculated on top,
+    // as with the salary ruler itself.
+    private var fullTimeSummary: some View {
+        HStack {
+            Text(EconomyLocale.isSwedish ? "Heltidslön (brutto)" : "Full-time salary (gross)")
+                .font(.footnote).foregroundStyle(.secondary)
+            Spacer()
+            Text("\(kr(fullTimeSalary ?? 0)) kr").font(.subheadline.weight(.semibold))
+            Button {
+                settings.setFullTimeSalary(nil, forMemberID: selectedMember?.id)
+            } label: {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // Any 5% step from 25 to 100 — a scrollable row, since 16 chips
+    // do not fit on one line.
+    private var degreeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(stride(from: 25, through: 100, by: 5)), id: \.self) { pct in
+                    Button("\(pct) %") {
+                        setSalaryFromDegree(pct)
+                    }
+                    .buttonStyle(employmentDegree == pct ? .borderedProminent : .bordered)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var degreeCaption: some View {
+        if let degree = employmentDegree {
+            Text(EconomyLocale.isSwedish
+                 ? "Nuvarande: ≈ \(degree) % av heltidslönen"
+                 : "Current: ≈ \(degree) % of full-time salary")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private var fullTimeEditor: some View {
+        HStack(spacing: 8) {
+            TextField(EconomyLocale.isSwedish ? "Heltidslön, brutto (kr/mån)" : "Full-time salary, gross (kr/month)", text: $fullTimeDraft)
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+            Button(EconomyLocale.isSwedish ? "Spara" : "Save") { saveFullTimeSalary() }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var addFullTimeButton: some View {
+        Button(EconomyLocale.isSwedish ? "Ange heltidslön" : "Set full-time salary") {
+            fullTimeDraft = ""
+            showingFullTimeEditor = true
+        }
+        .font(.footnote.weight(.semibold))
+        .buttonStyle(.bordered)
+    }
+
+    private func setSalaryFromDegree(_ pct: Int) {
+        guard let fullTime = fullTimeSalary else { return }
+        settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
+                           forMemberID: selectedMember?.id)
     }
 
     // Lön avrundad till närmaste 100 kr, som i övriga appen
