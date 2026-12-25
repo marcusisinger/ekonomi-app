@@ -76,11 +76,15 @@ public struct Cost: Hashable, Codable, Sendable, Identifiable {
     public func getMaxYear() -> Int { maxYear() }
     public func getTotalBill() -> [Bill] { totalBills() }
 
-    /// Total remaining debt across all loans, taken from the first scheduled year.
+    /// Total remaining debt across all loans, taken from the current year
+    /// (offset 0). Clamped to the schedule when the current year falls
+    /// outside it: a loan that has not started yet reports its first year,
+    /// and one that has run its course reports its last year (owed 0).
     public func remainingDebt() -> Int {
-        let firstYear = bills.map(\.year).min()
-        guard let firstYear else { return 0 }
-        return Int(bills.filter { $0.year == firstYear }.reduce(0) { $0 + $1.owed })
+        guard let firstYear = bills.map(\.year).min(),
+              let lastYear = bills.map(\.year).max() else { return 0 }
+        let year = min(max(0, firstYear), lastYear)
+        return Int(bills.filter { $0.year == year }.reduce(0) { $0 + $1.owed })
     }
 
     /// One summed bill per year between min and max year.
@@ -315,7 +319,10 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public static func loanPayment(for loan: Loan) -> EconomyValues.LoanPayment? {
         guard let size = loan.size, size > 0 else { return nil }
         let lastOffset = loan.start + loan.years - 1
-        let year = min(max(0, loan.start), lastOffset)
+        // A loan whose term ended before this year is fully repaid: publish
+        // nothing instead of resurrecting its last year's payment.
+        guard lastOffset >= 0 else { return nil }
+        let year = max(0, loan.start)
         guard let bill = loan.paybackSchedule.first(where: { $0.year == year }) else { return nil }
         let interest = bill.monthlyInterest
         let mortgage = bill.monthlyMortgage

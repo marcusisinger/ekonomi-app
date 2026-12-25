@@ -167,10 +167,38 @@ extension LoanMathTests {
         XCTAssertEqual(decoded.interestByYear, [2027: 4.25])
     }
 
-    func testRemainingDebtUsesFirstScheduledYear() {
+    func testRemainingDebtUsesCurrentYear() {
         let cost = Cost(bills: [
             Bill(owed: 900_000, due: 100_000, year: 0, monthlyInterest: 3_000, monthlyMortgage: 8_000),
             Bill(owed: 800_000, due: 100_000, year: 1, monthlyInterest: 2_500, monthlyMortgage: 8_000)
+        ])
+        XCTAssertEqual(cost.remainingDebt(), 900_000)
+    }
+
+    /// Regression: remaining debt must follow the calendar, not stay frozen
+    /// at the first scheduled year once the loan has run for years.
+    func testRemainingDebtFollowsCurrentYearAsLoanAges() {
+        let cost = Cost(bills: [
+            Bill(owed: 900_000, due: 100_000, year: -2, monthlyInterest: 3_000, monthlyMortgage: 8_000),
+            Bill(owed: 800_000, due: 100_000, year: -1, monthlyInterest: 2_500, monthlyMortgage: 8_000),
+            Bill(owed: 700_000, due: 100_000, year: 0, monthlyInterest: 2_000, monthlyMortgage: 8_000),
+            Bill(owed: 600_000, due: 100_000, year: 1, monthlyInterest: 1_500, monthlyMortgage: 8_000)
+        ])
+        XCTAssertEqual(cost.remainingDebt(), 700_000)
+    }
+
+    func testRemainingDebtForFinishedLoanIsZero() {
+        let cost = Cost(bills: [
+            Bill(owed: 100_000, due: 100_000, year: -2, monthlyInterest: 500, monthlyMortgage: 8_000),
+            Bill(owed: 0, due: 100_000, year: -1, monthlyInterest: 0, monthlyMortgage: 8_000)
+        ])
+        XCTAssertEqual(cost.remainingDebt(), 0)
+    }
+
+    func testRemainingDebtForFutureLoanUsesFirstYear() {
+        let cost = Cost(bills: [
+            Bill(owed: 900_000, due: 100_000, year: 2, monthlyInterest: 3_000, monthlyMortgage: 8_000),
+            Bill(owed: 800_000, due: 100_000, year: 3, monthlyInterest: 2_500, monthlyMortgage: 8_000)
         ])
         XCTAssertEqual(cost.remainingDebt(), 900_000)
     }
@@ -248,6 +276,15 @@ extension LoanMathTests {
         // And clearly not the start year's low-rate split.
         let startBill = loan.paybackSchedule.first(where: { $0.year == loan.start })!
         XCTAssertGreaterThan(payment!.monthlyInterest, startBill.monthlyInterest)
+    }
+
+    /// Regression: a loan whose term ended before this year must publish
+    /// nothing — its last year's payment must not keep showing as a cost.
+    func testLoanPaymentIsNilForFinishedLoan() {
+        var loan = makeLoan()
+        loan.startYear = 2020           // offset -4 with loanReferenceYear 2024
+        loan.years = 3                  // last offset -2: fully repaid
+        XCTAssertNil(Loan.loanPayment(for: loan))
     }
 
     func testLoanPaymentFallsBackToFirstYearForFutureLoan() {

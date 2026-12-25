@@ -24,7 +24,12 @@ public final class CalcSettings {
         static let kommun = "kommun"
         static let kolumn = "kolumn"
         static let year   = "year"
+        static let yearUserSet = "yearUserSet"
     }
+
+    /// True while `init()` restores persisted values, so restoring `år`
+    /// does not mark it as a manual user choice.
+    private var restoring = false
 
     /// Månadslön (brutto), shared between the Lön-tab and the Föräldrapenning-tab.
     /// Legacy single value: used when no member is picked, and as the fallback
@@ -62,9 +67,20 @@ public final class CalcSettings {
     public var fack: Bool = false { didSet { UserDefaults.standard.set(fack, forKey: Keys.fack) } }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
     public var kolumn: Int = 1 { didSet { UserDefaults.standard.set(kolumn, forKey: Keys.kolumn) } }
-    public var år: Int = cur_year { didSet { UserDefaults.standard.set(år, forKey: Keys.year) } }
+    /// Income year used for tax tables and F-kassa rates. Defaults to the
+    /// current year on every launch unless the user has explicitly picked
+    /// another year (the Settings stepper) — picking an older year stays
+    /// sticky so last year's figures can still be checked.
+    public var år: Int = cur_year {
+        didSet {
+            UserDefaults.standard.set(år, forKey: Keys.year)
+            if !restoring { UserDefaults.standard.set(true, forKey: Keys.yearUserSet) }
+        }
+    }
 
     public init() {
+        restoring = true
+        defer { restoring = false }
         let d = UserDefaults.standard
         salary = d.object(forKey: Keys.salary) != nil ? d.integer(forKey: Keys.salary) : 0
         if let data = d.data(forKey: Keys.salaryByMember),
@@ -75,7 +91,13 @@ public final class CalcSettings {
         fack   = d.bool(forKey: Keys.fack)
         kommun = d.string(forKey: Keys.kommun) ?? ""
         kolumn = d.object(forKey: Keys.kolumn) != nil ? d.integer(forKey: Keys.kolumn) : 1
-        år     = d.object(forKey: Keys.year)   != nil ? d.integer(forKey: Keys.year)   : cur_year
+        // Never-picked years always follow the calendar; a manual pick
+        // (even an older year) is kept as the user left it.
+        if d.object(forKey: Keys.year) != nil, d.bool(forKey: Keys.yearUserSet) {
+            år = d.integer(forKey: Keys.year)
+        } else {
+            år = cur_year
+        }
     }
 }
 
