@@ -24,6 +24,7 @@ public final class CalcSettings {
         static let kyrkaByMember = "kyrkaByMember"
         static let fack   = "fack"
         static let fackByMember = "fackByMember"
+        static let sgiFullTimeByMember = "sgiFullTimeByMember"
         static let kommun = "kommun"
         static let kolumn = "kolumn"
         static let year   = "year"
@@ -172,6 +173,36 @@ public final class CalcSettings {
             fack = value
         }
     }
+
+    /// Per-member flag: whether föräldrapenningen should be calculated
+    /// on the full-time salary (SGI protected at full-time level, e.g.
+    /// by filling empty part-time days with föräldrapenning) instead of
+    /// the actual part-time salary. Keyed by member UUID string.
+    public var sgiFullTimeByMember: [String: Bool] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(sgiFullTimeByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.sgiFullTimeByMember)
+            }
+        }
+    }
+
+    /// Whether to base the föräldrapenning calculation on the full-time
+    /// salary. When unset, defaults to using the full-time salary if one
+    /// is known — the Fkassa view warns that this assumes the SGI has
+    /// been protected at full-time level during part-time work.
+    public func sgiUsesFullTime(forMemberID id: UUID?) -> Bool {
+        if let id, let value = sgiFullTimeByMember[id.uuidString] { return value }
+        return fullTimeSalary(forMemberID: id) != nil
+    }
+
+    /// Stores the SGI full-time flag for a member (or the shared default
+    /// when `id` is nil — there is no shared default, so a nil id stores
+    /// nothing and the fallback above applies).
+    public func setSgiUsesFullTime(_ value: Bool, forMemberID id: UUID?) {
+        if let id {
+            sgiFullTimeByMember[id.uuidString] = value
+        }
+    }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
     public var kolumn: Int = 1 { didSet { UserDefaults.standard.set(kolumn, forKey: Keys.kolumn) } }
     /// Income year used for tax tables and F-kassa rates. Defaults to the
@@ -207,6 +238,10 @@ public final class CalcSettings {
         if let data = d.data(forKey: Keys.fackByMember),
            let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
             fackByMember = saved
+        }
+        if let data = d.data(forKey: Keys.sgiFullTimeByMember),
+           let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
+            sgiFullTimeByMember = saved
         }
         kommun = d.string(forKey: Keys.kommun) ?? ""
         kolumn = d.object(forKey: Keys.kolumn) != nil ? d.integer(forKey: Keys.kolumn) : 1

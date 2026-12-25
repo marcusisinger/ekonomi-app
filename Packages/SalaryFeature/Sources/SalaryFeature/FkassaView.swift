@@ -75,7 +75,33 @@ public struct FkassaView: View {
     }
 
     private var currentFingerprint: String {
-        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(daysPerWeek)|\(uttag)"
+        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(sgiBasis)|\(daysPerWeek)|\(uttag)"
+    }
+
+    /// SGI basis for the föräldrapenning calculation: the full-time
+    /// salary when the member's SGI is protected at full-time level,
+    /// otherwise the actual (part-time) monthly salary.
+    private var sgiBasis: Int {
+        if settings.sgiUsesFullTime(forMemberID: selectedMember?.id),
+           let fullTime = settings.fullTimeSalary(forMemberID: selectedMember?.id) {
+            return fullTime
+        }
+        return memberSalary
+    }
+
+    /// True when the calculation uses a full-time SGI basis above the
+    /// actual part-time pay — the case the SGI-protection warning covers.
+    private var usesFullTimeSGIBasis: Bool {
+        sgiBasis > memberSalary
+    }
+
+    /// Per-member SGI full-time toggle: edits the picked member's own
+    /// flag, falling back to the full-time-salary default when unset.
+    private var sgiBinding: Binding<Bool> {
+        Binding(
+            get: { settings.sgiUsesFullTime(forMemberID: self.selectedMember?.id) },
+            set: { settings.setSgiUsesFullTime($0, forMemberID: self.selectedMember?.id) }
+        )
     }
 
     /// Per-member parental-pay toggle: edits the picked member's own
@@ -167,6 +193,14 @@ public struct FkassaView: View {
                         Text(basisText)
                             .font(.footnote)
                             .foregroundStyle(basisIsOK ? Color.secondary : Color.red)
+                        if usesFullTimeSGIBasis {
+                            Label(EconomyLocale.isSwedish
+                                  ? "Varning: detta förutsätter att din SGI är skyddad på heltidnivå under deltid — t.ex. genom att fylla tomma dagar med föräldrapenning. Är din SGI istället baserad på deltidsinkomsten, stäng av SGI från heltidslön nedan."
+                                  : "Warning: this assumes your SGI is protected at the full-time level while working part-time — e.g. by filling empty days with parental benefit. If your SGI is instead based on part-time income, turn off SGI from full-time salary below.",
+                                  systemImage: "exclamationmark.triangle")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
                         // InfoButton inline with the toggle it explains,
                         // not on its own line below it (easy to miss).
                         HStack {
@@ -178,6 +212,16 @@ public struct FkassaView: View {
                                        text: EconomyLocale.isSwedish
                                            ? "Slå på detta om personen får 10 % extra från arbetsgivaren i form av föräldralön."
                                            : "Turn this on if the person gets an extra 10 % from their employer as parental pay.")
+                        }
+                        HStack {
+                            Toggle(isOn: sgiBinding) {
+                                Label(EconomyLocale.isSwedish ? "SGI från heltidslön" : "SGI from full-time salary", systemImage: "shield.lefthalf.filled")
+                            }
+                            .toggleStyle(.button)
+                            InfoButton(title: EconomyLocale.isSwedish ? "SGI från heltidslön" : "SGI from full-time salary",
+                                       text: EconomyLocale.isSwedish
+                                           ? "Föräldrapenningen beräknas på din SGI. Vid deltid är SGI normalt baserad på deltidsinkomsten, men kan behållas på heltidnivå om tomma dagar fylls med föräldrapenning. Slå på detta bara om din SGI faktiskt är på heltidnivå."
+                                           : "Parental benefit is calculated on your SGI. With part-time work, SGI is normally based on part-time income, but it can be kept at the full-time level if empty days are filled with parental benefit. Only turn this on if your SGI is actually at the full-time level.")
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,6 +279,12 @@ public struct FkassaView: View {
 
     private var basisText: String {
         let currency = Locale.current.currencySymbol ?? "kr"
+        // When the SGI is based on full-time income, say so explicitly —
+        // the amount shown is then not the actual part-time pay.
+        let basisAmount = usesFullTimeSGIBasis ? sgiBasis : memberSalary
+        let basisLabel = usesFullTimeSGIBasis
+            ? (EconomyLocale.isSwedish ? "SGI: heltidsinkomst " : "SGI: full-time income ")
+            : ""
         if memberSalary <= 0 {
             return EconomyLocale.isSwedish
                 ? "Ange lön i fliken Lön"
@@ -246,15 +296,15 @@ public struct FkassaView: View {
         if plans.isEmpty {
             return store.isPro
                 ? (EconomyLocale.isSwedish
-                    ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
-                    : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · no days planned (7 days/week, 100 % used)")
+                    ? "Beräknas på \(basisLabel)\(kr(basisAmount)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · inga dagar planerade (7 dagar/vecka, 100 % används)"
+                    : "Based on \(basisLabel)\(kr(basisAmount)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · no days planned (7 days/week, 100 % used)")
                 : (EconomyLocale.isSwedish
-                    ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · kalender låst (7 dagar/vecka, 100 % används)"
-                    : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · calendar locked (7 days/week, 100 % used)")
+                    ? "Beräknas på \(basisLabel)\(kr(basisAmount)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · kalender låst (7 dagar/vecka, 100 % används)"
+                    : "Based on \(basisLabel)\(kr(basisAmount)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · calendar locked (7 days/week, 100 % used)")
         }
         return EconomyLocale.isSwedish
-            ? "Beräknas på \(kr(memberSalary)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
-            : "Based on \(kr(memberSalary)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · \(daysPerWeek) days/week · \(uttag) % coverage (from the calendar)"
+            ? "Beräknas på \(basisLabel)\(kr(basisAmount)) \(currency)/mån · kolumn \(settings.kolumn) · år \(settings.år) · \(daysPerWeek) dagar/vecka · \(uttag) % uttag (från kalendern)"
+            : "Based on \(basisLabel)\(kr(basisAmount)) \(currency)/month · column \(settings.kolumn) · year \(settings.år) · \(daysPerWeek) days/week · \(uttag) % coverage (from the calendar)"
     }
     
     // MARK: - Resultat
@@ -440,15 +490,22 @@ public struct FkassaView: View {
         
         isCalculating = true
         let fingerprintAtStart = currentFingerprint
+        // Capture the SGI basis now: the Task reads it after an await,
+        // when the user may already have changed the toggle.
+        let basis = sgiBasis
         
         Task {
             do {
                 let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: selectedMember?.id), år: settings.år)
-                let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: memberSalary, år: settings.år, kolumn: settings.kolumn)
+                // Föräldrapenningen (dagpenning) beräknas på SGI — heltidslön
+                // när SGI skyddats på heltidnivå, annars deltidsinkomsten.
+                let skattSGI = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: basis, år: settings.år, kolumn: settings.kolumn)
                 // Use the effective rate from this kommun's tax table — not a
                 // flat 30 % — for the dagpenning (SFS 2010:110 2 kap. 22 §).
-                let effectiveRate = memberSalary > 0 ? Double(skatt) / Double(memberSalary) * 100 : 30.0
-                let dagslönRate = try await fkassa.getUtbetalning(lön: memberSalary, år: settings.år, skattesats: effectiveRate)
+                let effectiveRate = basis > 0 ? Double(skattSGI) / Double(basis) * 100 : 30.0
+                let dagslönRate = try await fkassa.getUtbetalning(lön: basis, år: settings.år, skattesats: effectiveRate)
+                // Nettolön visas på den faktiska (deltids)lönen.
+                let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: memberSalary, år: settings.år, kolumn: settings.kolumn)
 
                 self.netto = memberSalary - skatt
                 self.dagslön = dagslönRate
