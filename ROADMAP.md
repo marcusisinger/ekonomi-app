@@ -53,6 +53,14 @@ marked by their fixing commit, verified in code, not by review date.
       (snapshots fit multiple earners) and remove the remnants.
 - [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
       Currently in Settings only.
+- [ ] **Pension savings estimate.** Public pension is
+      generalizable: 18.5 % inkomstpension + 2.5 % premiepension on
+      pensionable income, capped at 7.5 price base amounts (PBB).
+      Company pension is not generalizable as a single rate — offer
+      presets (ITP 2 / KAP-KL age-banded rates) plus a custom %,
+      stored per member. Private pension (tilläggspension) is fully
+      individual: manual monthly amount only. Show the estimate as
+      an informational line on the Inkomst tab, not part of net pay.
 - [ ] **Future simulation (what-if projection).** Grow income and
       expenses over N years by user-set inflation / salary-growth
       assumptions and show how the monthly surplus evolves. Pure-math
