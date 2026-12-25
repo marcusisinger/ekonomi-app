@@ -102,7 +102,9 @@ struct SalaryInput2 : View {
         guard let id = selectedMember?.id else { return }
         if let fullTime = fullTimeSalary {
             if pct == 100 {
-                // Back to full-time: drop the reference, keep the salary.
+                // Back to full-time: restore the stored full-time salary
+                // as the monthly salary, then drop the reference.
+                settings.setSalary(fullTime, forMemberID: id)
                 settings.setFullTimeSalary(nil, forMemberID: id)
             } else {
                 settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
