@@ -91,12 +91,22 @@ struct SalaryInput2 : View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(Array(stride(from: 25, through: 100, by: 5)), id: \.self) { pct in
-                    Button("\(pct) %") {
-                        setSalaryFromDegree(pct)
-                    }
-                    .buttonStyle(employmentDegree == pct ? .borderedProminent : .bordered)
+                    degreeChip(pct)
                 }
             }
+        }
+    }
+
+    // Separate branches keep the button styles concrete — a ternary
+    // between .borderedProminent and .bordered has no common type.
+    @ViewBuilder
+    private func degreeChip(_ pct: Int) -> some View {
+        if employmentDegree == pct {
+            Button("\(pct) %") { setSalaryFromDegree(pct) }
+                .buttonStyle(.borderedProminent)
+        } else {
+            Button("\(pct) %") { setSalaryFromDegree(pct) }
+                .buttonStyle(.bordered)
         }
     }
 
