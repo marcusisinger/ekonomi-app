@@ -36,6 +36,8 @@ targets:
         PRODUCT_NAME: Riksdaler
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # iPhone only for v1.0: ASC then needs no iPad screenshots.
+        TARGETED_DEVICE_FAMILY: "1"
     sources:
       - App
       # StoreKit local test configuration. Must be in the project so it
@@ -71,7 +73,7 @@ targets:
       base:
         PRODUCT_NAME: RiksdalerUITests
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler.UITests
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"
         WRAPPER_EXTENSION: xctest
         TEST_TARGET_NAME: Riksdaler
     info:

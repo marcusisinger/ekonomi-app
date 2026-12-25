@@ -137,7 +137,8 @@ FRAME = ROOT / "frames" / "iphone-16-pro-frame.png"
 # 1px gap; stretching the 2622px capture to 2624 is invisible.
 HOLE_X, HOLE_Y, HOLE_W, HOLE_H = 188, 141, 1206, 2624
 
-def phone_layer(path, top, bottom_margin):
+def build_phone_layer(path):
+    """Framed phone at natural size (1690x3093), before any scaling."""
     frame = Image.open(FRAME).convert("RGBA")
     shot = Image.open(RAW / path).convert("RGB").resize((HOLE_W, HOLE_H), Image.LANCZOS)
     # Clip the shot to the hole's rounded-corner shape. A rectangular shot
@@ -167,6 +168,11 @@ def phone_layer(path, top, bottom_margin):
     layer.paste(shot, (HOLE_X, HOLE_Y),
                 hole_mask.crop((HOLE_X, HOLE_Y, HOLE_X + HOLE_W, HOLE_Y + HOLE_H)))
     layer.alpha_composite(frame)  # bezel, Dynamic Island, buttons, own shadow
+    return layer
+
+
+def phone_layer(path, top, bottom_margin):
+    layer = build_phone_layer(path)
     max_h = H - top - bottom_margin
     scale = max_h / layer.height
     return layer.resize((round(layer.width * scale), max_h), Image.LANCZOS)
@@ -209,3 +215,82 @@ def compose(locale, shot, out_name, headline, sub):
 for locale, screens in SCREENS.items():
     for shot, name, headline, sub in screens:
         compose(locale, f"{locale}/{shot}", name, headline, sub)
+
+# --- Landscape header / search-results assets ---------------------------------
+# 5244x2950 (16:9) is accepted for both the App Store header and the search
+# results asset, so one file per locale covers both slots. Headline on the
+# left, phone on the right; reuses the home screen and headline of each locale.
+LAND_W, LAND_H = 5244, 2950
+
+
+def gradient_bg_landscape(w, h):
+    # Vertical gradient via a 1px strip, then stretch — the per-pixel loop
+    # over 15.5M pixels would take minutes.
+    strip = Image.new("RGB", (1, h))
+    px = strip.load()
+    for y in range(h):
+        t = y / (h - 1)
+        px[0, y] = tuple(int(GREEN_TOP[i] + (GREEN_BOT[i] - GREEN_TOP[i]) * t) for i in range(3))
+    img = strip.resize((w, h), Image.BILINEAR).convert("RGBA")
+    overlay = Image.new("L", (w, h), 0)
+    od = ImageDraw.Draw(overlay)
+    od.ellipse([w * 0.5, -h * 0.4, w * 1.4, h * 0.4], fill=70)
+    overlay = overlay.filter(ImageFilter.GaussianBlur(400))
+    # Image.composite returns RGB (mode of the second image); restore RGBA
+    # so alpha_composite works on the result.
+    return Image.composite(img, Image.new("RGB", (w, h), (32, 110, 82)),
+                           overlay.point(lambda v: v // 3)).convert("RGBA")
+
+
+def draw_left_lines(draw, lines, x, y, size, max_width, line_gap=30):
+    fnt = font(BOLD, size)
+    while size > 48 and max(text_width(draw, ln, fnt) for ln in lines) > max_width:
+        size -= 4
+        fnt = font(BOLD, size)
+    for ln in lines:
+        cx = x
+        for t, gold in ln:
+            draw.text((cx, y), t, font=fnt, fill=GOLD if gold else WHITE)
+            cx += draw.textlength(t, font=fnt)
+        y += size + line_gap
+    return y, size
+
+
+def compose_landscape(locale, shot, headline, sub):
+    w, h = LAND_W, LAND_H
+    img = gradient_bg_landscape(w, h)
+    phone_h = h - 360
+    phone_w = round(phone_h * 1690 / 3093)
+    px, py = w - phone_w - 340, (h - phone_h) // 2
+    # soft glow behind the phone
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([px + phone_w // 2 - 950, py + phone_h // 2 - 950,
+                px + phone_w // 2 + 950, py + phone_h // 2 + 950],
+               fill=GLOW + (110,))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(320)))
+    draw = ImageDraw.Draw(img)
+    for cx, cy, r, a in [(-260, 380, 380, 34), (-260, 380, 560, 20)]:
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, a), width=6)
+    kf = font(SEMI, 80)
+    # Text block vertically centered against the phone (block ~850px tall).
+    draw.text((320, 1050), "R I K S D A L E R", font=kf, fill=GOLD)
+    y, _ = draw_left_lines(draw, headline, 320, 1230, 200, px - 320 - 160)
+    y += 70
+    sf = font(REG, 96)
+    while draw.textlength(sub, font=sf) > px - 320 - 160 and sf.size > 40:
+        sf = font(REG, sf.size - 4)
+    draw.text((320, y), sub, font=sf, fill=MINT)
+    layer = build_phone_layer(shot)
+    scale = phone_h / layer.height
+    layer = layer.resize((round(layer.width * scale), phone_h), Image.LANCZOS)
+    img.alpha_composite(layer, (px, py))
+    out = ROOT / "landscape" / locale / "header.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out, optimize=True)
+    print("wrote", out)
+
+
+for locale, screens in SCREENS.items():
+    shot, _name, headline, sub = screens[0]  # home screen
+    compose_landscape(locale, f"{locale}/{shot}", headline, sub)
