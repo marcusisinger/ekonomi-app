@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Compose App Store promo screenshots (1320x2868, 6.9") from raw simulator
-screenshots in promo/raw/{sv,en}/ (one set per locale — the app UI inside
-the phone frame must be in that locale). Deep-green brand backdrop, phone
-in a bezel with shadow, headline + subtext above. Outputs
+"""Compose App Store promo screenshots (1206x2622, iPhone "medium display")
+from raw simulator screenshots in promo/raw/{sv,en}/ (one set per locale —
+the app UI inside the phone frame must be in that locale). Deep-green brand
+backdrop, phone in a bezel with shadow, headline + subtext above. Outputs
 promo/{sv,en}/N-*.png.
+
+The design canvas is 1320x2868 and the final image is downscaled to
+1206x2622: ASC accepts only 1206x2622 / 1179x2556 for the required
+medium-display set (1320x2868 is the optional large-display set, and Apple
+scales the medium set up for it). One pixel off and ASC refuses the file.
 
 Usage: python3 promo/make_promo.py
 """
@@ -11,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
 
 W, H = 1320, 2868
+OUT_W, OUT_H = 1206, 2622
 ROOT = Path(__file__).parent
 RAW = ROOT / "raw"
 
@@ -196,7 +202,7 @@ def compose(locale, shot, out_name, headline, sub):
 
     out = ROOT / locale / f"{out_name}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    img.convert("RGB").save(out, optimize=True)
+    img.convert("RGB").resize((OUT_W, OUT_H), Image.LANCZOS).save(out, optimize=True)
     print("wrote", out)
 
 
