@@ -71,13 +71,15 @@ struct SalaryInput2 : View {
     }
 
     // All amounts here are gross (brutto) — tax is calculated on top,
-    // as with the salary ruler itself.
+    // as with the salary ruler itself. The full-time figure lives in
+    // the main gross stat above; this section headlines the actual
+    // part-time gross instead.
     private var fullTimeSummary: some View {
         HStack {
-            Text(EconomyLocale.isSwedish ? "Heltidslön (brutto)" : "Full-time salary (gross)")
+            Text(EconomyLocale.isSwedish ? "Deltid, brutto" : "Part-time, gross")
                 .font(.footnote).foregroundStyle(.secondary)
             Spacer()
-            Text("\(kr(fullTimeSalary ?? 0)) kr").font(.subheadline.weight(.semibold))
+            Text("\(kr(memberSalary)) kr").font(.subheadline.weight(.semibold))
             Button {
                 settings.setFullTimeSalary(nil, forMemberID: selectedMember?.id)
             } label: {
@@ -111,14 +113,12 @@ struct SalaryInput2 : View {
         }
     }
 
-    // The ruler and gross figure show the full-time salary, so the
-    // actual part-time gross belongs here as a note.
     @ViewBuilder
     private var degreeCaption: some View {
         if let degree = employmentDegree {
             Text(EconomyLocale.isSwedish
-                 ? "Deltid, brutto: \(kr(memberSalary)) kr · ≈ \(degree) % av heltidslönen"
-                 : "Part-time, gross: \(kr(memberSalary)) kr · ≈ \(degree) % of full-time salary")
+                 ? "≈ \(degree) % av heltidslönen"
+                 : "≈ \(degree) % of full-time salary")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
