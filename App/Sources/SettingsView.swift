@@ -40,6 +40,21 @@ struct SettingsView: View {
         Calendar.current.component(.year, from: Date())
     }
 
+    /// Church-tax flag of the picked member (shared default when the
+    /// member has no own value) — the tax rate shown here follows it.
+    private var effectiveKyrka: Bool {
+        settings.kyrka(forMemberID: householdStore.selectedMember?.id)
+    }
+
+    /// Per-member church-tax toggle: edits the picked member's own
+    /// flag, or the shared default when no member is picked.
+    private var kyrkaBinding: Binding<Bool> {
+        Binding(
+            get: { settings.kyrka(forMemberID: self.householdStore.selectedMember?.id) },
+            set: { settings.setKyrka($0, forMemberID: self.householdStore.selectedMember?.id) }
+        )
+    }
+
     var body: some View {
         List {
             Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
@@ -151,14 +166,14 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
                 HStack(spacing: 8) {
-                    Toggle(EconomyLocale.isSwedish ? "Kyrkoavgift" : "Church tax", isOn: $settings.kyrka)
+                    Toggle(EconomyLocale.isSwedish ? "Kyrkoavgift" : "Church tax", isOn: kyrkaBinding)
                     InfoButton(title: EconomyLocale.isSwedish ? "Kyrkoavgift" : "Church tax",
                                text: EconomyLocale.isSwedish
                                    ? "Om du betalar kyrkoavgift ingår den i skattetabellen. Kyrkoavgiften dras direkt från lönen, så nettolönen blir lägre än utan den."
                                    : "If you pay church tax it is included in the tax table. Church tax is deducted directly from your salary, so net pay is lower than without it.")
                 }
                 // Föräldralön (fack) lives only on the Föräldrapenning tab —
-                // one place for one flag. It is shared via CalcSettings.fack.
+                // one place for one flag, per member via CalcSettings.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
             }
@@ -201,7 +216,7 @@ struct SettingsView: View {
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
         .navSubtitle(householdSubtitle)
-        .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
+        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
             await refetchTax()
         }
         // Sheet on the root view, not on a Section: a Section-hosted sheet
@@ -239,12 +254,12 @@ struct SettingsView: View {
         guard !settings.kommun.isEmpty else { tabellnr = nil; return }
         do {
             let (tab, sats, komm, lant, _) = try await skatteverket.getSkattetabell(
-                kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
+                kommun: settings.kommun, kyrka: effectiveKyrka, år: settings.år)
             guard tab > 0 else { tabellnr = nil; return }
             tabellnr = tab
-            totalSats = settings.kyrka ? sats : komm + lant
+            totalSats = effectiveKyrka ? sats : komm + lant
             let kyrko = max(0, sats - komm - lant)
-            taxFootnote = settings.kyrka
+            taxFootnote = effectiveKyrka
                 ? (EconomyLocale.isSwedish
                     ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
                     : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")

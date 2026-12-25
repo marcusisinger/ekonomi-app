@@ -21,7 +21,9 @@ public final class CalcSettings {
         static let salaryByMember = "salaryByMember"
         static let fullTimeSalaryByMember = "fullTimeSalaryByMember"
         static let kyrka  = "kyrka"
+        static let kyrkaByMember = "kyrkaByMember"
         static let fack   = "fack"
+        static let fackByMember = "fackByMember"
         static let kommun = "kommun"
         static let kolumn = "kolumn"
         static let year   = "year"
@@ -110,8 +112,66 @@ public final class CalcSettings {
         guard let fullTime, fullTime > 0, monthly > 0 else { return nil }
         return Int(round(100.0 * Double(monthly) / Double(fullTime)))
     }
+    /// Default church-tax flag, used when a member has no own value
+    /// stored (and when no member is picked). Per-member overrides live
+    /// in `kyrkaByMember`.
     public var kyrka: Bool = false { didSet { UserDefaults.standard.set(kyrka, forKey: Keys.kyrka) } }
+
+    /// Per-member church-tax flag, keyed by member UUID string.
+    public var kyrkaByMember: [String: Bool] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(kyrkaByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.kyrkaByMember)
+            }
+        }
+    }
+
+    /// Church-tax flag for a member. Falls back to the shared `kyrka`
+    /// when the member has no own value stored yet.
+    public func kyrka(forMemberID id: UUID?) -> Bool {
+        if let id, let value = kyrkaByMember[id.uuidString] { return value }
+        return kyrka
+    }
+
+    /// Stores a church-tax flag for a member (or the shared default
+    /// when `id` is nil).
+    public func setKyrka(_ value: Bool, forMemberID id: UUID?) {
+        if let id {
+            kyrkaByMember[id.uuidString] = value
+        } else {
+            kyrka = value
+        }
+    }
+
+    /// Default parental-pay (föräldralön) flag, used when a member has
+    /// no own value stored (and when no member is picked).
     public var fack: Bool = false { didSet { UserDefaults.standard.set(fack, forKey: Keys.fack) } }
+
+    /// Per-member parental-pay flag, keyed by member UUID string.
+    public var fackByMember: [String: Bool] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(fackByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.fackByMember)
+            }
+        }
+    }
+
+    /// Parental-pay flag for a member. Falls back to the shared `fack`
+    /// when the member has no own value stored yet.
+    public func fack(forMemberID id: UUID?) -> Bool {
+        if let id, let value = fackByMember[id.uuidString] { return value }
+        return fack
+    }
+
+    /// Stores a parental-pay flag for a member (or the shared default
+    /// when `id` is nil).
+    public func setFack(_ value: Bool, forMemberID id: UUID?) {
+        if let id {
+            fackByMember[id.uuidString] = value
+        } else {
+            fack = value
+        }
+    }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
     public var kolumn: Int = 1 { didSet { UserDefaults.standard.set(kolumn, forKey: Keys.kolumn) } }
     /// Income year used for tax tables and F-kassa rates. Defaults to the
@@ -139,7 +199,15 @@ public final class CalcSettings {
             fullTimeSalaryByMember = saved
         }
         kyrka  = d.bool(forKey: Keys.kyrka)
+        if let data = d.data(forKey: Keys.kyrkaByMember),
+           let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
+            kyrkaByMember = saved
+        }
         fack   = d.bool(forKey: Keys.fack)
+        if let data = d.data(forKey: Keys.fackByMember),
+           let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
+            fackByMember = saved
+        }
         kommun = d.string(forKey: Keys.kommun) ?? ""
         kolumn = d.object(forKey: Keys.kolumn) != nil ? d.integer(forKey: Keys.kolumn) : 1
         // Never-picked years always follow the calendar; a manual pick

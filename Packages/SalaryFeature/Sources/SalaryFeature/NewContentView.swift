@@ -11,12 +11,20 @@ import EconomyKit
 struct NewContentView: View {
     var settings: CalcSettings
     @State private var skattekolumner: SkattekolumnRow? = nil
+    @ObservedObject private var householdStore = HouseholdStore.shared
     private let skatteverket = Skatt()
+
+    /// Church-tax flag of the picked member (shared default when the
+    /// member has no own value) — the tax tables differ by kyrka, so
+    /// the fetch must follow the member, not a global toggle.
+    private var effectiveKyrka: Bool {
+        settings.kyrka(forMemberID: householdStore.selectedMember?.id)
+    }
 
     init(settings: CalcSettings) {
         self.settings = settings
         // Paint instantly from the disk cache; `.task` refreshes in the background.
-        _skattekolumner = State(initialValue: Skatt.cachedKolumner(kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år))
+        _skattekolumner = State(initialValue: Skatt.cachedKolumner(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: HouseholdStore.shared.selectedMember?.id), år: settings.år))
     }
 
     var body: some View {
@@ -26,7 +34,7 @@ struct NewContentView: View {
         SalaryInput2(settings: settings, skattekolumner: skattekolumner)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 12)
-            .task(id: "\(settings.kommun)-\(settings.kyrka)-\(settings.år)") {
+            .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
                 await refetchKolumner()
             }
     }
@@ -35,7 +43,7 @@ struct NewContentView: View {
         guard !settings.kommun.isEmpty else { return }
         do {
             let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(
-                kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
+                kommun: settings.kommun, kyrka: effectiveKyrka, år: settings.år)
             if tabellnr > 0 {
                 skattekolumner = try await skatteverket.getSkattekolumner(tabell: tabellnr, år: settings.år)
             } else {

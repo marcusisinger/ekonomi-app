@@ -75,7 +75,16 @@ public struct FkassaView: View {
     }
 
     private var currentFingerprint: String {
-        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka)|\(settings.kolumn)|\(settings.år)|\(settings.fack)|\(daysPerWeek)|\(uttag)"
+        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(daysPerWeek)|\(uttag)"
+    }
+
+    /// Per-member parental-pay toggle: edits the picked member's own
+    /// flag, falling back to the shared default when unset.
+    private var fackBinding: Binding<Bool> {
+        Binding(
+            get: { settings.fack(forMemberID: self.selectedMember?.id) },
+            set: { settings.setFack($0, forMemberID: self.selectedMember?.id) }
+        )
     }
 
     /// True when the displayed result was computed from different inputs
@@ -108,7 +117,7 @@ public struct FkassaView: View {
     // Högsta möjliga månad (100 % uttag för hela månaden, 31 dagar)
     private var maxPerMånad: Int {
         var m = Double(dagslön) * 31
-        if settings.fack { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
+        if settings.fack(forMemberID: selectedMember?.id) { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
         return Int(m)
     }
 
@@ -116,7 +125,7 @@ public struct FkassaView: View {
     // 7 dagar/vecka × 100 % = 30.44 dagar — aldrig fler än en månad rymmer.
     private var mönsterPerMånad: Int {
         var m = Double(dagslön) * Double(daysPerWeek) * Double(uttag) / 100 * Self.weeksPerMonth
-        if settings.fack { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
+        if settings.fack(forMemberID: selectedMember?.id) { m += Double(memberSalary) / 10 * (1 - lastTaxRate) }
         return Int(m)
     }
 
@@ -161,7 +170,7 @@ public struct FkassaView: View {
                         // InfoButton inline with the toggle it explains,
                         // not on its own line below it (easy to miss).
                         HStack {
-                            Toggle(isOn: $settings.fack) {
+                            Toggle(isOn: fackBinding) {
                                 Label(EconomyLocale.isSwedish ? "Föräldralön (10%)" : "Parental pay (10%)", systemImage: "person.badge.shield.checkmark")
                             }
                             .toggleStyle(.button)
@@ -434,7 +443,7 @@ public struct FkassaView: View {
         
         Task {
             do {
-                let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(kommun: settings.kommun, kyrka: settings.kyrka, år: settings.år)
+                let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: selectedMember?.id), år: settings.år)
                 let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: memberSalary, år: settings.år, kolumn: settings.kolumn)
                 // Use the effective rate from this kommun's tax table — not a
                 // flat 30 % — for the dagpenning (SFS 2010:110 2 kap. 22 §).

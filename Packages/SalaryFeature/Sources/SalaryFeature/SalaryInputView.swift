@@ -193,8 +193,8 @@ struct SalaryInput2 : View {
                                  ? "\(settings.kommun), tabell \(tabellnrText)"
                                  : "\(settings.kommun), table \(tabellnrText)").bold()
                             Text(EconomyLocale.isSwedish
-                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka ? "med" : "utan") kyrkoavgift"
-                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka ? "with" : "without") church tax")
+                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
+                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
