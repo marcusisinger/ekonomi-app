@@ -1,19 +1,25 @@
 # Roadmap
 
-Status as of 2026-12-23. Sources: `docs/` reviews (2026-12-21 UX,
+Status as of 2026-12-25. Sources: `docs/` reviews (2026-12-21 UX,
 2026-12-22 cohesiveness) and the ruler investigation. Both reviews
 predate several fixes that landed afterwards — items below are
 marked by their fixing commit, verified in code, not by review date.
 
-## v1.0 — in progress (polish & fixes only)
+## v1.0 — submitted 2026-12-25 (awaiting review)
+
+Submitted to App Store review on 2026-12-25 (iOS app + Riksdaler
+Pro IAP). Remaining unchecked items below were deferred to v1.1;
+see `docs/v1.1-tracker.md` for verified status of each.
 
 - [ ] **App Store Connect descriptions**: check/edit the actual
       store text for "Skuldfri" → Lån and "F-kassa" → föräldrapenning.
       No `fastlane/`/`metadata/` in the repo and no ASC access from
       here — needs the user in App Store Connect. In-app strings were
       fixed in `6986451`.
-- [ ] Remove dead `SalaryInputView` (only a stale comment still
-      references it).
+- [ ] Rename `SalaryInputView.swift` → `SalaryInput2.swift`.
+      Verified 2026-12-25: the file is alive — it contains
+      `SalaryInput2`, used by `NewContentView`. Not dead; rename
+      only. Tracked as v1.1 item 1.
 - [x] Member picker in the top bar (3eb931c).
 - [x] Loan ränta/amortering split in manual categories (5e856f3).
 - [x] Barnbidrag same-month postings summed to 2× (395b912).
@@ -48,9 +54,12 @@ marked by their fixing commit, verified in code, not by review date.
       `EconomyValues`.
 - [x] Onboarding consolidated (gap 5): single `GuidedTour` in
       `OverviewFeature`.
-- [ ] **One income model** (gap 3): still open — live
-      `netSalaryMonthly` and decoupled snapshots coexist. Pick one
-      (snapshots fit multiple earners) and remove the remnants.
+- [ ] **One income model** (gap 3): needs re-scoping. Verified
+      2026-12-25: no `netSalaryMonthly` exists anywhere — the store
+      is already snapshot-only (`pendingIncomeSnapshots` in
+      EconomyStore). The live tax calc lives only in SalaryFeature
+      views. Check whether any real duplication remains before
+      building anything. Tracked as v1.1 item 4.
 - [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
       Currently in Settings only.
 - [ ] **Pension savings estimate.** Public pension is
@@ -68,6 +77,14 @@ marked by their fixing commit, verified in code, not by review date.
       projects loan years), read-only scenario view. Frame as
       "what-if", not a forecast. Depends on the one-income-model gap
       closing first, so the income side has a single source of truth.
+
+## v1.1 (planning)
+
+Verified candidate list lives in `docs/v1.1-tracker.md` (re-verified
+against code 2026-12-25): rename `SalaryInputView`, "last fetched"
+in the Inkomst tab, pension savings estimate, one-income-model
+re-scope, future simulation (what-if projection), SlidingRuler
+macOS port. Nothing is locked yet.
 
 ## Later / maybe
 
