@@ -4,7 +4,8 @@ from raw simulator screenshots in promo/raw/{sv,en}/ (one set per locale —
 the app UI inside the phone frame must be in that locale). Deep-green brand
 backdrop, phone in a bezel with shadow, headline + subtext above. Outputs
 promo/{sv,en}/N-*.png, plus landscape 5244x2950 header / search-results
-assets in promo/landscape/{sv,en}/header.png.
+assets in promo/landscape/{sv,en}/header.png (home screen) and
+promo/landscape/{sv,en}/search.png (loans screen).
 
 The design canvas is 1320x2868 and the final image is downscaled to
 1206x2622: ASC accepts only 1206x2622 / 1179x2556 for the required
@@ -257,7 +258,7 @@ def draw_left_lines(draw, lines, x, y, size, max_width, line_gap=30):
     return y, size
 
 
-def compose_landscape(locale, shot, headline, sub):
+def compose_landscape(locale, shot, headline, sub, out_name):
     w, h = LAND_W, LAND_H
     img = gradient_bg_landscape(w, h)
     phone_h = h - 360
@@ -286,12 +287,14 @@ def compose_landscape(locale, shot, headline, sub):
     scale = phone_h / layer.height
     layer = layer.resize((round(layer.width * scale), phone_h), Image.LANCZOS)
     img.alpha_composite(layer, (px, py))
-    out = ROOT / "landscape" / locale / "header.png"
+    out = ROOT / "landscape" / locale / f"{out_name}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(out, optimize=True)
     print("wrote", out)
 
 
 for locale, screens in SCREENS.items():
-    shot, _name, headline, sub = screens[0]  # home screen
-    compose_landscape(locale, f"{locale}/{shot}", headline, sub)
+    shot, _name, headline, sub = screens[0]  # home -> header slot
+    compose_landscape(locale, f"{locale}/{shot}", headline, sub, "header")
+    shot, _name, headline, sub = screens[3]  # loans -> search-results slot
+    compose_landscape(locale, f"{locale}/{shot}", headline, sub, "search")
