@@ -3,7 +3,8 @@
 from raw simulator screenshots in promo/raw/{sv,en}/ (one set per locale —
 the app UI inside the phone frame must be in that locale). Deep-green brand
 backdrop, phone in a bezel with shadow, headline + subtext above. Outputs
-promo/{sv,en}/N-*.png.
+promo/{sv,en}/N-*.png, plus landscape 5244x2950 header / search-results
+assets in promo/landscape/{sv,en}/header.png.
 
 The design canvas is 1320x2868 and the final image is downscaled to
 1206x2622: ASC accepts only 1206x2622 / 1179x2556 for the required
