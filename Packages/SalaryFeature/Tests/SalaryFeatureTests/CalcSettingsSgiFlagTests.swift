@@ -13,12 +13,14 @@ final class CalcSettingsSgiFlagTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "sgiFullTimeByMember")
         UserDefaults.standard.removeObject(forKey: "fullTimeSalaryByMember")
         UserDefaults.standard.removeObject(forKey: "salaryByMember")
+        UserDefaults.standard.removeObject(forKey: "hideSgiWarning")
     }
 
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: "sgiFullTimeByMember")
         UserDefaults.standard.removeObject(forKey: "fullTimeSalaryByMember")
         UserDefaults.standard.removeObject(forKey: "salaryByMember")
+        UserDefaults.standard.removeObject(forKey: "hideSgiWarning")
         super.tearDown()
     }
 
@@ -63,6 +65,17 @@ final class CalcSettingsSgiFlagTests: XCTestCase {
         CalcSettings().setFullTimeSalary(40_000, forMemberID: a)
         CalcSettings().setSgiUsesFullTime(false, forMemberID: a)
         XCTAssertFalse(CalcSettings().sgiUsesFullTime(forMemberID: a))
+    }
+
+    func testHideSgiWarningDefaultsToFalse() {
+        XCTAssertFalse(CalcSettings().hideSgiWarning)
+    }
+
+    func testHideSgiWarningPersistsAcrossInstances() {
+        CalcSettings().hideSgiWarning = true
+        XCTAssertTrue(CalcSettings().hideSgiWarning)
+        CalcSettings().hideSgiWarning = false
+        XCTAssertFalse(CalcSettings().hideSgiWarning)
     }
 
     func testClearingFullTimeSalaryClearsTheDefault() {

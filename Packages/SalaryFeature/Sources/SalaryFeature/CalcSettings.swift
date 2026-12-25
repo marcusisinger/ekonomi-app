@@ -25,6 +25,7 @@ public final class CalcSettings {
         static let fack   = "fack"
         static let fackByMember = "fackByMember"
         static let sgiFullTimeByMember = "sgiFullTimeByMember"
+        static let hideSgiWarning = "hideSgiWarning"
         static let kommun = "kommun"
         static let kolumn = "kolumn"
         static let year   = "year"
@@ -203,6 +204,14 @@ public final class CalcSettings {
             sgiFullTimeByMember[id.uuidString] = value
         }
     }
+    /// Hide the SGI full-time warning in FkassaView when part-time is enabled.
+    ///
+    /// The calculation is unchanged — only the explanatory warning text is hidden.
+    ///
+    /// - Note: The default is `false` (warning shown).
+    public var hideSgiWarning: Bool = false {
+        didSet { UserDefaults.standard.set(hideSgiWarning, forKey: Keys.hideSgiWarning) }
+    }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
     public var kolumn: Int = 1 { didSet { UserDefaults.standard.set(kolumn, forKey: Keys.kolumn) } }
     /// Income year used for tax tables and F-kassa rates. Defaults to the
@@ -243,6 +252,7 @@ public final class CalcSettings {
            let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
             sgiFullTimeByMember = saved
         }
+        hideSgiWarning = d.bool(forKey: Keys.hideSgiWarning)
         kommun = d.string(forKey: Keys.kommun) ?? ""
         kolumn = d.object(forKey: Keys.kolumn) != nil ? d.integer(forKey: Keys.kolumn) : 1
         // Never-picked years always follow the calendar; a manual pick

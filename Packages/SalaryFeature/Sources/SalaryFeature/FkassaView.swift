@@ -193,7 +193,7 @@ public struct FkassaView: View {
                         Text(basisText)
                             .font(.footnote)
                             .foregroundStyle(basisIsOK ? Color.secondary : Color.red)
-                        if usesFullTimeSGIBasis {
+                        if usesFullTimeSGIBasis && !settings.hideSgiWarning {
                             Label(EconomyLocale.isSwedish
                                   ? "Varning: detta förutsätter att din SGI är skyddad på heltidnivå under deltid — t.ex. genom att fylla tomma dagar med föräldrapenning. Är din SGI istället baserad på deltidsinkomsten, stäng av SGI från heltidslön nedan."
                                   : "Warning: this assumes your SGI is protected at the full-time level while working part-time — e.g. by filling empty days with parental benefit. If your SGI is instead based on part-time income, turn off SGI from full-time salary below.",

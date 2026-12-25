@@ -172,6 +172,14 @@ struct SettingsView: View {
                                    ? "Om du betalar kyrkoavgift ingår den i skattetabellen. Kyrkoavgiften dras direkt från lönen, så nettolönen blir lägre än utan den."
                                    : "If you pay church tax it is included in the tax table. Church tax is deducted directly from your salary, so net pay is lower than without it.")
                 }
+                Toggle(EconomyLocale.isSwedish ? "Dölj SGI-varning i föräldrapenning" : "Hide SGI warning in parental leave",
+                       isOn: $settings.hideSgiWarning)
+                    .accessibilityIdentifier("settings.hideSgiWarning")
+                Text(EconomyLocale.isSwedish
+                     ? "Döljer varningen om att föräldrapenningen räknas på heltidslön (SGI) när deltid är aktiverat. Själva beräkningen ändras inte."
+                     : "Hides the warning that parental leave is calculated on full-time salary (SGI) when part-time is enabled. The calculation itself is unchanged.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 // Föräldralön (fack) lives only on the Föräldrapenning tab —
                 // one place for one flag, per member via CalcSettings.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
