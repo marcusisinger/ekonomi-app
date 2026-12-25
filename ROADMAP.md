@@ -63,8 +63,11 @@ see `docs/v1.1-tracker.md` for verified status of each.
 - [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
       Currently in Settings only.
 - [ ] **Pension savings estimate.** Public pension is
-      generalizable: 18.5 % inkomstpension + 2.5 % premiepension on
-      pensionable income, capped at 7.5 price base amounts (PBB).
+      generalizable: 16 % inkomstpension + 2.5 % premiepension on
+      pensionable income, capped at 7.5 inkomstbasbelopp (IBB;
+      83 400 kr for 2026 — not prisbasbelopp). Pure math core
+      written 2026-12-25 (`PensionEstimate` in EconomyKit); UI not
+      yet built.
       Company pension is not generalizable as a single rate — offer
       presets (ITP 2 / KAP-KL age-banded rates) plus a custom %,
       stored per member. Private pension (tilläggspension) is fully
