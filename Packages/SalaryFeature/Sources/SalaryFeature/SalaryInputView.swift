@@ -10,8 +10,6 @@ struct SalaryInput2 : View {
     var skattekolumner: SkattekolumnRow?
     @State private var justAddedIncome = false
     @State private var justAddedWasUpdate = false
-    @State private var showingFullTimeEditor = false
-    @State private var fullTimeDraft = ""
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
     /// The selected member already has an income row in the budget, so
@@ -40,30 +38,23 @@ struct SalaryInput2 : View {
         settings.fullTimeSalary(forMemberID: selectedMember?.id)
     }
 
-    private var employmentDegree: Int? {
-        CalcSettings.employmentDegree(monthly: memberSalary, fullTime: fullTimeSalary)
+    /// Employment degree for the picked member. Defaults to 100% when
+    /// no full-time salary has been established yet.
+    private var employmentDegree: Int {
+        CalcSettings.employmentDegree(monthly: memberSalary, fullTime: fullTimeSalary) ?? 100
     }
 
-    private func saveFullTimeSalary() {
-        guard let value = Int(fullTimeDraft.filter { $0.isNumber }), value > 0 else { return }
-        settings.setFullTimeSalary(value, forMemberID: selectedMember?.id)
-        showingFullTimeEditor = false
-    }
-
-    /// Part-time helper: shows the implied employment degree against an
-    /// optional full-time salary, with quick-set chips. The monthly
-    /// salary stays the source of truth for tax; the ruler edits the
-    /// full-time salary and chips set the degree (rescaling monthly).
+    /// Part-time helper: percentage chips, always visible. The monthly
+    /// salary stays the source of truth for tax. Tapping a percentage
+    /// establishes (or reuses) the full-time salary as the reference
+    /// and rescales the monthly salary; the ruler edits the full-time
+    /// salary once it exists, keeping the degree.
     private var fullTimeSection: some View {
         VStack(spacing: 8) {
-            if fullTimeSalary != nil {
+            if let fullTime = fullTimeSalary, memberSalary != fullTime {
                 fullTimeSummary
-                degreeChips
-            } else if showingFullTimeEditor {
-                fullTimeEditor
-            } else {
-                addFullTimeButton
             }
+            degreeChips
         }
         .padding(.horizontal)
         .padding(.bottom, 4)
@@ -72,27 +63,22 @@ struct SalaryInput2 : View {
     // All amounts here are gross (brutto) — tax is calculated on top,
     // as with the salary ruler itself. The full-time figure lives in
     // the main gross stat above; this section headlines the actual
-    // part-time gross instead.
+    // part-time gross instead. Only shown while part-time.
     private var fullTimeSummary: some View {
         HStack {
             Text(EconomyLocale.isSwedish ? "Deltid, brutto" : "Part-time, gross")
                 .font(.footnote).foregroundStyle(.secondary)
             Spacer()
             Text("\(kr(memberSalary)) kr").font(.subheadline.weight(.semibold))
-            Button {
-                settings.setFullTimeSalary(nil, forMemberID: selectedMember?.id)
-            } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-            }
         }
     }
 
-    // Any 5% step from 25 to 100 — a scrollable row, since 16 chips
-    // do not fit on one line.
+    // Any 5% step from 25 to 100, 100% first and descending — a
+    // scrollable row, since 16 chips do not fit on one line.
     private var degreeChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(stride(from: 25, through: 100, by: 5)), id: \.self) { pct in
+                ForEach(Array(stride(from: 100, through: 25, by: -5)), id: \.self) { pct in
                     degreeChip(pct)
                 }
             }
@@ -112,29 +98,23 @@ struct SalaryInput2 : View {
         }
     }
 
-    private var fullTimeEditor: some View {
-        HStack(spacing: 8) {
-            TextField(EconomyLocale.isSwedish ? "Heltidslön, brutto (kr/mån)" : "Full-time salary, gross (kr/month)", text: $fullTimeDraft)
-                .keyboardType(.numberPad)
-                .textFieldStyle(.roundedBorder)
-            Button(EconomyLocale.isSwedish ? "Spara" : "Save") { saveFullTimeSalary() }
-                .buttonStyle(.borderedProminent)
-        }
-    }
-
-    private var addFullTimeButton: some View {
-        Button(EconomyLocale.isSwedish ? "Ange heltidslön" : "Set full-time salary") {
-            fullTimeDraft = ""
-            showingFullTimeEditor = true
-        }
-        .font(.footnote.weight(.semibold))
-        .buttonStyle(.bordered)
-    }
-
     private func setSalaryFromDegree(_ pct: Int) {
-        guard let fullTime = fullTimeSalary else { return }
-        settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
-                           forMemberID: selectedMember?.id)
+        guard let id = selectedMember?.id else { return }
+        if let fullTime = fullTimeSalary {
+            if pct == 100 {
+                // Back to full-time: drop the reference, keep the salary.
+                settings.setFullTimeSalary(nil, forMemberID: id)
+            } else {
+                settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
+                                   forMemberID: id)
+            }
+        } else if pct != 100, memberSalary > 0 {
+            // First part-time pick: the current salary is the 100%
+            // reference; store it, then rescale to the new degree.
+            settings.setFullTimeSalary(memberSalary, forMemberID: id)
+            settings.setSalary(Int(round(Double(memberSalary) * Double(pct) / 100)),
+                               forMemberID: id)
+        }
     }
 
     // Lön avrundad till närmaste 100 kr, som i övriga appen
