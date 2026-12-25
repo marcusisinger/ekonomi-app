@@ -3,7 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "SalaryFeature",
-    platforms: [.iOS(.v17)],
+    // macOS 14 so `swift test` on a Mac can build/run (see EconomyKit).
+    platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "SalaryFeature", targets: ["SalaryFeature"])
     ],
