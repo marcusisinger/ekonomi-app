@@ -10,6 +10,8 @@ struct SalaryInput2 : View {
     var skattekolumner: SkattekolumnRow?
     @State private var justAddedIncome = false
     @State private var justAddedWasUpdate = false
+    @State private var showingFullTimeEditor = false
+    @State private var fullTimeDraft = ""
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
     /// The selected member already has an income row in the budget, so
@@ -31,6 +33,75 @@ struct SalaryInput2 : View {
     /// member is picked or the member has no own salary yet).
     private var memberSalary: Int {
         settings.salary(forMemberID: selectedMember?.id)
+    }
+
+    /// Optional full-time salary for the picked member (part-time helper).
+    private var fullTimeSalary: Int? {
+        settings.fullTimeSalary(forMemberID: selectedMember?.id)
+    }
+
+    private var employmentDegree: Int? {
+        CalcSettings.employmentDegree(monthly: memberSalary, fullTime: fullTimeSalary)
+    }
+
+    private func saveFullTimeSalary() {
+        guard let value = Int(fullTimeDraft.filter { $0.isNumber }), value > 0 else { return }
+        settings.setFullTimeSalary(value, forMemberID: selectedMember?.id)
+        showingFullTimeEditor = false
+    }
+
+    /// Part-time helper: shows the implied employment degree against an
+    /// optional full-time salary, with quick-set chips. The monthly salary
+    /// (ruler) stays the source of truth; chips only set it.
+    private var fullTimeSection: some View {
+        VStack(spacing: 8) {
+            if let fullTime = fullTimeSalary {
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Heltidslön" : "Full-time salary")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(kr(fullTime)) kr").font(.subheadline.weight(.semibold))
+                    Button {
+                        settings.setFullTimeSalary(nil, forMemberID: selectedMember?.id)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                }
+                HStack(spacing: 8) {
+                    ForEach([25, 50, 75, 100], id: \.self) { pct in
+                        Button("\(pct) %") {
+                            settings.setSalary(Int(round(Double(fullTime) * Double(pct) / 100)),
+                                               forMemberID: selectedMember?.id)
+                        }
+                        .buttonStyle(employmentDegree == pct ? .borderedProminent : .bordered)
+                    }
+                    Spacer()
+                }
+                if let degree = employmentDegree {
+                    Text(EconomyLocale.isSwedish
+                         ? "Nuvarande: ≈ \(degree) % av heltidslönen"
+                         : "Current: ≈ \(degree) % of full-time salary")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else if showingFullTimeEditor {
+                HStack(spacing: 8) {
+                    TextField(EconomyLocale.isSwedish ? "Heltidslön (kr/mån)" : "Full-time salary (kr/month)", text: $fullTimeDraft)
+                        .keyboardType(.numberPad)
+                        .textFieldStyle(.roundedBorder)
+                    Button(EconomyLocale.isSwedish ? "Spara" : "Save") { saveFullTimeSalary() }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                Button(EconomyLocale.isSwedish ? "Ange heltidslön" : "Set full-time salary") {
+                    fullTimeDraft = ""
+                    showingFullTimeEditor = true
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 4)
     }
 
     // Lön avrundad till närmaste 100 kr, som i övriga appen
@@ -158,6 +229,9 @@ struct SalaryInput2 : View {
                 LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black, Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
                               ))
             .padding(10)
+            if selectedMember != nil {
+                fullTimeSection
+            }
             // Add this salary as a decoupled household income in Budget:
             // the amount is snapshotted, so the ruler can move freely and
             // another income (e.g. a second earner) can be added next.

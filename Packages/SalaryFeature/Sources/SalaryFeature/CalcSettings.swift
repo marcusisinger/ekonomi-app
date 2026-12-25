@@ -19,6 +19,7 @@ public final class CalcSettings {
     private enum Keys {
         static let salary = "salary"
         static let salaryByMember = "salaryByMember"
+        static let fullTimeSalaryByMember = "fullTimeSalaryByMember"
         static let kyrka  = "kyrka"
         static let fack   = "fack"
         static let kommun = "kommun"
@@ -63,6 +64,43 @@ public final class CalcSettings {
             salary = value
         }
     }
+
+    /// Per-member full-time (heltids) gross monthly salary, keyed by member
+    /// UUID string. Optional convenience for part-time workers: the monthly
+    /// salary stays the single source of truth (tax tables and SGI are
+    /// monthly), this only lets the Lön tab show the implied employment
+    /// degree and quick-set it. No legacy fallback — nil when unset.
+    public var fullTimeSalaryByMember: [String: Int] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(fullTimeSalaryByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.fullTimeSalaryByMember)
+            }
+        }
+    }
+
+    /// Full-time gross monthly salary for a member, or nil when unset.
+    public func fullTimeSalary(forMemberID id: UUID?) -> Int? {
+        guard let id else { return nil }
+        return fullTimeSalaryByMember[id.uuidString]
+    }
+
+    /// Stores a full-time salary for a member; passing nil clears it.
+    public func setFullTimeSalary(_ value: Int?, forMemberID id: UUID?) {
+        guard let id else { return }
+        if let value {
+            fullTimeSalaryByMember[id.uuidString] = value
+        } else {
+            fullTimeSalaryByMember.removeValue(forKey: id.uuidString)
+        }
+    }
+
+    /// Implied employment degree (rounded percent) of a monthly salary
+    /// against a full-time salary. Nil when either value is missing or
+    /// non-positive.
+    public static func employmentDegree(monthly: Int, fullTime: Int?) -> Int? {
+        guard let fullTime, fullTime > 0, monthly > 0 else { return nil }
+        return Int(round(100.0 * Double(monthly) / Double(fullTime)))
+    }
     public var kyrka: Bool = false { didSet { UserDefaults.standard.set(kyrka, forKey: Keys.kyrka) } }
     public var fack: Bool = false { didSet { UserDefaults.standard.set(fack, forKey: Keys.fack) } }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
@@ -86,6 +124,10 @@ public final class CalcSettings {
         if let data = d.data(forKey: Keys.salaryByMember),
            let saved = try? JSONDecoder().decode([String: Int].self, from: data) {
             salaryByMember = saved
+        }
+        if let data = d.data(forKey: Keys.fullTimeSalaryByMember),
+           let saved = try? JSONDecoder().decode([String: Int].self, from: data) {
+            fullTimeSalaryByMember = saved
         }
         kyrka  = d.bool(forKey: Keys.kyrka)
         fack   = d.bool(forKey: Keys.fack)
