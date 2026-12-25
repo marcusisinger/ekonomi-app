@@ -101,6 +101,11 @@ public struct EconomyValues: Equatable, Sendable {
     /// Monthly expenses total, from the Budget tab (negative by convention,
     /// matching `Balance.expenses`).
     public var budgetExpenses: Int?
+    /// Person names that have an income row in the current household's
+    /// budget (decoupled snapshots). Lets the Lön tab offer "Update
+    /// salary in budget" instead of "Add income" when the selected
+    /// member already has a row, without making salary a live link.
+    public var incomePersonNames: [String] = []
 
     /// A monthly income snapshot added from the Lön tab. Deliberately a plain
     /// value (not a link): the Budget tab turns each snapshot into a manual

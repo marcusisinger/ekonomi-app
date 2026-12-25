@@ -484,6 +484,20 @@ public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
     return updated
 }
 
+/// Names of people with an income row in `categories` (decoupled snapshot
+/// rows only: income categories with no live `source`). Published so the
+/// Lön tab can tell "already added" from "new" and offer an update
+/// instead of an add. Deduped, in first-seen order.
+public func incomePersonNames(in categories: [Category]) -> [String] {
+    var names: [String] = []
+    for category in categories where category.categoryType == .income && category.source == nil {
+        for subcategory in category.subcategories where !subcategory.name.isEmpty {
+            if !names.contains(subcategory.name) { names.append(subcategory.name) }
+        }
+    }
+    return names
+}
+
 /// Rewrites snapshot rows saved before the type/person split: a row whose
 /// single subcategory is named exactly like the category title (the old
 /// snapshot signature, e.g. title "Nettolön — Marcus" with a subcategory

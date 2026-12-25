@@ -9,7 +9,16 @@ struct SalaryInput2 : View {
     let settings: CalcSettings
     var skattekolumner: SkattekolumnRow?
     @State private var justAddedIncome = false
+    @State private var justAddedWasUpdate = false
+    @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    /// The selected member already has an income row in the budget, so
+    /// tapping the button updates that row instead of adding a new one.
+    /// Salary stays a frozen snapshot either way — no live link.
+    private var alreadyInBudget: Bool {
+        guard let selectedMember else { return false }
+        return economy.values.incomePersonNames.contains(selectedMember.name)
+    }
     /// The member comes from the shared top-bar pick (HouseholdStore).
     private var selectedMember: HouseholdMember? { householdStore.selectedMember }
     
@@ -152,20 +161,28 @@ struct SalaryInput2 : View {
             // Add this salary as a decoupled household income in Budget:
             // the amount is snapshotted, so the ruler can move freely and
             // another income (e.g. a second earner) can be added next.
+            // Re-tapping for a member who already has a row updates that
+            // row in place (mergingSnapshot matches by person name).
             Button {
                 guard skattekolumner != nil, memberSalary > 0 else { return }
                 let title = selectedMember.map {
                     EconomyLocale.isSwedish ? "Lön — \($0.name)" : "Salary — \($0.name)"
                 } ?? (EconomyLocale.isSwedish ? "Lön" : "Salary")
+                justAddedWasUpdate = alreadyInBudget
                 EconomyStore.shared.enqueueIncomeSnapshot(
                     .init(amount: roundedSalary - skatt, title: title))
                 justAddedIncome = true
                 Task { try? await Task.sleep(nanoseconds: 1_200_000_000); justAddedIncome = false }
             } label: {
                 Label(justAddedIncome
-                        ? (EconomyLocale.isSwedish ? "Tillagd i budget" : "Added to budget")
-                        : (EconomyLocale.isSwedish ? "Lägg till inkomst i budget" : "Add income to budget"),
-                      systemImage: justAddedIncome ? "checkmark.circle.fill" : "plus.circle")
+                        ? (justAddedWasUpdate
+                            ? (EconomyLocale.isSwedish ? "Uppdaterad i budget" : "Updated in budget")
+                            : (EconomyLocale.isSwedish ? "Tillagd i budget" : "Added to budget"))
+                        : (alreadyInBudget
+                            ? (EconomyLocale.isSwedish ? "Uppdatera lön i budget" : "Update salary in budget")
+                            : (EconomyLocale.isSwedish ? "Lägg till inkomst i budget" : "Add income to budget")),
+                      systemImage: justAddedIncome ? "checkmark.circle.fill"
+                                                   : (alreadyInBudget ? "pencil.circle" : "plus.circle"))
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 8)
             }

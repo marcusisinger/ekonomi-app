@@ -163,6 +163,26 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(categories[0].subcategories.first?.value, 33_000)
     }
 
+    func testIncomePersonNamesOnlySnapshotIncomeRows() {
+        let categories = [
+            Category(title: "Lön", subcategories: [
+                Subcategory(name: "Marcus", value: 32_000),
+                Subcategory(name: "Eléni", value: 28_000),
+                Subcategory(name: "", value: 0),
+            ], categoryType: .income),
+            // Live-linked income row: not a snapshot, excluded.
+            Category(title: "Föräldralön", subcategories: [
+                Subcategory(name: "Marcus", value: 22_000, source: .parentalLeave)
+            ], categoryType: .income, source: .parentalLeave),
+            // Expense row: excluded even with a person-like name.
+            Category(title: "Hem", subcategories: [Subcategory(name: "Marcus", value: 6_000)]),
+            // Duplicate person in a second income category: deduped.
+            Category(title: "Bidrag", subcategories: [Subcategory(name: "Marcus", value: 500)], categoryType: .income),
+        ]
+        XCTAssertEqual(incomePersonNames(in: categories), ["Marcus", "Eléni"])
+        XCTAssertEqual(incomePersonNames(in: []), [])
+    }
+
     func testNormalizingSnapshotRowsMergesOldPerPersonRows() {
         let old = [
             Category(title: "Nettolön — Marcus", subcategories: [Subcategory(name: "Nettolön — Marcus", value: 32_000)], categoryType: .income),

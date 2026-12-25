@@ -114,6 +114,7 @@ public enum BudgetTotals {
             $0.budgetBalance = balance.absolute
             $0.budgetIncome = balance.income
             $0.budgetExpenses = balance.expenses
+            $0.incomePersonNames = incomePersonNames(in: normalized)
         }
     }
 }
