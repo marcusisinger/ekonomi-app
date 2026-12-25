@@ -59,7 +59,6 @@ struct SalaryInput2 : View {
             if fullTimeSalary != nil {
                 fullTimeSummary
                 degreeChips
-                degreeCaption
             } else if showingFullTimeEditor {
                 fullTimeEditor
             } else {
@@ -110,16 +109,6 @@ struct SalaryInput2 : View {
         } else {
             Button("\(pct) %") { setSalaryFromDegree(pct) }
                 .buttonStyle(.bordered)
-        }
-    }
-
-    @ViewBuilder
-    private var degreeCaption: some View {
-        if let degree = employmentDegree {
-            Text(EconomyLocale.isSwedish
-                 ? "≈ \(degree) % av heltidslönen"
-                 : "≈ \(degree) % of full-time salary")
-                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
