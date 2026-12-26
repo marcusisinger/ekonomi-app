@@ -138,10 +138,10 @@ struct BalanceRow: View {
     @ScaledMetric var imageWidth: CGFloat = 40
     let balance: Balance
     /// Sign only: red means a deficit (expenses exceed income). Any
-    /// positive balance is green — a low leftover share is still a surplus,
+    /// positive balance is blue — a low leftover share is still a surplus,
     /// not a warning.
     var meterColor: Color {
-        balance.absolute < 0 ? .red : .green
+        balance.absolute < 0 ? .red : .blue
     }
     var textColor: Color {
         if balance.absolute < 0 {
@@ -184,8 +184,8 @@ struct BalanceRow: View {
 }
 
 // MARK: - Balance meter: two segments over the income total.
-// Blue = savings, surplusColor (green/red) = leftover after savings,
-// grey track = the rest (expenses). With no savings the blue segment
+// Green = savings, surplusColor (blue/red) = leftover after savings,
+// grey track = the rest (expenses). With no savings the green segment
 // is zero-width and the bar looks like the old single-segment one.
 struct BalanceMeter: View {
     let balance: Balance
@@ -207,7 +207,7 @@ struct BalanceMeter: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.gray.opacity(0.2))
                 if savingsFraction > 0 {
-                    Rectangle().fill(.blue)
+                    Rectangle().fill(.green)
                         .frame(width: geo.size.width * savingsFraction)
                 }
                 if surplusFraction > 0 {
