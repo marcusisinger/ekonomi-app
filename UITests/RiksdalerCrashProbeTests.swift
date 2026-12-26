@@ -47,7 +47,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     /// a waitForExistence on a type that never appears burns the whole
     /// timeout and the menu can close in between.
     @discardableResult
-    private func tapMenuItem(_ name: String, timeout: TimeInterval = 5) -> Bool {
+    private func tapMenuItem(_ name: String, timeout: TimeInterval = 6) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
@@ -67,17 +67,18 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     @discardableResult
     private func tapAddMenuItem(_ name: String) -> Bool {
         let menu = app.buttons["budget-add-menu"]
-        for _ in 0..<3 {
+        for _ in 0..<4 {
             if !menu.exists {
                 for _ in 0..<3 {
                     (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeDown()
                     Thread.sleep(forTimeInterval: 0.3)
                 }
             }
-            guard menu.waitForExistence(timeout: 5) else { continue }
+            guard menu.waitForExistence(timeout: 6) else { continue }
             menu.tap()
-            Thread.sleep(forTimeInterval: 0.5)
-            if tapMenuItem(name, timeout: 3) { return true }
+            // Toolbar menus (iOS 26 glass) animate in slowly on first open.
+            Thread.sleep(forTimeInterval: 0.8)
+            if tapMenuItem(name, timeout: 6) { return true }
         }
         return false
     }
