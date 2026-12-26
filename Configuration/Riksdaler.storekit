@@ -20,12 +20,12 @@
       "internalID" : "4EE7C7CB",
       "localizations" : [
         {
-          "description" : "Lås upp alla Pro-funktioner en gång, för alltid.",
+          "description" : "Lås upp alla Pro-funktioner en gång, för alltid: obegränsat med hushåll och medlemmar, länkade budgetrader, ränta per år och flera lån, samt planeringskalender och månadssammanställning i föräldrapenningen.",
           "displayName" : "Riksdaler Pro",
           "locale" : "sv"
         },
         {
-          "description" : "Unlock all Pro features with a one-time purchase.",
+          "description" : "Unlock all Pro features with a one-time purchase, forever: unlimited households and members, linked budget rows, per-year interest and multiple loans, and a planning calendar with monthly breakdown for parental leave.",
           "displayName" : "Riksdaler Pro",
           "locale" : "en_US"
         }
