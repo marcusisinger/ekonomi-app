@@ -35,4 +35,16 @@ enum BudgetData {
             .filter { $0.categoryType == categoryType }
             .reduce(0) { $0 + $1.sum }
     }
+
+    /// Monthly expense total excluding loan-linked rows (negative by
+    /// convention, matching `Category.sum`). The future simulation
+    /// inflates these with inflation and takes loan payments from the
+    /// loan schedule instead, so loans are never double-counted.
+    static func expensesExcludingLoans(of categories: [Category]) -> Int {
+        categories
+            .filter { $0.categoryType == .expense }
+            .flatMap(\.subcategories)
+            .filter { !$0.isPaused && $0.source != .loan }
+            .reduce(0) { $0 - $1.value }
+    }
 }

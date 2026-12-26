@@ -52,6 +52,20 @@ public struct EconomyValues: Equatable, Sendable {
     public var loanPaymentMonthly: Double?
     /// Per-loan monthly payments, from Skuldfri.
     public var loanPayments: [LoanPayment] = []
+    /// One year's loan payments across all loans: the monthly payment
+    /// and the end-of-year remaining debt. Published by Skuldfri from
+    /// the aggregated payback schedule, keyed by offset from the current
+    /// year (0 = this year); consumed by the Hem future simulation.
+    public struct LoanYear: Equatable, Sendable {
+        public var monthlyPayment: Double
+        public var owed: Int
+        public init(monthlyPayment: Double, owed: Int) {
+            self.monthlyPayment = monthlyPayment
+            self.owed = owed
+        }
+    }
+    /// Yearly loan schedule by offset from the current year.
+    public var loanSchedule: [Int: LoanYear] = [:]
     /// Remaining debt across all loans.
     public var remainingDebt: Int?
     /// Parental benefit per month, when computed in F-kassan.
@@ -101,6 +115,11 @@ public struct EconomyValues: Equatable, Sendable {
     /// Monthly expenses total, from the Budget tab (negative by convention,
     /// matching `Balance.expenses`).
     public var budgetExpenses: Int?
+    /// Monthly expenses excluding loan-linked rows (negative by
+    /// convention). The simulation inflates these with inflation and
+    /// adds loan payments from `loanSchedule` instead, so loans are
+    /// never double-counted or wrongly inflated.
+    public var budgetExpensesExcludingLoans: Int?
     /// Person names that have an income row in the current household's
     /// budget (decoupled snapshots). Lets the Lön tab offer "Update
     /// salary in budget" instead of "Add income" when the selected
@@ -128,7 +147,9 @@ public struct EconomyValues: Equatable, Sendable {
         loanPayments: [LoanPayment] = [],
         parentalLeaveByPerson: [PersonBenefit] = [],
         budgetIncome: Int? = nil,
-        budgetExpenses: Int? = nil
+        budgetExpenses: Int? = nil,
+        budgetExpensesExcludingLoans: Int? = nil,
+        loanSchedule: [Int: LoanYear] = [:]
     ) {
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
@@ -138,6 +159,8 @@ public struct EconomyValues: Equatable, Sendable {
         self.budgetBalance = budgetBalance
         self.budgetIncome = budgetIncome
         self.budgetExpenses = budgetExpenses
+        self.budgetExpensesExcludingLoans = budgetExpensesExcludingLoans
+        self.loanSchedule = loanSchedule
     }
 }
 

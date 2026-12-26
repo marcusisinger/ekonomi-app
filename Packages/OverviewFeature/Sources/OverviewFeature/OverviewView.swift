@@ -9,6 +9,7 @@ import BudgetFeature
 public struct OverviewView: View {
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @State private var simulationSettings = SimulationSettings()
 
     private var swedish: Bool { EconomyLocale.isSwedish }
     private var values: EconomyValues { economy.values }
@@ -71,6 +72,13 @@ public struct OverviewView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                }
+
+                Section {
+                    FutureSimulationCard(values: values, settings: simulationSettings)
+                } header: {
+                    Text(swedish ? "Framtidsprognos" : "Future outlook")
+                        .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
                 }
 
                 if let suggestion = surplusSuggestion(balance: values.budgetBalance,

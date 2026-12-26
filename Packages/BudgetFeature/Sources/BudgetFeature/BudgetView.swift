@@ -82,6 +82,7 @@ public struct BudgetView: View {
             $0.budgetBalance = balance.absolute
             $0.budgetIncome = balance.income
             $0.budgetExpenses = balance.expenses
+            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: categoryData.categories)
             $0.incomePersonNames = incomePersonNames(in: categoryData.categories)
         }
     }
