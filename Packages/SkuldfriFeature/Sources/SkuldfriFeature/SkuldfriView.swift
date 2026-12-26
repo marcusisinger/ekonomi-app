@@ -38,28 +38,43 @@ public struct SkuldfriView: View {
 
     /// Publishes the current monthly payment and remaining debt to the shared store.
     private func publishLoanTotals() {
-        let cost = loanData.getCost()
-        let payment = cost.getMonthlyTotal(0)
-        let payments = loanData.loans.compactMap { Loan.loanPayment(for: $0) }
-        // Interest tax deduction (ränteavdrag): 30% of the interest
-        // paid each year on deductible loans only, so a second Cost is
-        // built from those loans alone.
-        let deductibleCost = Cost(bills: loanData.loans
-            .filter(\.deductible)
-            .flatMap(\.paybackSchedule))
-        EconomyStore.shared.update {
-            $0.loanPaymentMonthly = payment > 0 ? payment : nil
-            $0.loanPayments = payments
-            $0.remainingDebt = cost.remainingDebt()
-            $0.loanSchedule = Dictionary(uniqueKeysWithValues: cost.totalBills().map {
-                ($0.year, EconomyValues.LoanYear(
-                    monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
-                    owed: Int($0.owed.rounded())))
-            })
-            $0.interestRebateByYear = Dictionary(uniqueKeysWithValues: deductibleCost.totalBills().map {
-                ($0.year, Int(($0.monthlyInterest * 12 * 0.3).rounded()))
-            })
-        }
+        publishLoanTotals(loans: loanData.loans)
+    }
+}
+
+/// Loads the household's loans from disk and publishes their totals
+/// (payment, remaining debt, schedule, interest rebate) to the shared
+/// store. Called by the Lån tab on load/change and by the app at
+/// launch, so Hem shows loan data without the Lån tab being visited
+/// first.
+public func publishLoanTotals(householdID: UUID?) {
+    let loanData = LoanData()
+    loanData.load(householdID: householdID)
+    publishLoanTotals(loans: loanData.loans)
+}
+
+private func publishLoanTotals(loans: [Loan]) {
+    let cost = Cost(bills: loans.flatMap(\.paybackSchedule))
+    let payment = cost.getMonthlyTotal(0)
+    let payments = loans.compactMap { Loan.loanPayment(for: $0) }
+    // Interest tax deduction (ränteavdrag): 30% of the interest
+    // paid each year on deductible loans only, so a second Cost is
+    // built from those loans alone.
+    let deductibleCost = Cost(bills: loans
+        .filter(\.deductible)
+        .flatMap(\.paybackSchedule))
+    EconomyStore.shared.update {
+        $0.loanPaymentMonthly = payment > 0 ? payment : nil
+        $0.loanPayments = payments
+        $0.remainingDebt = cost.remainingDebt()
+        $0.loanSchedule = Dictionary(uniqueKeysWithValues: cost.totalBills().map {
+            ($0.year, EconomyValues.LoanYear(
+                monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
+                owed: Int($0.owed.rounded())))
+        })
+        $0.interestRebateByYear = Dictionary(uniqueKeysWithValues: deductibleCost.totalBills().map {
+            ($0.year, Int(($0.monthlyInterest * 12 * 0.3).rounded()))
+        })
     }
 }
 #endif

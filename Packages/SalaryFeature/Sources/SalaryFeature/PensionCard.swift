@@ -89,24 +89,7 @@ struct PensionCard: View {
         // for the Hem savings card whenever this member's estimate
         // changes. Private pension is excluded — it comes from
         // Budget → Sparande.
-        .task(id: estimate) { publishAccrual() }
-    }
-
-    private func publishAccrual() {
-        var total = 0.0
-        for member in householdStore.household.members {
-            let memberSalary = settings.salary(forMemberID: member.id)
-            guard memberSalary > 0 else { continue }
-            let est = estimatePension(PensionEstimateInput(
-                grossMonthlySalary: Double(memberSalary),
-                inkomstbasbelopp: PensionEstimateInput.inkomstbasbelopp(forYear: year),
-                companyPension: settings.pensionPreset(forMemberID: member.id)
-            ))
-            total += est.publicPensionMonthly + est.companyPensionMonthly
-        }
-        EconomyStore.shared.update {
-            $0.pensionAccrualMonthly = total > 0 ? Int(total.rounded()) : nil
-        }
+        .task(id: estimate) { publishPensionAccrual(settings: settings, year: year) }
     }
 
     private func row(_ label: String, _ value: String) -> some View {
@@ -195,6 +178,27 @@ struct PensionCard: View {
 
     private func kr(_ value: Int) -> String {
         Self.krFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
+}
+
+/// Publishes the household-wide pension accrual (all members with a
+/// salary) to the shared store for the Hem savings card. Private
+/// pension is excluded — it comes from Budget → Sparande. Called by
+/// PensionCard when an estimate changes and by the app at launch.
+public func publishPensionAccrual(settings: CalcSettings, year: Int) {
+    var total = 0.0
+    for member in HouseholdStore.shared.household.members {
+        let memberSalary = settings.salary(forMemberID: member.id)
+        guard memberSalary > 0 else { continue }
+        let est = estimatePension(PensionEstimateInput(
+            grossMonthlySalary: Double(memberSalary),
+            inkomstbasbelopp: PensionEstimateInput.inkomstbasbelopp(forYear: year),
+            companyPension: settings.pensionPreset(forMemberID: member.id)
+        ))
+        total += est.publicPensionMonthly + est.companyPensionMonthly
+    }
+    EconomyStore.shared.update {
+        $0.pensionAccrualMonthly = total > 0 ? Int(total.rounded()) : nil
     }
 }
 #endif
