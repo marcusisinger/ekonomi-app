@@ -191,7 +191,9 @@ final class RiksdalerCrashProbeTests: XCTestCase {
             alive("linkLoan intoExisting=\(intoExisting)")
         }
         linkLoan(intoExisting: false)
+        goBack() // linking may leave the new category's detail open, hiding the + menu
         linkLoan(intoExisting: true)
+        goBack()
         snap("probe-04-linked-loans")
 
         // 4. New category with ZERO subcategories.
