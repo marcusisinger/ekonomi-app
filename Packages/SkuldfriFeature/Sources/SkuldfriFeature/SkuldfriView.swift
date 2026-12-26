@@ -41,6 +41,12 @@ public struct SkuldfriView: View {
         let cost = loanData.getCost()
         let payment = cost.getMonthlyTotal(0)
         let payments = loanData.loans.compactMap { Loan.loanPayment(for: $0) }
+        // Interest tax deduction (ränteavdrag): 30% of the interest
+        // paid each year on deductible loans only, so a second Cost is
+        // built from those loans alone.
+        let deductibleCost = Cost(bills: loanData.loans
+            .filter(\.deductible)
+            .flatMap(\.paybackSchedule))
         EconomyStore.shared.update {
             $0.loanPaymentMonthly = payment > 0 ? payment : nil
             $0.loanPayments = payments
@@ -49,6 +55,9 @@ public struct SkuldfriView: View {
                 ($0.year, EconomyValues.LoanYear(
                     monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
                     owed: Int($0.owed.rounded())))
+            })
+            $0.interestRebateByYear = Dictionary(uniqueKeysWithValues: deductibleCost.totalBills().map {
+                ($0.year, Int(($0.monthlyInterest * 12 * 0.3).rounded()))
             })
         }
     }

@@ -85,6 +85,28 @@ struct PensionCard: View {
             .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
         .padding(.horizontal)
         .padding(.bottom, 12)
+        // Publish the household-wide pension accrual (all members)
+        // for the Hem savings card whenever this member's estimate
+        // changes. Private pension is excluded — it comes from
+        // Budget → Sparande.
+        .task(id: estimate) { publishAccrual() }
+    }
+
+    private func publishAccrual() {
+        var total = 0.0
+        for member in householdStore.household.members {
+            let memberSalary = settings.salary(forMemberID: member.id)
+            guard memberSalary > 0 else { continue }
+            let est = estimatePension(PensionEstimateInput(
+                grossMonthlySalary: Double(memberSalary),
+                inkomstbasbelopp: PensionEstimateInput.inkomstbasbelopp(forYear: year),
+                companyPension: settings.pensionPreset(forMemberID: member.id)
+            ))
+            total += est.publicPensionMonthly + est.companyPensionMonthly
+        }
+        EconomyStore.shared.update {
+            $0.pensionAccrualMonthly = total > 0 ? Int(total.rounded()) : nil
+        }
     }
 
     private func row(_ label: String, _ value: String) -> some View {
