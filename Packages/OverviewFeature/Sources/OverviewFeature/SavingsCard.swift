@@ -41,7 +41,8 @@ public struct SavingsCard: View {
         if let pension = values.pensionAccrualMonthly {
             result.append((swedish ? "Pensionsavsättning" : "Pension accrual", pension, true))
         }
-        if let savings = values.budgetSavings, savings > 0 {
+        if values.budgetSavings > 0 {
+            let savings = values.budgetSavings
             result.append((swedish ? "Sparande i Budget" : "Savings in Budget", savings, false))
         }
         return result
