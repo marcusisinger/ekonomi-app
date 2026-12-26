@@ -33,6 +33,9 @@ public struct IncomeView: View {
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
             .navSubtitle(householdSubtitle)
+            .safeAreaInset(edge: .bottom) {
+                lastFetchedCaption
+            }
             // Always the large title, in both segments. Switching the
             // display mode between inline and large when toggling the
             // income type made the title and member picker jump.
@@ -46,6 +49,29 @@ public struct IncomeView: View {
                 }
             }
         }
+    }
+
+    /// When the data feeding the current income type was last fetched.
+    /// Salary uses Skatteverket tax tables; parental leave uses SCB's
+    /// base amount (PBB). Same wording/format as Settings.
+    private var lastFetchedCaption: some View {
+        let id = mode == "parental" ? ApiStatus.scb : ApiStatus.skatteverket
+        return HStack(spacing: 6) {
+            Image(systemName: "clock.arrow.circlepath")
+            Text(lastFetchedText(id))
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private func lastFetchedText(_ id: String) -> String {
+        if let last = ApiStatus.lastSuccess(id) {
+            return (isSwedish ? "Senast hämtad " : "Last fetched ") + last.formatted(.relative(presentation: .named))
+        }
+        return isSwedish ? "Aldrig hämtad" : "Never fetched"
     }
 
     /// Household name for the nav-bar subtitle (households are switched and
