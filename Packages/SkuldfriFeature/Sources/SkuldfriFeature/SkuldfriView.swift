@@ -21,7 +21,7 @@ public struct SkuldfriView: View {
             .onChange(of: householdStore.selectedHouseholdID) { loadLoans() }
             .onChange(of: loanData.loans) {
                 loanData.save()
-                publishLoanTotals()
+                publishCurrentLoanTotals()
             }
     }
 
@@ -33,11 +33,11 @@ public struct SkuldfriView: View {
             loanData.save()
         }
         #endif
-        publishLoanTotals()
+        publishCurrentLoanTotals()
     }
 
     /// Publishes the current monthly payment and remaining debt to the shared store.
-    private func publishLoanTotals() {
+    private func publishCurrentLoanTotals() {
         publishLoanTotals(loans: loanData.loans)
     }
 }
