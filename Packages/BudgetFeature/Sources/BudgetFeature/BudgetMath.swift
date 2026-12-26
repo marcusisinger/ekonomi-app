@@ -6,6 +6,7 @@ import EconomyKit
 public enum CategoryType: String, CaseIterable, Codable, Identifiable, Sendable {
     case income = "Inkomst"
     case expense = "Utgift"
+    case savings = "Sparande"
 
     public var id: String { rawValue }
     /// Display name as shown in the original app ("Inkomst" / "Utgift").
@@ -15,6 +16,7 @@ public enum CategoryType: String, CaseIterable, Codable, Identifiable, Sendable 
         switch self {
         case .income: return EconomyLocale.isSwedish ? "Inkomst" : "Income"
         case .expense: return EconomyLocale.isSwedish ? "Utgift" : "Expense"
+        case .savings: return EconomyLocale.isSwedish ? "Sparande" : "Savings"
         }
     }
 }
@@ -116,7 +118,8 @@ public struct Category: Hashable, Codable, Sendable, Identifiable {
         switch categoryType {
         case .expense:
             return counted.reduce(0) { $0 - $1.value }
-        case .income:
+        case .income, .savings:
+            // Savings are positive like income: money set aside, not spent.
             return counted.reduce(0) { $0 + $1.value }
         }
     }
@@ -556,12 +559,21 @@ public struct Balance: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public let income: Int
     public let expenses: Int   // negative by convention
+    /// Monthly savings total (positive). Deliberately NOT part of
+    /// `absolute`: moving money to savings is a transfer, not spending,
+    /// so the headline balance is net 0 with respect to savings.
+    public let savings: Int
 
-    public init(id: UUID = UUID(), income: Int, expenses: Int) {
+    public init(id: UUID = UUID(), income: Int, expenses: Int, savings: Int = 0) {
         self.id = id
         self.income = income
         self.expenses = expenses
+        self.savings = savings
     }
+
+    /// Leftover after also setting aside savings — the amount actually
+    /// left to spend, as opposed to the net-0 headline `absolute`.
+    public var afterSavings: Int { absolute - savings }
 
     public var absolute: Int { income + expenses }
 

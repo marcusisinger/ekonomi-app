@@ -170,6 +170,11 @@ struct BalanceRow: View {
                         total: max(1, Double(balance.income))).padding(.vertical, 3)
                     .progressViewStyle(.linear)
                     .tint(meterColor)
+                    if balance.savings > 0 {
+                        Text("\(EconomyLocale.isSwedish ? "Sparande" : "Savings"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "efter sparande" : "after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } icon: {
                 Image(systemName: "scalemass.fill")

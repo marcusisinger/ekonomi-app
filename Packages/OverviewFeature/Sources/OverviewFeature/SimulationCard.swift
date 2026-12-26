@@ -48,7 +48,8 @@ public struct FutureSimulationCard: View {
             monthlyIncome: income,
             monthlyExpensesExcludingLoans: -expenses, // stored negative by convention
             loanSchedule: values.loanSchedule,
-            assumptions: settings.assumptions)
+            assumptions: settings.assumptions,
+            monthlySavings: values.budgetSavings)
     }
 
     public var body: some View {
@@ -160,7 +161,8 @@ struct SimulationSettingsSheet: View {
             monthlyIncome: values.budgetIncome ?? 0,
             monthlyExpensesExcludingLoans: -(values.budgetExpensesExcludingLoans ?? 0),
             loanSchedule: values.loanSchedule,
-            assumptions: settings.assumptions)
+            assumptions: settings.assumptions,
+            monthlySavings: values.budgetSavings)
     }
 
     var body: some View {

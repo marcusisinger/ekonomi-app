@@ -36,9 +36,17 @@ public struct SimulationYear: Equatable, Sendable, Identifiable {
     public var surplus: Int         // income - expenses - loan payment
     public var remainingDebt: Int   // end-of-year debt, from the schedule
     public var cumulativeSurplus: Int
+    /// Monthly private savings (positive magnitude), grown with
+    /// inflation. Tracked separately from `surplus`: saving is a
+    /// transfer, not spending, so it never reduces the surplus.
+    public var savings: Int
+    /// Sum of `savings` over all years up to and including this one,
+    /// in nominal kronor (not inflation-adjusted).
+    public var cumulativeSavings: Int
 
     public init(offset: Int, income: Int, expenses: Int, loanPayment: Double,
-                surplus: Int, remainingDebt: Int, cumulativeSurplus: Int) {
+                surplus: Int, remainingDebt: Int, cumulativeSurplus: Int,
+                savings: Int = 0, cumulativeSavings: Int = 0) {
         self.offset = offset
         self.income = income
         self.expenses = expenses
@@ -46,6 +54,8 @@ public struct SimulationYear: Equatable, Sendable, Identifiable {
         self.surplus = surplus
         self.remainingDebt = remainingDebt
         self.cumulativeSurplus = cumulativeSurplus
+        self.savings = savings
+        self.cumulativeSavings = cumulativeSavings
     }
 }
 
@@ -59,7 +69,8 @@ public enum FutureSimulation {
         monthlyIncome: Int,
         monthlyExpensesExcludingLoans: Int,
         loanSchedule: [Int: EconomyValues.LoanYear],
-        assumptions: SimulationAssumptions
+        assumptions: SimulationAssumptions,
+        monthlySavings: Int = 0
     ) -> [SimulationYear] {
         let a = assumptions.clamped()
         let incomeFactor = 1 + a.salaryGrowth / 100.0
@@ -67,16 +78,21 @@ public enum FutureSimulation {
         var years: [SimulationYear] = []
         var income = Double(max(monthlyIncome, 0))
         var expenses = Double(max(monthlyExpensesExcludingLoans, 0))
+        var savings = Double(max(monthlySavings, 0))
         var cumulative = 0
+        var cumulativeSavings = 0
         for offset in 0...a.horizonYears {
             if offset > 0 {
                 income *= incomeFactor
                 expenses *= expenseFactor
+                savings *= expenseFactor
             }
             let loan = loanSchedule[offset]
             let payment = loan?.monthlyPayment ?? 0
             let surplus = Int((income - expenses - payment).rounded())
             cumulative += surplus
+            let yearSavings = Int(savings.rounded())
+            cumulativeSavings += yearSavings * 12
             years.append(SimulationYear(
                 offset: offset,
                 income: Int(income.rounded()),
@@ -84,7 +100,9 @@ public enum FutureSimulation {
                 loanPayment: payment,
                 surplus: surplus,
                 remainingDebt: loan?.owed ?? 0,
-                cumulativeSurplus: cumulative))
+                cumulativeSurplus: cumulative,
+                savings: yearSavings,
+                cumulativeSavings: cumulativeSavings))
         }
         return years
     }

@@ -21,6 +21,37 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(category.sum, 29500)
     }
 
+    func testSavingsCategorySumsPositive() {
+        let category = Category(
+            title: "Sparande",
+            subcategories: [Subcategory(name: "Pension", value: 2000),
+                            Subcategory(name: "Buffer", value: 1500)],
+            categoryType: .savings)
+        XCTAssertEqual(category.sum, 3500)
+    }
+
+    func testSavingsDoNotChangeHeadlineBalance() {
+        // Net 0: saving is a transfer, not spending, so `absolute`
+        // ignores savings; `afterSavings` shows what is left to spend.
+        let categories: [Category] = [
+            Category(title: "Inkomst", subcategories: [Subcategory(name: "Lön", value: 30_000)], categoryType: .income),
+            Category(title: "Utgift", subcategories: [Subcategory(name: "Mat", value: 4_000)], categoryType: .expense),
+            Category(title: "Sparande", subcategories: [Subcategory(name: "Pension", value: 3_000)], categoryType: .savings)
+        ]
+        let balance = BudgetData.balance(of: categories)
+        XCTAssertEqual(balance.absolute, 26_000)
+        XCTAssertEqual(balance.savings, 3_000)
+        XCTAssertEqual(balance.afterSavings, 23_000)
+    }
+
+    func testExpensesExcludingLoansExcludesSavingsRows() {
+        let categories: [Category] = [
+            Category(title: "Utgift", subcategories: [Subcategory(name: "Mat", value: 4_000)], categoryType: .expense),
+            Category(title: "Sparande", subcategories: [Subcategory(name: "Pension", value: 3_000)], categoryType: .savings)
+        ]
+        XCTAssertEqual(BudgetData.expensesExcludingLoans(of: categories), -4_000)
+    }
+
     func testBalanceAbsoluteAndFraction() {
         let balance = Balance(income: 30000, expenses: -24000)
         XCTAssertEqual(balance.absolute, 6000)
@@ -82,7 +113,8 @@ final class BudgetMathTests: XCTestCase {
     func testCategoryTypeDisplayNames() {
         XCTAssertEqual(CategoryType.income.name, "Inkomst")
         XCTAssertEqual(CategoryType.expense.name, "Utgift")
-        XCTAssertEqual(CategoryType.allCases.count, 2)
+        XCTAssertEqual(CategoryType.savings.name, "Sparande")
+        XCTAssertEqual(CategoryType.allCases.count, 3)
     }
 
     func testPausedRowExcludedFromSumButKept() {

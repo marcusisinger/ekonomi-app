@@ -24,11 +24,14 @@ struct PensionCard: View {
     }
 
     private var estimate: PensionEstimate {
+        // Private pension is deliberately not fed in here: it is a
+        // household amount edited as a Sparande row in Budget, not a
+        // per-member stepper. The estimate covers the automatic
+        // pillars only.
         estimatePension(PensionEstimateInput(
             grossMonthlySalary: Double(salary),
             inkomstbasbelopp: PensionEstimateInput.inkomstbasbelopp(forYear: year),
-            companyPension: preset,
-            privatePensionMonthly: Double(settings.privatePensionMonthly(forMemberID: memberID))
+            companyPension: preset
         ))
     }
 
@@ -49,11 +52,6 @@ struct PensionCard: View {
             if preset != .none {
                 row(presetName(preset), kr(Int(est.companyPensionMonthly.rounded())))
             }
-            if est.privatePensionMonthly > 0 {
-                row(isSwedish ? "Egen pension" : "Private pension",
-                    kr(Int(est.privatePensionMonthly.rounded())))
-            }
-
             Divider()
 
             Picker(isSwedish ? "Arbetspension" : "Occupational pension", selection: presetKindBinding) {
@@ -69,7 +67,10 @@ struct PensionCard: View {
                 customRateField
             }
 
-            privatePensionRow
+            Text(isSwedish
+                 ? "Egen pension ingår inte här — lägg den under Budget → Sparande."
+                 : "Private pension isn't included here — add it under Budget → Savings.")
+                .font(.footnote).foregroundStyle(.secondary)
 
             Text(isSwedish
                  ? "Grov uppskattning vid dagens satser. ITP 2 visar bara ITPK (2 %) — den förmånsbestämda delen ingår inte. Allmän pension takas vid 7,5 × inkomstbasbeloppet."
@@ -149,25 +150,6 @@ struct PensionCard: View {
                     settings.setPensionPreset(.custom(rate: percent / 100), forMemberID: memberID)
                 }
             }
-        )
-    }
-
-    private var privatePensionRow: some View {
-        Stepper(value: privateBinding, in: 0...100_000, step: 100) {
-            HStack {
-                Text(isSwedish ? "Egen pension" : "Private pension")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(kr(settings.privatePensionMonthly(forMemberID: memberID))) \(isSwedish ? "kr/mån" : "kr/mo")")
-                    .font(.subheadline.weight(.semibold))
-            }
-        }
-    }
-
-    private var privateBinding: Binding<Int> {
-        Binding(
-            get: { settings.privatePensionMonthly(forMemberID: memberID) },
-            set: { settings.setPrivatePensionMonthly($0, forMemberID: memberID) }
         )
     }
 

@@ -93,6 +93,37 @@ final class FutureSimulationTests: XCTestCase {
         XCTAssertEqual(years[1].expenses, 4_900) // inflation clamped to -2%
     }
 
+    func testSavingsGrowWithInflationAndAccumulate() {
+        let years = FutureSimulation.project(
+            monthlyIncome: 40_000, monthlyExpensesExcludingLoans: 25_000,
+            loanSchedule: [:],
+            assumptions: SimulationAssumptions(salaryGrowth: 0, inflation: 10, horizonYears: 2),
+            monthlySavings: 1_000)
+        XCTAssertEqual(years[0].savings, 1_000)
+        XCTAssertEqual(years[1].savings, 1_100)
+        XCTAssertEqual(years[2].savings, 1_210)
+        // Annual amounts (12 months) accumulate in nominal kronor.
+        XCTAssertEqual(years[0].cumulativeSavings, 12_000)
+        XCTAssertEqual(years[2].cumulativeSavings, 12_000 + 13_200 + 14_520)
+    }
+
+    func testSavingsDoNotReduceSurplus() {
+        // Saving is a transfer, not spending: the surplus is the same
+        // with and without a savings input.
+        let withSavings = FutureSimulation.project(
+            monthlyIncome: 40_000, monthlyExpensesExcludingLoans: 25_000,
+            loanSchedule: [:],
+            assumptions: SimulationAssumptions(horizonYears: 1),
+            monthlySavings: 5_000)
+        let without = FutureSimulation.project(
+            monthlyIncome: 40_000, monthlyExpensesExcludingLoans: 25_000,
+            loanSchedule: [:],
+            assumptions: SimulationAssumptions(horizonYears: 1))
+        XCTAssertEqual(withSavings.map(\.surplus), without.map(\.surplus))
+        XCTAssertEqual(without[0].savings, 0)
+        XCTAssertEqual(without[0].cumulativeSavings, 0)
+    }
+
     func testNegativeInputsClampedToZero() {
         let years = FutureSimulation.project(
             monthlyIncome: -1_000, monthlyExpensesExcludingLoans: -500,
