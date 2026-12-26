@@ -27,9 +27,12 @@ analytics.
 2. Purpose and audience: Swedish households who want to see, in
    one place, what their net salary is, what parental-leave income
    looks like, what their monthly budget is, and how their loans
-   amortize. The app calculates net pay from the official Swedish
-   tax tables and shows a loan payback schedule, so users can
-   plan ahead instead of guessing.
+   amortize. It is a single combined planner (income, budget,
+   loans and parental-leave planning, with budget rows linkable to
+   a person or loan), not a single-purpose calculator. The app
+   calculates net pay from the official Swedish tax tables and
+   shows a loan payback schedule, so users can plan ahead instead
+   of guessing.
 
 3. Setup: no account or login is required. Launch the app, choose
    a language in onboarding, then go to the Inkomst tab, set a
