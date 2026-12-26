@@ -43,6 +43,10 @@ struct RootTabView: View {
                 // income, 28 800 kr expenses, all manual (no loan rows).
                 $0.budgetIncome = 43_000
                 $0.budgetExpensesExcludingLoans = -28_800
+                // Demo Sparande row (see BudgetView.addDemoRowsIfNeeded),
+                // so the Hem savings card is populated without visiting
+                // Budget first.
+                $0.budgetSavings = 3_500
                 // Same schedule Skuldfri publishes, so the Hem future
                 // simulation card is populated without visiting Lån first.
                 let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule))
@@ -50,6 +54,12 @@ struct RootTabView: View {
                     ($0.year, EconomyValues.LoanYear(
                         monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
                         owed: Int($0.owed.rounded())))
+                })
+                let deductibleDemoCost = Cost(bills: Loan.demoLoans
+                    .filter(\.deductible)
+                    .flatMap(\.paybackSchedule))
+                $0.interestRebateByYear = Dictionary(uniqueKeysWithValues: deductibleDemoCost.totalBills().map {
+                    ($0.year, Int(($0.monthlyInterest * 12 * 0.3).rounded()))
                 })
             }
             EconomyStore.shared.markDemoSeeded()
@@ -131,10 +141,15 @@ struct RootTabView: View {
             #if DEBUG
             if !EconomyStore.shared.demoSeeded {
                 BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
+                publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
             }
             #else
             BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
+            publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
             #endif
+            // Pension accrual feeds the Hem savings card; it depends
+            // only on persisted settings, so it is safe in demo mode too.
+            publishPensionAccrual(settings: CalcSettings.shared, year: CalcSettings.shared.år)
         }
         .onChange(of: economy.tabRequest) { _, tab in
             // A feature (e.g. the surplus banner) asked to switch tabs.
