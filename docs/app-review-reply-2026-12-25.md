@@ -20,9 +20,10 @@ locally on the device. There are no accounts, no login, no
 registration, no user-generated content, and no tracking or
 analytics.
 
-1. Recording: attached / to follow. It starts from launching the
-   app and walks through onboarding, income (net salary and
-   parental leave), budget, loans, and the Pro paywall.
+1. Recording: two clips attached. Clip 1 starts from launching
+   the app and walks through onboarding, income (net salary and
+   parental leave), budget, loans, and the Pro paywall. Clip 2
+   shows the sandbox purchase of Riksdaler Pro.
 
 2. Purpose and audience: Swedish households who want to see, in
    one place, what their net salary is, what parental-leave income
@@ -72,6 +73,15 @@ analytics.
    are no subscriptions and no consumables.
 
 ---
+
+## Recording script — clip 2: sandbox purchase (~30 seconds)
+
+1. Open Settings → Riksdaler Pro (paywall). The "days of trial
+   left" banner is expected on a device that has launched the
+   app; the "Buy once" button is still shown below it.
+2. Tap "Buy once" and complete the purchase with the App Store
+   sandbox account. Show the confirmation and the paywall
+   closing (Pro unlocked).
 
 ## Recording script (physical device, latest iOS, ~60–90 seconds)
 
