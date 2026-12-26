@@ -46,13 +46,17 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     /// accessibility hierarchy here. Poll instead of blocking per query:
     /// a waitForExistence on a type that never appears burns the whole
     /// timeout and the menu can close in between.
+    /// `names` tries Swedish first, then English: the simulator locale is
+    /// English, so Swedish-only lookups never match menu items.
     @discardableResult
-    private func tapMenuItem(_ name: String, timeout: TimeInterval = 6) -> Bool {
+    private func tapMenuItem(_ names: [String], timeout: TimeInterval = 6) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
-                          app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
-                if query.exists { query.tap(); return true }
+            for name in names {
+                for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
+                              app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
+                    if query.exists { query.tap(); return true }
+                }
             }
             Thread.sleep(forTimeInterval: 0.2)
         }
@@ -65,7 +69,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     /// view after navigation). Retries a few times: menu taps on the
     /// simulator are flaky right after navigation.
     @discardableResult
-    private func tapAddMenuItem(_ name: String) -> Bool {
+    private func tapAddMenuItem(_ names: [String]) -> Bool {
         let menu = app.buttons["budget-add-menu"]
         for _ in 0..<4 {
             if !menu.exists {
@@ -78,7 +82,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
             menu.tap()
             // Toolbar menus (iOS 26 glass) animate in slowly on first open.
             Thread.sleep(forTimeInterval: 0.8)
-            if tapMenuItem(name, timeout: 6) { return true }
+            if tapMenuItem(names, timeout: 6) { return true }
         }
         return false
     }
@@ -138,8 +142,9 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "budget-add-menu button missing")
         menu.tap()
         Thread.sleep(forTimeInterval: 1.0)
-        // Menu items surface as buttons, not menuItems, in this app.
-        let item = app.buttons["Ny kategori"].firstMatch
+        // Menu items surface as buttons, not menuItems, in this app;
+        // simulator locale is English, so accept either language.
+        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ny kategori' OR label CONTAINS[c] 'New category'")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 6), "Ny kategori menu item missing; hierarchy:\n\(app.debugDescription)")
     }
 
@@ -180,7 +185,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
 
         // 3. Link first loan as new category, then second loan into "Hem".
         func linkLoan(intoExisting: Bool) {
-            guard tapAddMenuItem("Lånebelopp") else {
+            guard tapAddMenuItem(["Lånebelopp", "Loan payment"]) else {
                 XCTFail("Lånebelopp menu item missing")
                 return
             }
@@ -204,7 +209,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
                 }
                 hemRow.tap()
             } else {
-                let newCat = app.buttons["Ny kategori"].firstMatch
+                let newCat = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ny kategori' OR label CONTAINS[c] 'New category'")).firstMatch
                 guard newCat.waitForExistence(timeout: 5) else {
                     XCTFail("Ny kategori placement button missing")
                     return
@@ -221,7 +226,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         snap("probe-04-linked-loans")
 
         // 4. New category with ZERO subcategories.
-        guard tapAddMenuItem("Ny kategori") else {
+        guard tapAddMenuItem(["Ny kategori", "New category"]) else {
             XCTFail("Ny kategori menu item missing")
             return
         }
