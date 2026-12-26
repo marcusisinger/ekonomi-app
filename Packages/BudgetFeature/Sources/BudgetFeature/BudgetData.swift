@@ -27,7 +27,16 @@ enum BudgetData {
 
     static func balance(of categories: [Category]) -> Balance {
         Balance(income: sum(of: categories, categoryType: .income),
-                expenses: sum(of: categories, categoryType: .expense))
+                expenses: sum(of: categories, categoryType: .expense),
+                savings: savings(of: categories))
+    }
+
+    /// Monthly savings total (positive), paused rows excluded. Savings
+    /// are a transfer, not spending, so this never enters `balance`
+    /// totals as an expense — it is published separately for the
+    /// simulation and the Hem savings view.
+    static func savings(of categories: [Category]) -> Int {
+        sum(of: categories, categoryType: .savings)
     }
 
     static func sum(of categories: [Category], categoryType: CategoryType) -> Int {

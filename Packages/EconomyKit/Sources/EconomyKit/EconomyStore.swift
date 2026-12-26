@@ -120,6 +120,11 @@ public struct EconomyValues: Equatable, Sendable {
     /// adds loan payments from `loanSchedule` instead, so loans are
     /// never double-counted or wrongly inflated.
     public var budgetExpensesExcludingLoans: Int?
+    /// Monthly savings total from the Budget tab's Sparande section
+    /// (positive). Net 0 with respect to `budgetBalance`: savings are
+    /// a transfer, not spending. The simulation grows this with
+    /// inflation and the Hem savings card projects it.
+    public var budgetSavings: Int = 0
     /// Person names that have an income row in the current household's
     /// budget (decoupled snapshots). Lets the Lön tab offer "Update
     /// salary in budget" instead of "Add income" when the selected
