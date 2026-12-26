@@ -111,4 +111,24 @@ final class HouseholdStoreTests: XCTestCase {
         store.removeMember(id: bertil.id)
         XCTAssertEqual(store.selectedMember?.id, anna.id)
     }
+
+    func testRemoveMemberClearsTheirParentalBenefit() {
+        let store = HouseholdStore(defaults: defaults)
+        let anna = store.addMember(named: "Anna")
+        let bertil = store.addMember(named: "Bertil")
+        EconomyStore.shared.update { values in
+            values.upsertParentalBenefit(id: anna.id, name: "Anna", monthly: 20_000)
+            values.upsertParentalBenefit(id: bertil.id, name: "Bertil", monthly: 18_500)
+        }
+
+        store.removeMember(id: bertil.id)
+
+        XCTAssertEqual(EconomyStore.shared.values.parentalLeaveMonthly, 20_000)
+        XCTAssertEqual(EconomyStore.shared.values.parentalLeaveByPerson.map(\.id), [anna.id])
+
+        // Removing the last member clears the aggregate entirely.
+        store.removeMember(id: anna.id)
+        XCTAssertNil(EconomyStore.shared.values.parentalLeaveMonthly)
+        XCTAssertTrue(EconomyStore.shared.values.parentalLeaveByPerson.isEmpty)
+    }
 }

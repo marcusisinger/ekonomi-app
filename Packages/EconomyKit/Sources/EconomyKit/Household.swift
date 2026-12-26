@@ -140,12 +140,19 @@ public final class HouseholdStore: ObservableObject {
     /// always has at least one to show.
     public func removeHousehold(id: UUID) {
         guard households.count > 1 else { return }
+        let removedMemberIDs = households.first { $0.id == id }?.members.map(\.id) ?? []
         households.removeAll { $0.id == id }
         if selectedHouseholdID == id {
             selectedHouseholdID = households.first?.id
         }
         save()
         validateMemberPick()
+        // Drop the removed household's members' parental-leave benefits.
+        if !removedMemberIDs.isEmpty {
+            EconomyStore.shared.update { values in
+                removedMemberIDs.forEach { values.removeParentalBenefit(id: $0) }
+            }
+        }
     }
 
     public func selectMember(id: UUID?) {
@@ -180,6 +187,9 @@ public final class HouseholdStore: ObservableObject {
     public func removeMember(id: UUID) {
         updateSelected { $0.members.removeAll { $0.id == id } }
         if selectedMemberID == id { validateMemberPick() }
+        // Drop the member's parental-leave benefit too, or it stays
+        // orphaned on the Home card after the member is gone.
+        EconomyStore.shared.update { $0.removeParentalBenefit(id: id) }
     }
 
     /// Applies a change to the selected household and persists it.
@@ -279,12 +289,19 @@ public final class HouseholdStore {
 
     public func removeHousehold(id: UUID) {
         guard households.count > 1 else { return }
+        let removedMemberIDs = households.first { $0.id == id }?.members.map(\.id) ?? []
         households.removeAll { $0.id == id }
         if selectedHouseholdID == id {
             selectedHouseholdID = households.first?.id
         }
         save()
         validateMemberPick()
+        // Drop the removed household's members' parental-leave benefits.
+        if !removedMemberIDs.isEmpty {
+            EconomyStore.shared.update { values in
+                removedMemberIDs.forEach { values.removeParentalBenefit(id: $0) }
+            }
+        }
     }
 
     public func selectMember(id: UUID?) {
@@ -319,6 +336,9 @@ public final class HouseholdStore {
     public func removeMember(id: UUID) {
         updateSelected { $0.members.removeAll { $0.id == id } }
         if selectedMemberID == id { validateMemberPick() }
+        // Drop the member's parental-leave benefit too, or it stays
+        // orphaned on the Home card after the member is gone.
+        EconomyStore.shared.update { $0.removeParentalBenefit(id: id) }
     }
 
     private func updateSelected(_ transform: (inout Household) -> Void) {
