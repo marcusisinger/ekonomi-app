@@ -49,6 +49,7 @@ public final class StoreManager: ObservableObject {
     public func loadProducts() async {
         isLoadingProducts = true
         defer { isLoadingProducts = false }
+        purchaseError = nil
         do {
             product = try await Product.products(for: [Self.productID]).first
             if product == nil {
@@ -67,6 +68,7 @@ public final class StoreManager: ObservableObject {
 
     @MainActor
     public func purchase() async {
+        purchaseError = nil
         guard let product else {
             purchaseError = "Product not loaded"
             return
@@ -94,6 +96,7 @@ public final class StoreManager: ObservableObject {
 
     @MainActor
     public func restore() async {
+        purchaseError = nil
         do {
             try await AppStore.sync()
             await refreshEntitlements()
