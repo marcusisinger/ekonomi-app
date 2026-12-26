@@ -130,6 +130,19 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         }
     }
 
+    /// Minimal probe: does the Budget + menu open at all, right after launch?
+    func testBudgetAddMenuOpens() throws {
+        tapTab("Budget")
+        Thread.sleep(forTimeInterval: 1.0)
+        let menu = app.buttons["budget-add-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "budget-add-menu button missing")
+        menu.tap()
+        Thread.sleep(forTimeInterval: 1.0)
+        // Menu items surface as buttons, not menuItems, in this app.
+        let item = app.buttons["Ny kategori"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 6), "Ny kategori menu item missing; hierarchy:\n\(app.debugDescription)")
+    }
+
     func testBudgetCrashProbe() {
         tapTab("Budget")
         Thread.sleep(forTimeInterval: 1.0)
