@@ -66,6 +66,16 @@ public struct EconomyValues: Equatable, Sendable {
     }
     /// Yearly loan schedule by offset from the current year.
     public var loanSchedule: [Int: LoanYear] = [:]
+    /// Estimated pension accrual per month, summed over all household
+    /// members: inkomstpension + premiepension + company pension.
+    /// Accrual only — not cash. Published by the Lön tab's pension
+    /// card; the Hem savings card shows it alongside real savings.
+    public var pensionAccrualMonthly: Int?
+    /// Interest tax deduction (ränteavdrag) per schedule offset:
+    /// 30% of the interest paid that year on loans marked deductible
+    /// only. Published by the Lån tab; the Hem savings card projects
+    /// it alongside amortization and pension accrual.
+    public var interestRebateByYear: [Int: Int] = [:]
     /// Remaining debt across all loans.
     public var remainingDebt: Int?
     /// Parental benefit per month, when computed in F-kassan.

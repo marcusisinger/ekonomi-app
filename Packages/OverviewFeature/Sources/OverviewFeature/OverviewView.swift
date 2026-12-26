@@ -74,6 +74,15 @@ public struct OverviewView: View {
                     }
                 }
 
+                if SavingsCard(values: values).hasData {
+                    Section {
+                        SavingsCard(values: values)
+                    } header: {
+                        Text(swedish ? "Sparande" : "Savings")
+                            .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
+                    }
+                }
+
                 Section {
                     FutureSimulationCard(values: values, settings: simulationSettings)
                 } header: {
