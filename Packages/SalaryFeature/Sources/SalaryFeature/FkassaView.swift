@@ -548,10 +548,15 @@ public struct FkassaView: View {
         planRevision += 1
         setPlannedDays("")
         // Reset only the selected person's benefit; other people's plans
-        // (and benefits) are untouched.
+        // (and benefits) are untouched. With no member selected there is no
+        // person to scope to, so clear every benefit — otherwise a benefit
+        // left behind by a deleted member could never be removed.
         EconomyStore.shared.update {
             if let member = self.selectedMember {
                 $0.removeParentalBenefit(id: member.id)
+            } else {
+                $0.parentalLeaveByPerson.removeAll()
+                $0.parentalLeaveMonthly = nil
             }
         }
     }
