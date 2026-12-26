@@ -298,6 +298,10 @@ struct SalaryInput2 : View {
             .disabled(skattekolumner == nil || memberSalary <= 0)
             .padding(.bottom, 12)
 
+            if memberSalary > 0 {
+                PensionCard(settings: settings, salary: roundedSalary, year: settings.år)
+            }
+
             // The calculation details (municipality, column, year,
             // church tax) now live in the tax summary above.
             Text(EconomyLocale.isSwedish

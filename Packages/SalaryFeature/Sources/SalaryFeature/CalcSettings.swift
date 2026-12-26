@@ -30,6 +30,9 @@ public final class CalcSettings {
         static let kolumn = "kolumn"
         static let year   = "year"
         static let yearUserSet = "yearUserSet"
+        static let pensionPresetByMember = "pensionPresetByMember"
+        static let pensionCustomRateByMember = "pensionCustomRateByMember"
+        static let privatePensionByMember = "privatePensionByMember"
     }
 
     /// True while `init()` restores persisted values, so restoring `år`
@@ -204,6 +207,79 @@ public final class CalcSettings {
             sgiFullTimeByMember[id.uuidString] = value
         }
     }
+    /// Per-member company-pension preset kind ("none", "itp1OrSafLo",
+    /// "itp2", "kapKL", "custom"), keyed by member UUID string.
+    /// The custom rate lives separately in `pensionCustomRateByMember`.
+    /// Defaults to `.none` when unset or when no member is picked.
+    public var pensionPresetByMember: [String: String] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(pensionPresetByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.pensionPresetByMember)
+            }
+        }
+    }
+
+    /// Custom company-pension rate (fraction, e.g. 0.045) per member,
+    /// used only when the preset kind is "custom".
+    public var pensionCustomRateByMember: [String: Double] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(pensionCustomRateByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.pensionCustomRateByMember)
+            }
+        }
+    }
+
+    /// Per-member manual private-pension (tilläggspension) saving,
+    /// kr/month, keyed by member UUID string. Defaults to 0.
+    public var privatePensionByMember: [String: Int] = [:] {
+        didSet {
+            if let data = try? JSONEncoder().encode(privatePensionByMember) {
+                UserDefaults.standard.set(data, forKey: Keys.privatePensionByMember)
+            }
+        }
+    }
+
+    /// Company-pension preset for a member (`.none` when unset).
+    public func pensionPreset(forMemberID id: UUID?) -> CompanyPensionPreset {
+        guard let id, let kind = pensionPresetByMember[id.uuidString] else { return .none }
+        switch kind {
+        case "itp1OrSafLo": return .itp1OrSafLo
+        case "itp2": return .itp2
+        case "kapKL": return .kapKL
+        case "custom":
+            return .custom(rate: pensionCustomRateByMember[id.uuidString] ?? 0)
+        default: return .none
+        }
+    }
+
+    /// Stores a company-pension preset for a member; a nil id stores
+    /// nothing (pension settings are per person, no shared default).
+    public func setPensionPreset(_ preset: CompanyPensionPreset, forMemberID id: UUID?) {
+        guard let id else { return }
+        switch preset {
+        case .none: pensionPresetByMember[id.uuidString] = "none"
+        case .itp1OrSafLo: pensionPresetByMember[id.uuidString] = "itp1OrSafLo"
+        case .itp2: pensionPresetByMember[id.uuidString] = "itp2"
+        case .kapKL: pensionPresetByMember[id.uuidString] = "kapKL"
+        case .custom(let rate):
+            pensionPresetByMember[id.uuidString] = "custom"
+            pensionCustomRateByMember[id.uuidString] = rate
+        }
+    }
+
+    /// Manual private-pension saving (kr/month) for a member; 0 when unset.
+    public func privatePensionMonthly(forMemberID id: UUID?) -> Int {
+        guard let id else { return 0 }
+        return privatePensionByMember[id.uuidString] ?? 0
+    }
+
+    /// Stores a private-pension amount for a member; a nil id stores
+    /// nothing.
+    public func setPrivatePensionMonthly(_ value: Int, forMemberID id: UUID?) {
+        guard let id else { return }
+        privatePensionByMember[id.uuidString] = max(value, 0)
+    }
+
     /// Hide the SGI full-time warning in FkassaView when part-time is enabled.
     ///
     /// The calculation is unchanged — only the explanatory warning text is hidden.
@@ -251,6 +327,18 @@ public final class CalcSettings {
         if let data = d.data(forKey: Keys.sgiFullTimeByMember),
            let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
             sgiFullTimeByMember = saved
+        }
+        if let data = d.data(forKey: Keys.pensionPresetByMember),
+           let saved = try? JSONDecoder().decode([String: String].self, from: data) {
+            pensionPresetByMember = saved
+        }
+        if let data = d.data(forKey: Keys.pensionCustomRateByMember),
+           let saved = try? JSONDecoder().decode([String: Double].self, from: data) {
+            pensionCustomRateByMember = saved
+        }
+        if let data = d.data(forKey: Keys.privatePensionByMember),
+           let saved = try? JSONDecoder().decode([String: Int].self, from: data) {
+            privatePensionByMember = saved
         }
         hideSgiWarning = d.bool(forKey: Keys.hideSgiWarning)
         kommun = d.string(forKey: Keys.kommun) ?? ""

@@ -64,6 +64,20 @@ public struct PensionEstimateInput: Equatable, Sendable {
     /// IBB for 2026 (Regeringen 2025-11-06, SFS 2025:1002). Fallback
     /// for callers that don't fetch the live value.
     public static let inkomstbasbelopp2026 = 83_400.0
+
+    /// Known inkomstbasbelopp values by year. SCB's Doris API carries
+    /// no IBB table (only prisbasbelopp, PR0101E — verified
+    /// 2026-12-26 by browsing PR/OE/AM/HE/AA), so these are hardcoded
+    /// and must be updated each autumn when the new value is set.
+    /// Unknown years fall back to the latest known value.
+    public static func inkomstbasbelopp(forYear year: Int) -> Double {
+        switch year {
+        case 2026: return 83_400
+        case 2025: return 80_600
+        case 2024: return 76_200
+        default: return inkomstbasbelopp2026
+        }
+    }
 }
 
 public struct PensionEstimate: Equatable, Sendable {

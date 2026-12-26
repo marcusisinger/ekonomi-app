@@ -25,6 +25,17 @@ final class PensionEstimateTests: XCTestCase {
         XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp2026, 83_400)
     }
 
+    func testInkomstbasbeloppLookup() {
+        XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp(forYear: 2026), 83_400)
+        XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp(forYear: 2025), 80_600)
+        XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp(forYear: 2024), 76_200)
+    }
+
+    func testInkomstbasbeloppUnknownYearFallsBackToLatest() {
+        XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp(forYear: 2027), 83_400)
+        XCTAssertEqual(PensionEstimateInput.inkomstbasbelopp(forYear: 2019), 83_400)
+    }
+
     // MARK: - Public pension
 
     func testPublicPensionBelowCap() {
