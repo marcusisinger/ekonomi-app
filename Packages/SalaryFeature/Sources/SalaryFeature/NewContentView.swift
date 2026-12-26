@@ -28,15 +28,21 @@ struct NewContentView: View {
     }
 
     var body: some View {
-        // Pinned under the top picker inset: the summary, amounts and
-        // ruler used to sit in the vertical middle, leaving a large
-        // empty gap between the picker and "Lund, tabell 34".
-        SalaryInput2(settings: settings, skattekolumner: skattekolumner)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, 12)
-            .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
-                await refetchKolumner()
-            }
+        // Scrollable: the summary, amounts, ruler and pension card
+        // overflow the screen on smaller devices. Without a ScrollView
+        // the stack was laid out with an unbounded width proposal, so
+        // long footnote texts stayed on one line and got clipped, and
+        // the bottom overflowed under the tab bar.
+        ScrollView {
+            SalaryInput2(settings: settings, skattekolumner: skattekolumner)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .padding(.top, 12)
+                .padding(.bottom, 16)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
+            await refetchKolumner()
+        }
     }
 
     private func refetchKolumner() async {
