@@ -181,20 +181,30 @@ final class RiksdalerCrashProbeTests: XCTestCase {
             }
             loanRow.tap()
             Thread.sleep(forTimeInterval: 0.8)
+            // Placement list rows are Buttons, not cells (rowContaining only
+            // searches cells and would silently tap the wrong thing).
             if intoExisting {
-                let hemRow = rowContaining("Hem")
-                if hemRow.waitForExistence(timeout: 4) { hemRow.tap() }
+                let hemRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
+                guard hemRow.waitForExistence(timeout: 5) else {
+                    XCTFail("Hem placement button missing")
+                    return
+                }
+                hemRow.tap()
             } else {
                 let newCat = app.buttons["Ny kategori"].firstMatch
-                if newCat.waitForExistence(timeout: 4) { newCat.tap() }
+                guard newCat.waitForExistence(timeout: 5) else {
+                    XCTFail("Ny kategori placement button missing")
+                    return
+                }
+                newCat.tap()
             }
+            // The picker is a sheet; wait for it to dismiss before continuing.
+            _ = app.buttons["budget-add-menu"].waitForExistence(timeout: 5)
             Thread.sleep(forTimeInterval: 0.8)
             alive("linkLoan intoExisting=\(intoExisting)")
         }
         linkLoan(intoExisting: false)
-        goBack() // linking may leave the new category's detail open, hiding the + menu
         linkLoan(intoExisting: true)
-        goBack()
         snap("probe-04-linked-loans")
 
         // 4. New category with ZERO subcategories.
