@@ -112,7 +112,7 @@ public struct FutureSimulationCard: View {
         var offsets = [0]
         if last.offset >= 5 { offsets.append(last.offset / 2) }
         offsets.append(last.offset)
-        return offsets.compactMap { years.first(where: { $0.offset == $0 }) }
+        return offsets.compactMap { offset in years.first(where: { $0.offset == offset }) }
     }
 
     private func milestoneRow(_ year: SimulationYear) -> some View {
