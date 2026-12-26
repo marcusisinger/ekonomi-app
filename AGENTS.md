@@ -39,6 +39,7 @@ All work happens on the Mac, not locally:
 - `-EkSkipOnboarding` — pre-marks onboarding as seen.
 - `-EkTab N` — preselect tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
 - `-EkShowPaywall` — present the Pro paywall on launch.
+- `-EkPro` — unlock Pro without a purchase (UI tests / screenshots).
 
 To force a mode that has no launch arg (e.g. `incomeMode=parental`),
 edit the app container plist while the app is terminated:

@@ -179,18 +179,18 @@ final class RiksdalerTourTests: XCTestCase {
     }
 
     /// Smoke test: all five tabs switch.
-    /// Opens the seeded Nettolön category and screenshots its Fördelning
+    /// Opens the seeded Lön category and screenshots its Fördelning
     /// donut + legend (rows are read-only linked rows, so amounts must
     /// show grouped, e.g. "39 002 kr").
     func testBudgetCategoryDetail() throws {
         tapTab("Budget", "Budget")
         sleep(1)
         // The category row shows the name as static text inside a cell.
-        let row = app.cells.containing(NSPredicate(format: "label CONTAINS %@", "Nettolön")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Nettolön row should exist")
+        let row = app.cells.containing(NSPredicate(format: "label CONTAINS %@", "Lön")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Lön row should exist")
         row.tap()
         sleep(1)
-        XCTAssertTrue(app.navigationBars["Nettolön"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.navigationBars["Lön"].waitForExistence(timeout: 5),
                       "category editor should open")
         snap("detail-top")
         scrollDown()

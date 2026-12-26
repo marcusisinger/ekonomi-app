@@ -13,7 +13,8 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-EkSkipOnboarding", "-EkSeed"]
+        // -EkPro: loan linking is Pro-gated; without it the probe hits the paywall.
+        app.launchArguments = ["-EkSkipOnboarding", "-EkSeed", "-EkPro"]
         app.launch()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15))
     }
