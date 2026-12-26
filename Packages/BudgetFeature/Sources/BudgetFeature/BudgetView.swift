@@ -131,6 +131,15 @@ public struct BudgetView: View {
                             Subcategory(name: "Molly", value: 23000),
                          ],
                          categoryType: .income
+                        ),
+                Category(symbol: "piggybank",
+                         color: Color.purple.rgbaColor,
+                         title: "Sparande",
+                         subcategories: [
+                            Subcategory(name: "Pension", value: 2000),
+                            Subcategory(name: "Buffer", value: 1500),
+                         ],
+                         categoryType: .savings
                         )
             ]
         }
