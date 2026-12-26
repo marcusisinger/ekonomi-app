@@ -39,6 +39,18 @@ struct RootTabView: View {
                 $0.loanPayments = demoPayments
                 $0.remainingDebt = Loan.demoLoans.reduce(0) { $0 + $1.owed }
                 $0.budgetBalance = 31_700
+                // Match BudgetView.addDemoRowsIfNeeded: 20 000 + 23 000 kr
+                // income, 28 800 kr expenses, all manual (no loan rows).
+                $0.budgetIncome = 43_000
+                $0.budgetExpensesExcludingLoans = -28_800
+                // Same schedule Skuldfri publishes, so the Hem future
+                // simulation card is populated without visiting Lån first.
+                let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule))
+                $0.loanSchedule = Dictionary(uniqueKeysWithValues: demoCost.totalBills().map {
+                    ($0.year, EconomyValues.LoanYear(
+                        monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
+                        owed: Int($0.owed.rounded())))
+                })
             }
             EconomyStore.shared.markDemoSeeded()
             // The Lön slider reads the gross salary from CalcSettings (persisted as
