@@ -41,7 +41,11 @@ public final class StoreManager: ObservableObject {
     public var trialDaysRemaining: Int { ProTrial.daysRemaining(in: defaults) }
 
     public var isPro: Bool {
-        hasPurchased || isTrialActive
+        #if DEBUG
+        // UI tests / screenshots: `-EkPro` unlocks Pro without a purchase.
+        if CommandLine.arguments.contains("-EkPro") { return true }
+        #endif
+        return hasPurchased || isTrialActive
     }
 
     #if canImport(StoreKit)
