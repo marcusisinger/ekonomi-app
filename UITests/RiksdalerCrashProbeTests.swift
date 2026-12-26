@@ -36,7 +36,10 @@ final class RiksdalerCrashProbeTests: XCTestCase {
     }
 
     private func tapTab(_ name: String) {
-        let tab = app.tabBars.buttons[name]
+        // Simulator locale is English; accept the English tab title too.
+        let english: [String: String] = ["Hem": "Home", "Inkomst": "Income", "Lån": "Loans", "Inställningar": "Settings"]
+        let tab = app.tabBars.buttons[name].exists ? app.tabBars.buttons[name]
+            : app.tabBars.buttons[english[name] ?? name]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab \(name) missing")
         tab.tap()
         alive("tap tab \(name)")
@@ -247,7 +250,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         // 5. Add the same income snapshot twice (Lön tab).
         tapTab("Inkomst")
         Thread.sleep(forTimeInterval: 1.0)
-        let addIncome = app.buttons["Lägg till inkomst i budget"].firstMatch
+        let addIncome = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Lägg till inkomst i budget' OR label CONTAINS[c] 'Add income to budget'")).firstMatch
         if addIncome.waitForExistence(timeout: 6) {
             addIncome.tap()
             Thread.sleep(forTimeInterval: 0.3)
