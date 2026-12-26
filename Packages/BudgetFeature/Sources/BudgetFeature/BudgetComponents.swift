@@ -165,11 +165,8 @@ struct BalanceRow: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    ProgressView(
-                        value: balance.income > 0 ? max(0, Double(balance.absolute)) : 0,
-                        total: max(1, Double(balance.income))).padding(.vertical, 3)
-                    .progressViewStyle(.linear)
-                    .tint(meterColor)
+                    BalanceMeter(balance: balance, surplusColor: meterColor)
+                        .padding(.vertical, 3)
                     if balance.savings > 0 {
                         Text("\(EconomyLocale.isSwedish ? "Sparande" : "Savings"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "efter sparande" : "after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
                             .font(.caption)
@@ -183,6 +180,46 @@ struct BalanceRow: View {
             }
             .labelStyle(CustomLabelStyle())
         }
+    }
+}
+
+// MARK: - Balance meter: two segments over the income total.
+// Blue = savings, surplusColor (green/red) = leftover after savings,
+// grey track = the rest (expenses). With no savings the blue segment
+// is zero-width and the bar looks like the old single-segment one.
+struct BalanceMeter: View {
+    let balance: Balance
+    let surplusColor: Color
+
+    private var savingsFraction: Double {
+        guard balance.income > 0 else { return 0 }
+        return min(max(Double(balance.savings) / Double(balance.income), 0), 1)
+    }
+
+    private var surplusFraction: Double {
+        guard balance.income > 0 else { return 0 }
+        let room = 1 - savingsFraction
+        return min(max(Double(balance.afterSavings) / Double(balance.income), 0), room)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.gray.opacity(0.2))
+                if savingsFraction > 0 {
+                    Rectangle().fill(.blue)
+                        .frame(width: geo.size.width * savingsFraction)
+                }
+                if surplusFraction > 0 {
+                    Rectangle().fill(surplusColor)
+                        .frame(width: geo.size.width * surplusFraction)
+                        .offset(x: geo.size.width * savingsFraction)
+                }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true) // the savings/after-savings text below states it
     }
 }
 
