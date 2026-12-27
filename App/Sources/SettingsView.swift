@@ -62,21 +62,6 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                Picker(EconomyLocale.isSwedish ? "Språk" : "Language", selection: Binding(
-                    get: { economy.values.languageCode },
-                    set: { code in
-                        languageCode = code
-                        EconomyStore.shared.setLanguage(code)
-                    })) {
-                    Text("Svenska").tag("sv")
-                    Text("English").tag("en")
-                }
-                Text(EconomyLocale.isSwedish
-                     ? "Språket gäller hela appen."
-                     : "The language applies to the whole app.")
-                    .font(.caption)
-            }
             Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
                 if store.hasPurchased {
                     Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
@@ -260,6 +245,21 @@ struct SettingsView: View {
                 }
             } header: {
                 Text(EconomyLocale.isSwedish ? "Om appen" : "About")
+            }
+            Section {
+                Picker(EconomyLocale.isSwedish ? "Språk" : "Language", selection: Binding(
+                    get: { economy.values.languageCode },
+                    set: { code in
+                        languageCode = code
+                        EconomyStore.shared.setLanguage(code)
+                    })) {
+                    Text("Svenska").tag("sv")
+                    Text("English").tag("en")
+                }
+                Text(EconomyLocale.isSwedish
+                     ? "Språket gäller hela appen."
+                     : "The language applies to the whole app.")
+                    .font(.caption)
             }
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
