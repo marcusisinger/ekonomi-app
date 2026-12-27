@@ -70,6 +70,21 @@ final class EconomyStoreTests: XCTestCase {
         XCTAssertEqual(store.values.budgetBalance, 100)
     }
 
+    func testSetLanguageNormalizesAndRejectsInvalidValues() {
+        let store = EconomyStore()
+        var seen: [EconomyValues] = []
+        let token = store.observe { values, _ in seen.append(values) }
+
+        store.setLanguage("SV")
+        XCTAssertEqual(store.values.languageCode, "sv")
+        XCTAssertEqual(seen.last?.languageCode, "sv")
+
+        store.setLanguage("de")
+        XCTAssertEqual(store.values.languageCode, "sv")
+        XCTAssertEqual(seen.count, 2) // initial value plus one valid change
+        store.removeObserver(token)
+    }
+
     func testUpsertParentalBenefitKeepsOtherPersons() {
         var values = EconomyValues()
         let marcus = UUID()
@@ -98,5 +113,25 @@ final class EconomyStoreTests: XCTestCase {
         values.removeParentalBenefit(id: eleni)
         XCTAssertTrue(values.parentalLeaveByPerson.isEmpty)
         XCTAssertNil(values.parentalLeaveMonthly)
+    }
+
+    func testIncomeSnapshotsAreConsumedOnlyForSelectedHousehold() {
+        let store = EconomyStore()
+        let householdA = UUID()
+        let householdB = UUID()
+        let memberID = UUID()
+        let snapshotA = EconomyValues.HouseholdIncomeSnapshot(amount: 32_000, title: "Lön — Marcus", householdID: householdA, memberID: memberID)
+        let snapshotB = EconomyValues.HouseholdIncomeSnapshot(amount: 28_000, title: "Lön — Marcus", householdID: householdB, memberID: memberID)
+        store.enqueueIncomeSnapshot(snapshotA)
+        store.enqueueIncomeSnapshot(snapshotB)
+
+        // Consuming in another household must not lose the queued snapshot.
+        XCTAssertTrue(store.consumeIncomeSnapshots(for: UUID()).isEmpty)
+        XCTAssertEqual(store.pendingIncomeSnapshots, [snapshotA, snapshotB])
+        XCTAssertEqual(store.consumeIncomeSnapshots(for: householdB), [snapshotB])
+        XCTAssertEqual(store.pendingIncomeSnapshots, [snapshotA])
+        XCTAssertEqual(store.consumeIncomeSnapshots(for: householdA), [snapshotA])
+        XCTAssertTrue(store.pendingIncomeSnapshots.isEmpty)
+        XCTAssertTrue(store.consumeIncomeSnapshots(for: householdA).isEmpty)
     }
 }

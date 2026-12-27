@@ -68,26 +68,36 @@ public enum HouseholdDataFiles {
     /// Copies both data files from one household to another (the "start from a
     /// copy" option when creating a household). Files that do not exist on the
     /// source are skipped. Returns true if at least one file was copied.
+    ///
+    /// Each destination is written atomically. In particular, an existing
+    /// destination is not removed before the source has been read and written,
+    /// so a failed copy leaves the old destination available. Errors are thrown
+    /// instead of being hidden from the caller.
     @discardableResult
-    public static func copyHouseholdData(from sourceID: UUID, to destinationID: UUID, in directory: URL) -> Bool {
+    public static func copyHouseholdData(from sourceID: UUID, to destinationID: UUID, in directory: URL) throws -> Bool {
         let fm = FileManager.default
         var copiedAny = false
         for kind in [Kind.categories, Kind.loans] {
             let source = url(in: directory, kind: kind, householdID: sourceID)
             let destination = url(in: directory, kind: kind, householdID: destinationID)
             guard fm.fileExists(atPath: source.path) else { continue }
-            try? fm.removeItem(at: destination)
-            if (try? fm.copyItem(at: source, to: destination)) != nil { copiedAny = true }
+            let data = try Data(contentsOf: source)
+            try data.write(to: destination, options: .atomic)
+            copiedAny = true
         }
         return copiedAny
     }
 
     /// Deletes both data files for a household. Used when a household is
     /// removed from Settings, so its budget/loans do not linger on disk.
-    public static func deleteHouseholdData(householdID: UUID, in directory: URL) {
+    /// Missing files are skipped; deletion errors are thrown so Settings can
+    /// keep the household and tell the user instead of silently continuing.
+    public static func deleteHouseholdData(householdID: UUID, in directory: URL) throws {
         let fm = FileManager.default
         for kind in [Kind.categories, Kind.loans] {
-            try? fm.removeItem(at: url(in: directory, kind: kind, householdID: householdID))
+            let file = url(in: directory, kind: kind, householdID: householdID)
+            guard fm.fileExists(atPath: file.path) else { continue }
+            try fm.removeItem(at: file)
         }
     }
 }

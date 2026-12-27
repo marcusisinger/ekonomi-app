@@ -7,6 +7,8 @@ import EconomyKit
 /// Holds the user-configurable parameters that used to live inside the Lön tab
 /// (CalcSettings) plus connectivity status for the external APIs the app uses.
 struct SettingsView: View {
+    @StateObject private var economy = EconomyStoreModel()
+    @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
     @ObservedObject private var store = StoreManager.shared
@@ -15,11 +17,14 @@ struct SettingsView: View {
     @State private var newHouseholdName = ""
     @State private var copyCurrentDataToNewHousehold = false
     @State private var showDeleteHouseholdConfirmation = false
+    @State private var householdError: String? = nil
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
     @State private var tabellnr: Int? = nil
     @State private var totalSats: Double = 0
     @State private var taxFootnote: String = ""
+    @State private var taxError: String? = nil
+    @State private var taxDataPossibleStale = false
     private let skatteverket = Skatt()
 
     // Public data APIs only — the app is not affiliated with any of them.
@@ -57,6 +62,21 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            Section {
+                Picker(EconomyLocale.isSwedish ? "Språk" : "Language", selection: Binding(
+                    get: { economy.values.languageCode },
+                    set: { code in
+                        languageCode = code
+                        EconomyStore.shared.setLanguage(code)
+                    })) {
+                    Text("Svenska").tag("sv")
+                    Text("English").tag("en")
+                }
+                Text(EconomyLocale.isSwedish
+                     ? "Språket gäller hela appen."
+                     : "The language applies to the whole app.")
+                    .font(.caption)
+            }
             Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
                 if store.hasPurchased {
                     Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
@@ -71,6 +91,9 @@ struct SettingsView: View {
             }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
+                if let householdError {
+                    Text(householdError).foregroundStyle(.red)
+                }
                 Picker(EconomyLocale.isSwedish ? "Hushåll" : "Household", selection: Binding(
                     get: { householdStore.selectedHouseholdID },
                     set: { householdStore.selectHousehold(id: $0) })) {
@@ -93,8 +116,15 @@ struct SettingsView: View {
                                     isPresented: $showDeleteHouseholdConfirmation, titleVisibility: .visible) {
                     Button(EconomyLocale.isSwedish ? "Ta bort" : "Delete", role: .destructive) {
                         if let id = householdStore.selectedHouseholdID {
-                            HouseholdDataFiles.deleteHouseholdData(householdID: id, in: HouseholdDataFiles.documentDirectory)
-                            householdStore.removeHousehold(id: id)
+                            householdError = nil
+                            do {
+                                try HouseholdDataFiles.deleteHouseholdData(householdID: id, in: HouseholdDataFiles.documentDirectory)
+                                householdStore.removeHousehold(id: id)
+                            } catch {
+                                householdError = EconomyLocale.isSwedish
+                                    ? "Hushållet kunde inte tas bort helt. Hushållet finns kvar."
+                                    : "The household could not be deleted completely. The household is still present."
+                            }
                         }
                     }
                     Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
@@ -138,6 +168,16 @@ struct SettingsView: View {
                     ForEach(CalcSettings.kommunlista(), id: \.self) { opt in
                         Text(opt).tag(opt)
                     }
+                }
+                if let taxError {
+                    Text(taxError).foregroundStyle(.red)
+                }
+                if taxDataPossibleStale {
+                    Text(EconomyLocale.isSwedish
+                         ? "Sparad skattdata kan vara föråldrad."
+                         : "Cached tax data may be stale.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
                 if tabellnr != nil {
                     VStack(alignment: .leading, spacing: 8) {
@@ -251,32 +291,79 @@ struct SettingsView: View {
         // current household id must be captured first.
         let sourceID = householdStore.selectedHouseholdID
         let copy = copyCurrentDataToNewHousehold && sourceID != nil
+        householdError = nil
         let household = householdStore.addHousehold(named: name)
         if copy, let sourceID {
-            HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
+            do {
+                try HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
+            } catch {
+                householdError = EconomyLocale.isSwedish
+                    ? "Budgeten och lånen kunde inte kopieras. Försök igen."
+                    : "The budget and loans could not be copied. Try again."
+            }
         }
         newHouseholdName = ""
     }
 
     private func refetchTax() async {
-        guard !settings.kommun.isEmpty else { tabellnr = nil; return }
+        let kommunInput = settings.kommun
+        let kommun = kommunInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let memberID = householdStore.selectedMemberID
+        let kyrka = settings.kyrka(forMemberID: memberID)
+        let year = settings.år
+        guard !kommun.isEmpty else {
+            tabellnr = nil
+            totalSats = 0
+            taxFootnote = ""
+            taxError = nil
+            taxDataPossibleStale = false
+            return
+        }
         do {
             let (tab, sats, komm, lant, _) = try await skatteverket.getSkattetabell(
-                kommun: settings.kommun, kyrka: effectiveKyrka, år: settings.år)
-            guard tab > 0 else { tabellnr = nil; return }
-            tabellnr = tab
-            totalSats = effectiveKyrka ? sats : komm + lant
-            let kyrko = max(0, sats - komm - lant)
-            taxFootnote = effectiveKyrka
-                ? (EconomyLocale.isSwedish
-                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
-                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")
-                : (EconomyLocale.isSwedish
-                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
-                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) % (excl. church tax)")
+                kommun: kommun, kyrka: kyrka, år: year)
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            guard tab > 0 else {
+                throw PublicAPIError.invalidResponse("Missing tax table")
+            }
+            applyTaxTable(tab: tab, sats: sats, komm: komm, lant: lant, kyrka: kyrka)
+            taxError = nil
+            taxDataPossibleStale = false
         } catch {
-            tabellnr = nil
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            if let cached = Skatt.cachedTabell(kommun: kommun, kyrka: kyrka, år: year) {
+                applyTaxTable(tab: cached.0, sats: cached.1, komm: cached.2,
+                              lant: cached.3, kyrka: kyrka)
+                taxDataPossibleStale = true
+            } else {
+                tabellnr = nil
+                totalSats = 0
+                taxFootnote = ""
+                taxDataPossibleStale = false
+            }
+            taxError = EconomyLocale.isSwedish
+                ? "Skattdata kunde inte hämtas. Sparad data visas om den finns."
+                : "Tax data could not be fetched. Cached data is shown if available."
         }
+    }
+
+    private func applyTaxTable(tab: Int, sats: Double, komm: Double, lant: Double, kyrka: Bool) {
+        tabellnr = tab
+        totalSats = kyrka ? sats : komm + lant
+        let kyrko = max(0, sats - komm - lant)
+        taxFootnote = kyrka
+            ? (EconomyLocale.isSwedish
+                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
+                : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")
+            : (EconomyLocale.isSwedish
+                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
+                : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) % (excl. church tax)")
     }
 
     @ViewBuilder

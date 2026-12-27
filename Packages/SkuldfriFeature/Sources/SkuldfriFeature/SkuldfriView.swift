@@ -67,7 +67,7 @@ private func publishLoanTotals(loans: [Loan]) {
         $0.loanPaymentMonthly = payment > 0 ? payment : nil
         $0.loanPayments = payments
         $0.remainingDebt = cost.remainingDebt()
-        $0.loanSchedule = Dictionary(uniqueKeysWithValues: cost.totalBills().map {
+        $0.loanSchedule = Dictionary(uniqueKeysWithValues: Loan.simulationSchedule(for: loans).map {
             ($0.year, EconomyValues.LoanYear(
                 monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
                 owed: Int($0.owed.rounded())))

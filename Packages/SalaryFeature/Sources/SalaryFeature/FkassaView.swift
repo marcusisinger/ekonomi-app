@@ -48,6 +48,7 @@ public struct FkassaView: View {
     @State private var calculatedFingerprint: String = ""
     /// Debounced auto-calculation task (the API calls are network-bound).
     @State private var calcTask: Task<Void, Never>?
+    @State private var calculationGeneration = 0
     @State private var showError = false
     @State private var errorMessage = ""
     
@@ -75,7 +76,7 @@ public struct FkassaView: View {
     }
 
     private var currentFingerprint: String {
-        "\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(sgiBasis)|\(daysPerWeek)|\(uttag)"
+        "\(selectedMember?.id.uuidString ?? "none")|\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(sgiBasis)|\(daysPerWeek)|\(uttag)"
     }
 
     /// SGI basis for the föräldrapenning calculation: the full-time
@@ -463,16 +464,21 @@ public struct FkassaView: View {
     /// re-schedules once it finishes if the inputs moved under it.
     private func scheduleAutoCalculate() {
         calcTask?.cancel()
-        guard basisIsOK else { return }
+        calculationGeneration += 1
+        let generation = calculationGeneration
+        guard basisIsOK else {
+            isCalculating = false
+            return
+        }
         calcTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
-            guard !Task.isCancelled else { return }
-            beräkna()
+            guard !Task.isCancelled, calculationGeneration == generation else { return }
+            await beräkna(generation: generation)
         }
     }
 
     @MainActor
-    private func beräkna() {
+    private func beräkna(generation: Int) async {
         if memberSalary <= 0 {
             errorMessage = EconomyLocale.isSwedish
                 ? "Ange lön i fliken Lön först."
@@ -490,55 +496,77 @@ public struct FkassaView: View {
         
         isCalculating = true
         let fingerprintAtStart = currentFingerprint
-        // Capture the SGI basis now: the Task reads it after an await,
-        // when the user may already have changed the toggle.
+        // Capture every input used by the request. A later response must not
+        // be applied to different salary, member, tax, or calendar inputs.
+        let memberAtStart = selectedMember
+        let salary = memberSalary
         let basis = sgiBasis
-        
-        Task {
-            do {
-                let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: selectedMember?.id), år: settings.år)
-                // Föräldrapenningen (dagpenning) beräknas på SGI — heltidslön
-                // när SGI skyddats på heltidnivå, annars deltidsinkomsten.
-                let skattSGI = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: basis, år: settings.år, kolumn: settings.kolumn)
-                // Use the effective rate from this kommun's tax table — not a
-                // flat 30 % — for the dagpenning (SFS 2010:110 2 kap. 22 §).
-                let effectiveRate = basis > 0 ? Double(skattSGI) / Double(basis) * 100 : 30.0
-                let dagslönRate = try await fkassa.getUtbetalning(lön: basis, år: settings.år, skattesats: effectiveRate)
-                // Nettolön visas på den faktiska (deltids)lönen.
-                let skatt = try await skatteverket.getSkattFromKolumn(tabell: tabellnr, lön: memberSalary, år: settings.år, kolumn: settings.kolumn)
+        let kommun = settings.kommun
+        let churchTax = settings.kyrka(forMemberID: memberAtStart?.id)
+        let column = settings.kolumn
+        let year = settings.år
 
-                self.netto = memberSalary - skatt
-                self.dagslön = dagslönRate
-                self.lastTaxRate = effectiveRate / 100
-                self.isCalculated = true
-                self.calculatedFingerprint = fingerprintAtStart
-                // Share the computed monthly parental benefit with the other tabs.
-                // Upsert by member: calculating for one parent must not wipe
-                // the other parent's benefit. Without a selected member there
-                // is no person to attach it to, so only the aggregate updates.
-                EconomyStore.shared.update {
-                    if let member = self.selectedMember {
-                        $0.upsertParentalBenefit(id: member.id, name: member.name, monthly: self.mönsterPerMånad)
-                    } else {
-                        $0.parentalLeaveMonthly = self.mönsterPerMånad
-                    }
+        do {
+            let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(
+                kommun: kommun, kyrka: churchTax, år: year)
+            guard !Task.isCancelled, calculationGeneration == generation,
+                  currentFingerprint == fingerprintAtStart else { return }
+            // Föräldrapenningen (dagpenning) beräknas på SGI — heltidslön
+            // när SGI skyddats på heltidnivå, annars deltidsinkomsten.
+            let skattSGI = try await skatteverket.getSkattFromKolumn(
+                tabell: tabellnr, lön: basis, år: year, kolumn: column)
+            guard !Task.isCancelled, calculationGeneration == generation,
+                  currentFingerprint == fingerprintAtStart else { return }
+            // Use the effective rate from this kommun's tax table — not a
+            // flat 30 % — for the dagpenning (SFS 2010:110 2 kap. 22 §).
+            let effectiveRate = basis > 0 ? Double(skattSGI) / Double(basis) * 100 : 30.0
+            let dagslönRate = try await fkassa.getUtbetalning(
+                lön: basis, år: year, skattesats: effectiveRate)
+            guard !Task.isCancelled, calculationGeneration == generation,
+                  currentFingerprint == fingerprintAtStart else { return }
+            // Nettolön visas på den faktiska (deltids)lönen.
+            let skatt = try await skatteverket.getSkattFromKolumn(
+                tabell: tabellnr, lön: salary, år: year, kolumn: column)
+            guard !Task.isCancelled, calculationGeneration == generation,
+                  currentFingerprint == fingerprintAtStart else { return }
+
+            netto = salary - skatt
+            dagslön = dagslönRate
+            lastTaxRate = effectiveRate / 100
+            isCalculated = true
+            calculatedFingerprint = fingerprintAtStart
+            let monthly = mönsterPerMånad
+            // Share the computed monthly parental benefit with the other tabs.
+            // Upsert by member: calculating for one parent must not wipe
+            // the other parent's benefit. Without a selected member there
+            // is no person to attach it to, so only the aggregate updates.
+            EconomyStore.shared.update {
+                if let member = memberAtStart {
+                    $0.upsertParentalBenefit(id: member.id, name: member.name, monthly: monthly)
+                } else {
+                    $0.parentalLeaveMonthly = monthly
                 }
-            } catch {
-                self.errorMessage = EconomyLocale.isSwedish
-                    ? "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
-                    : "Could not reach the public APIs. Check your connection and try again."
-                self.showError = true
             }
-            self.isCalculating = false
-            // Inputs changed while this call was in flight: run again so the
-            // shown result never stays stale just because of timing.
-            if self.currentFingerprint != fingerprintAtStart, self.basisIsOK {
-                self.scheduleAutoCalculate()
-            }
+            isCalculating = false
+        } catch {
+            guard !Task.isCancelled, calculationGeneration == generation,
+                  currentFingerprint == fingerprintAtStart else { return }
+            errorMessage = EconomyLocale.isSwedish
+                ? "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
+                : "Could not reach the public APIs. Check your connection and try again."
+            showError = true
+            isCalculating = false
+        }
+        // If an input changed without its normal onChange callback, start a
+        // fresh calculation instead of leaving a stale result behind.
+        if calculationGeneration == generation && currentFingerprint != fingerprintAtStart && basisIsOK {
+            scheduleAutoCalculate()
         }
     }
     
     private func reset() {
+        calcTask?.cancel()
+        calculationGeneration += 1
         // Rensar resultatet och kalenderns planerade dagar – lönen påverkas inte
         netto = 0
         dagslön = 0

@@ -53,9 +53,16 @@ struct Response: Codable {
 class Fkassa: ObservableObject {
     
     func getPBB(år: Int) async throws -> Int {        
-        var components = URLComponents(string: "https://api.scb.se")!
+        guard år > 0,
+              var components = URLComponents(string: "https://api.scb.se") else {
+            ApiStatus.record(ApiStatus.scb, ok: false)
+            throw PublicAPIError.invalidResponse("Invalid price-base request")
+        }
         components.path = "/OV0104/v1/doris/sv/ssd/START/PR/PR0101/PR0101E/Basbeloppet"
-        guard let url = components.url else { fatalError("Missing URL") }
+        guard let url = components.url else {
+            ApiStatus.record(ApiStatus.scb, ok: false)
+            throw PublicAPIError.invalidURL
+        }
         
         let body = Body(query: [Query(code: "Tid", selection: Selection(filter: "item", values: [String(år)]))], response: Response(format: "json"))
      
@@ -65,31 +72,38 @@ class Fkassa: ObservableObject {
         // insert json data to the request
         request.httpBody = jsonData
         
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
-            print("network error")
-            ApiStatus.record(ApiStatus.scb, ok: false)
-            return 0
-        }
-        
         do {
-            let scb = try JSONDecoder().decode(Pbb.self, from: data) 
-            let prisbasbelopp = Int(scb.data[0].values[0])!
-            print("pbb: \(prisbasbelopp)")
+            let scb = try await PublicAPIClient.fetch(
+                request, as: Pbb.self, context: "price base amount"
+            )
+            guard let datum = scb.data.first,
+                  let raw = datum.values.first,
+                  let prisbasbelopp = Int(raw), prisbasbelopp > 0 else {
+                throw PublicAPIError.invalidResponse("Missing price base amount")
+            }
             ApiStatus.record(ApiStatus.scb, ok: true)
             return prisbasbelopp
-        } catch let jsonError as NSError {
-            print("JSON decode failed: \(jsonError)")
+        } catch {
             ApiStatus.record(ApiStatus.scb, ok: false)
-            return -1
+            throw error
         }
     }
     
     /// Fetches the prisbasbelopp and returns the net dagpenning (8h).
     func getUtbetalning(lön: Int, år: Int, skattesats: Double) async throws -> Int {
+        guard lön >= 0, år > 0, skattesats.isFinite,
+              (0...100).contains(skattesats) else {
+            throw PublicAPIError.invalidResponse("Invalid daily-benefit input")
+        }
         let pbb = try await getPBB(år: år)
-        return FkassaAPI.dagpenning(lön: lön, maxSgi: 10 * pbb, skattesats: skattesats)
+        guard pbb <= Int.max / 10 else {
+            throw PublicAPIError.invalidResponse("Price base amount is too large")
+        }
+        let result = FkassaAPI.dagpenning(lön: lön, maxSgi: 10 * pbb, skattesats: skattesats)
+        guard result >= 0 else {
+            throw PublicAPIError.invalidResponse("Invalid daily-benefit result")
+        }
+        return result
     }
 }
 

@@ -17,10 +17,11 @@ private struct TourStep {
 public struct GuidedTour: View {
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
     @State private var stepIndex = 0
+    @StateObject private var economy = EconomyStoreModel()
 
     public init() {}
 
-    private var swedish: Bool { EconomyLocale.isSwedish }
+    private var swedish: Bool { economy.values.languageCode == "sv" }
 
     private var steps: [TourStep] {
         let sv = swedish

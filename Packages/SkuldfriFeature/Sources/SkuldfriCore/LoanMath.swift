@@ -336,6 +336,77 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             monthlyMortgage: mortgage)
     }
 
+    /// Builds a contiguous schedule for the simulation, whose horizon is at
+    /// most 30 years. Future loans keep their initial debt before they start,
+    /// with no payment; scheduled payments are aggregated by offset. A loan
+    /// ending with balloon/rest debt keeps that debt after its last bill.
+    /// Current payment and remaining-debt totals deliberately remain separate.
+    public static func simulationSchedule(
+        for loans: [Loan],
+        throughOffset: Int = 30
+    ) -> [Bill] {
+        guard throughOffset >= 0 else { return [] }
+
+        var dues: [Int: Double] = [:]
+        var debts: [Int: Double] = [:]
+        var hasLoans = false
+
+        func add(year: Int, owed: Double, due: Double = 0) {
+            guard year >= 0, year <= throughOffset else { return }
+            dues[year] = (dues[year] ?? 0) + due
+            debts[year] = (debts[year] ?? 0) + max(0, owed)
+            hasLoans = true
+        }
+
+        for loan in loans {
+            guard loan.years > 0, loan.owed > 0 else { continue }
+            let schedule = loan.paybackSchedule
+            let lastOffset = loan.start + loan.years - 1
+
+            if loan.start > 0 {
+                let lastPrestartYear = min(loan.start - 1, throughOffset)
+                for year in 0...lastPrestartYear {
+                    add(year: year, owed: Double(loan.owed))
+                }
+            }
+
+            for bill in schedule where bill.year >= 0 && bill.year <= throughOffset {
+                add(
+                    year: bill.year,
+                    owed: bill.owed,
+                    due: bill.due
+                )
+            }
+
+            if let lastBill = schedule.last, lastBill.owed > 0 {
+                let firstRestYear = max(0, lastBill.year + 1)
+                if firstRestYear <= throughOffset {
+                    for year in firstRestYear...throughOffset {
+                        add(year: year, owed: lastBill.owed)
+                    }
+                }
+            } else if lastOffset < 0 {
+                // A fully repaid loan is explicitly debt-free now; later
+                // missing offsets are then known to be paid off.
+                add(year: 0, owed: 0)
+            }
+        }
+
+        guard hasLoans else { return [] }
+        return (0...throughOffset).map { year in
+            // Simulation years are monthly averages. Using `due / 12` preserves
+            // the actual prorated payment for a partial first calendar year.
+            let monthlyPayment = (dues[year] ?? 0) / 12.0
+            return Bill(
+                owed: debts[year] ?? 0,
+                due: dues[year] ?? 0,
+                year: year,
+                monthlyInterest: 0,
+                monthlyMortgage: monthlyPayment
+            )
+        }
+    }
+
     /// Offset from the reference year (0 = starts this year).
     public var start: Int { startYear - loanReferenceYear }
 
@@ -375,7 +446,10 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     public var mortgageFraction: Double { mortgage / Double(owed) }
 
     public var totalInterestCost: Double {
-        paybackSchedule.reduce(0) { $0 + $1.monthlyInterest * 12.0 }
+        paybackSchedule.reduce(0) { result, bill in
+            let fraction = bill.year == start ? scheduleFractions[0] : 1.0
+            return result + bill.monthlyInterest * 12.0 * fraction
+        }
     }
 
     /// Yearly interest deduction benefit (30 % of interest cost, spread over the term).
@@ -385,56 +459,113 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             : 0.0
     }
 
-    public var firstYearly: Double {
-        let f = interestFraction
-        if annuitet {
-            // Annuity formula; with 0 % interest the yearly payment is just principal/years.
-            guard f > 0 else { return mortgage * Double(years) }
-            let denominator = (1 + f) ** years - 1
-            return (Double(owed) * (1 + f) ** years - Double(restOwed)) * f / denominator
-        } else {
-            return f * Double(owed) + mortgage
+    private var normalizedStartMonth: Int { min(12, max(1, startMonth)) }
+
+    /// Number of monthly payments represented by the calendar-year schedule.
+    private var scheduledMonths: Int {
+        guard years > 0 else { return 0 }
+        return 12 * years - (normalizedStartMonth - 1)
+    }
+
+    private var scheduleFractions: [Double] {
+        guard years > 0 else { return [] }
+        return (0..<years).map { index in
+            index == 0 ? Double(13 - normalizedStartMonth) / 12.0 : 1.0
         }
+    }
+
+    private var scheduleRates: [Double] {
+        guard years > 0 else { return [] }
+        return (0..<years).map { index in
+            interestFraction(forYear: loanReferenceYear + start + index)
+        }
+    }
+
+    /// Solve one constant annuity payment for the whole schedule. The recurrence
+    /// includes each year's rate and the partial first year, so rate overrides
+    /// and a mid-year start still finish at restOwed rather than leaving a balance.
+    private var annuityYearlyPayment: Double {
+        guard years > 0 else { return 0 }
+        let fractions = scheduleFractions
+        let rates = scheduleRates
+        var totalGrowth = 1.0
+        for index in 0..<years {
+            totalGrowth *= 1.0 + rates[index] * fractions[index]
+        }
+
+        // paymentWeight = sum(q_i * product of growth factors after year i).
+        var paymentWeight = 0.0
+        var suffixGrowth = 1.0
+        for index in (0..<years).reversed() {
+            paymentWeight += fractions[index] * suffixGrowth
+            suffixGrowth *= 1.0 + rates[index] * fractions[index]
+        }
+        guard paymentWeight > 0 else { return 0 }
+        return (Double(owed) * totalGrowth - Double(restOwed)) / paymentWeight
+    }
+
+    private var flatPrincipalMonthly: Double {
+        guard scheduledMonths > 0 else { return 0 }
+        return Double(owed - restOwed) / Double(scheduledMonths)
+    }
+
+    public var firstYearly: Double {
+        // Annualized payment for the first month, before any tax deduction.
+        // This keeps the displayed payment and the schedule on the same basis.
+        guard let bill = paybackSchedule.first(where: { $0.year == start }) else { return 0 }
+        return (bill.monthlyInterest + bill.monthlyMortgage) * 12.0
     }
 
     public var firstMonthly: Double { (firstYearly / 12.0) - taxDeductibleMonthly }
 
-    /// Full payback schedule, one Bill per year.
+    /// Full payback schedule, one Bill per year. `owed` is the debt left after
+    /// that year's payments; monthly fields remain per-month values even when
+    /// the first year's due and debt change are prorated.
     public var paybackSchedule: [Bill] {
+        guard years > 0, owed > 0 else { return [] }
+        let fractions = scheduleFractions
+        let rates = scheduleRates
+        let yearly = annuitet ? annuityYearlyPayment : 0.0
+        let principalMonthly = flatPrincipalMonthly
         var bills: [Bill] = []
         var leftover = Double(owed)
-        var yearly = firstYearly
 
-        for year in start...start + years - 1 {
-            // Annuity loans keep a constant total payment (set from the base
-            // rate); per-year rates only change the interest/principal split.
-            // Flat loans recompute the yearly payment with next year's rate.
-            // The first year is prorated when the loan starts mid-year.
-            let fraction = year == start ? Double(13 - startMonth) / 12.0 : 1.0
+        for index in 0..<years {
+            let fraction = fractions[index]
+            let year = start + index
             let leftoverBefore = leftover
-            let f = interestFraction(forYear: loanReferenceYear + year)
-            let interestPart = f * leftover * fraction
-            let mortgagePart = (yearly - f * leftover) * fraction
-            leftover = leftover * (1 + f * fraction) - yearly * fraction
-            if leftover < 0 { leftover = 0.0 }
-            // Monthly amounts stay the per-month payment; only the yearly
-            // totals (due, leftover) are prorated for a partial first year.
+            let f = rates[index]
+            let interestPart = f * leftoverBefore * fraction
+            let due: Double
+            let monthlyMortgage: Double
+
+            if annuitet {
+                due = yearly * fraction
+                monthlyMortgage = (yearly - f * leftoverBefore) / 12.0
+                leftover = leftoverBefore * (1.0 + f * fraction) - due
+            } else {
+                // Repay the amount above the balloon over the actual number of
+                // scheduled months, so a partial first year does not leave debt.
+                let principalPart = principalMonthly * 12.0 * fraction
+                due = interestPart + principalPart
+                monthlyMortgage = principalMonthly
+                leftover = leftoverBefore - principalPart
+            }
+
+            if index == years - 1 { leftover = Double(restOwed) }
             bills.append(Bill(owed: leftover,
-                              due: yearly * fraction,
+                              due: due,
                               year: year,
                               monthlyInterest: f * leftoverBefore / 12.0,
-                              monthlyMortgage: (yearly - f * leftoverBefore) / 12.0,
+                              monthlyMortgage: monthlyMortgage,
                               interestRate: f * 100.0))
-            if !annuitet {
-                yearly = interestFraction(forYear: loanReferenceYear + year + 1) * Double(leftover) + mortgage
-            }
         }
         return bills
     }
 
+    /// Debt left after the selected calendar year's payments.
     public func owedAtYear(_ year: Int) -> Int {
-        if year == start { return owed }
-        return Int(round(paybackSchedule.first(where: { $0.year == year })?.owed ?? 0.0))
+        Int(round(paybackSchedule.first(where: { $0.year == year })?.owed ?? 0.0))
     }
 
     public func monthlyAtYear(year: Int) -> Double {

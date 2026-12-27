@@ -29,6 +29,9 @@ public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
 /// The cross-feature snapshot published by the shared store. All values are optional:
 /// a feature only publishes what it has actually computed.
 public struct EconomyValues: Equatable, Sendable {
+    /// Explicit app language, persisted by the app and shared by all views.
+    /// The device language is only the initial fallback.
+    public var languageCode: String = String(Locale.preferredLanguages.first?.prefix(2) ?? "en")
     /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
     /// link a single named loan instead of the aggregate).
     public struct LoanPayment: Equatable, Sendable, Identifiable {
@@ -52,10 +55,11 @@ public struct EconomyValues: Equatable, Sendable {
     public var loanPaymentMonthly: Double?
     /// Per-loan monthly payments, from Skuldfri.
     public var loanPayments: [LoanPayment] = []
-    /// One year's loan payments across all loans: the monthly payment
-    /// and the end-of-year remaining debt. Published by Skuldfri from
-    /// the aggregated payback schedule, keyed by offset from the current
-    /// year (0 = this year); consumed by the Hem future simulation.
+    /// One year's loan payments across all loans: the monthly average payment
+    /// (the year's total due divided by 12) and the end-of-year remaining debt.
+    /// Published by Skuldfri from the aggregated payback schedule, keyed by
+    /// offset from the current year (0 = this year); consumed by the Hem
+    /// future simulation. The average also prorates partial first years.
     public struct LoanYear: Equatable, Sendable {
         public var monthlyPayment: Double
         public var owed: Int
@@ -135,11 +139,10 @@ public struct EconomyValues: Equatable, Sendable {
     /// a transfer, not spending. The simulation grows this with
     /// inflation and the Hem savings card projects it.
     public var budgetSavings: Int = 0
-    /// Person names that have an income row in the current household's
-    /// budget (decoupled snapshots). Lets the Lön tab offer "Update
-    /// salary in budget" instead of "Add income" when the selected
-    /// member already has a row, without making salary a live link.
-    public var incomePersonNames: [String] = []
+    /// Stable member identities for income already represented in the current
+    /// household's budget (decoupled snapshots). Lets the Lön tab offer update
+    /// instead of add without making salary a live link.
+    public var incomePersonIDs: [UUID] = []
 
     /// A monthly income snapshot added from the Lön tab. Deliberately a plain
     /// value (not a link): the Budget tab turns each snapshot into a manual
@@ -147,10 +150,14 @@ public struct EconomyValues: Equatable, Sendable {
     public struct HouseholdIncomeSnapshot: Equatable, Sendable {
         public var amount: Int
         public var title: String
+        public var householdID: UUID
+        public var memberID: UUID
 
-        public init(amount: Int, title: String) {
+        public init(amount: Int, title: String, householdID: UUID, memberID: UUID) {
             self.amount = amount
             self.title = title
+            self.householdID = householdID
+            self.memberID = memberID
         }
     }
 
@@ -221,6 +228,13 @@ public final class EconomyStore {
         notify()
     }
 
+    /// Change the app language and notify all observing views.
+    public func setLanguage(_ languageCode: String) {
+        let normalized = languageCode.lowercased()
+        guard normalized == "sv" || normalized == "en" else { return }
+        update { $0.languageCode = normalized }
+    }
+
     /// Marks the store as demo-seeded; Budget uses this to auto-add linked rows
     /// so simulator screenshots show a fully integrated state.
     public func markDemoSeeded() {
@@ -234,12 +248,12 @@ public final class EconomyStore {
         notify()
     }
 
-    /// Take all queued income snapshots (clears the queue).
+    /// Take only queued snapshots for the selected household. Snapshots from
+    /// another household remain queued until that household is selected again.
     @discardableResult
-    public func consumeIncomeSnapshots() -> [EconomyValues.HouseholdIncomeSnapshot] {
-        guard !pendingIncomeSnapshots.isEmpty else { return [] }
-        let snapshots = pendingIncomeSnapshots
-        pendingIncomeSnapshots = []
+    public func consumeIncomeSnapshots(for householdID: UUID?) -> [EconomyValues.HouseholdIncomeSnapshot] {
+        let snapshots = pendingIncomeSnapshots.filter { $0.householdID == householdID }
+        pendingIncomeSnapshots.removeAll { $0.householdID == householdID }
         return snapshots
     }
 

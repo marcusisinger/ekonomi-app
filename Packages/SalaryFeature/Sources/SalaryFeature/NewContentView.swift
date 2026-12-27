@@ -10,8 +10,10 @@ import EconomyKit
 /// them from CalcSettings.
 struct NewContentView: View {
     var settings: CalcSettings
-    @State private var skattekolumner: SkattekolumnRow? = nil
+    @State private var skattekolumner: Skattekolumn? = nil
+    @State private var kolumnerPossibleStale = false
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @StateObject private var economy = EconomyStoreModel()
     private let skatteverket = Skatt()
 
     /// Church-tax flag of the picked member (shared default when the
@@ -34,6 +36,14 @@ struct NewContentView: View {
         // long footnote texts stayed on one line and got clipped, and
         // the bottom overflowed under the tab bar.
         ScrollView {
+            if kolumnerPossibleStale {
+                Text(EconomyLocale.isSwedish
+                     ? "Skattdata kan vara föråldrade. Hämta igen i Inställningar."
+                     : "Cached tax data may be stale. Refresh it in Settings.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 16)
+            }
             SalaryInput2(settings: settings, skattekolumner: skattekolumner)
                 .frame(maxWidth: .infinity, alignment: .top)
                 .padding(.top, 12)
@@ -46,17 +56,46 @@ struct NewContentView: View {
     }
 
     private func refetchKolumner() async {
-        guard !settings.kommun.isEmpty else { return }
+        let kommunInput = settings.kommun
+        let kommun = kommunInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let memberID = householdStore.selectedMemberID
+        let kyrka = settings.kyrka(forMemberID: memberID)
+        let year = settings.år
+        guard !kommun.isEmpty else {
+            skattekolumner = nil
+            kolumnerPossibleStale = false
+            return
+        }
+        // Do not leave a row belonging to a previous municipality/member/year
+        // visible while this request is in flight.
+        skattekolumner = Skatt.cachedKolumner(kommun: kommun, kyrka: kyrka, år: year)
+        kolumnerPossibleStale = false
         do {
             let (tabellnr, _, _, _, _) = try await skatteverket.getSkattetabell(
-                kommun: settings.kommun, kyrka: effectiveKyrka, år: settings.år)
-            if tabellnr > 0 {
-                skattekolumner = try await skatteverket.getSkattekolumner(tabell: tabellnr, år: settings.år)
-            } else {
-                skattekolumner = nil
+                kommun: kommun, kyrka: kyrka, år: year)
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            guard tabellnr > 0 else {
+                throw PublicAPIError.invalidResponse("Missing tax table")
             }
+            let row = try await skatteverket.getSkattekolumner(tabell: tabellnr, år: year)
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            skattekolumner = row
+            kolumnerPossibleStale = false
         } catch {
-            skattekolumner = nil
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            // Use only the cache for the captured settings. A failed refresh
+            // must not turn valid data into zero or show an unrelated old row.
+            skattekolumner = Skatt.cachedKolumner(kommun: kommun, kyrka: kyrka, år: year)
+            kolumnerPossibleStale = skattekolumner != nil
         }
     }
 }

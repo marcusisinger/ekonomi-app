@@ -1,6 +1,30 @@
 import SwiftUI
 import EconomyKit
 
+private func simulationErrorText(_ error: FutureSimulationError, swedish: Bool) -> String {
+    switch error {
+    case .negativeIncome:
+        return swedish ? "Negativ inkomst kan inte prognostiseras. Kontrollera Budget." : "Income cannot be negative. Check Budget."
+    case .negativeExpenses:
+        return swedish ? "Utgifterna exklusive lån måste vara positiva. Kontrollera Budget." : "Expenses excluding loans must be positive. Check Budget."
+    case .negativeSavings:
+        return swedish ? "Sparandet kan inte vara negativt." : "Savings cannot be negative."
+    case .incompleteBudget:
+        return swedish ? "Budget saknar inkomst eller utgifter. Lägg till budgetdata först." : "Budget income or expenses are missing. Add budget data first."
+    case .invalidLoanSchedule:
+        return swedish ? "Låneschemat innehåller negativa betalningar eller skulder. Kontrollera Lån-fliken." : "The loan schedule contains negative payments or debt. Check the Loans tab."
+    case .missingLoanSchedule(let offsets):
+        let list = offsets.map { String($0) }.joined(separator: ", ")
+        return swedish
+            ? "Låneschemat saknar år: \(list). Kontrollera Lån-fliken."
+            : "The loan schedule is missing years: \(list). Check the Loans tab."
+    case .unexpected:
+        return swedish
+            ? "Prognosen kunde inte beräknas. Kontrollera Budget och Lån."
+            : "The forecast could not be calculated. Check Budget and Loans."
+    }
+}
+
 /// User-editable assumptions for the Hem future simulation, persisted to
 /// UserDefaults (same pattern as `CalcSettings`).
 @Observable
@@ -41,52 +65,65 @@ public struct FutureSimulationCard: View {
         Calendar.current.component(.year, from: Date())
     }
 
-    private var projection: [SimulationYear]? {
+    private var projection: Result<[SimulationYear], FutureSimulationError> {
         guard let income = values.budgetIncome,
-              let expenses = values.budgetExpensesExcludingLoans else { return nil }
-        return FutureSimulation.project(
-            monthlyIncome: income,
-            monthlyExpensesExcludingLoans: -expenses, // stored negative by convention
-            loanSchedule: values.loanSchedule,
-            assumptions: settings.assumptions,
-            monthlySavings: values.budgetSavings)
-    }
-
-    public var body: some View {
-        if let years = projection, let last = years.last {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(swedish ? "Framtidsprognos" : "Future outlook")
-                        .font(.headline)
-                    Spacer()
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel(swedish ? "Ändra antaganden" : "Change assumptions")
-                }
-                .sheet(isPresented: $showSettings) {
-                    SimulationSettingsSheet(values: values, settings: settings)
-                }
-
-                headline(last: last)
-
-                Divider()
-
-                ForEach(milestones(in: years)) { year in
-                    milestoneRow(year)
-                }
-
-                Text(assumptionsFootnote)
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 4)
+              let expenses = values.budgetExpensesExcludingLoans else {
+            return .failure(.incompleteBudget)
+        }
+        do {
+            return .success(try FutureSimulation.project(
+                monthlyIncome: income,
+                monthlyExpensesExcludingLoans: abs(expenses), // Budget stores expenses as negative; simulation requires a positive magnitude.
+                loanSchedule: values.loanSchedule,
+                assumptions: settings.assumptions,
+                monthlySavings: values.budgetSavings))
+        } catch let error as FutureSimulationError {
+            return .failure(error)
+        } catch {
+            return .failure(.unexpected(String(describing: error)))
         }
     }
 
-    private func headline(last: SimulationYear) -> some View {
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(swedish ? "Framtidsprognos" : "Future outlook")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(swedish ? "Ändra antaganden" : "Change assumptions")
+            }
+            .sheet(isPresented: $showSettings) {
+                SimulationSettingsSheet(values: values, settings: settings)
+            }
+
+            switch projection {
+            case .success(let years):
+                if let last = years.last {
+                    headline(last: last, years: years)
+                    Divider()
+                    ForEach(milestones(in: years)) { year in
+                        milestoneRow(year)
+                    }
+                }
+            case .failure(let error):
+                Text(simulationErrorText(error, swedish: swedish))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Text(assumptionsFootnote)
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func headline(last: SimulationYear, years: [SimulationYear]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(swedish
                  ? "Om \(settings.horizonYears) år (\(currentYear + settings.horizonYears)):"
@@ -95,10 +132,10 @@ public struct FutureSimulationCard: View {
             Text("\(EconomyLocale.kr(last.surplus)) kr \(swedish ? "i månadsöverskott" : "monthly surplus")")
                 .font(.title3.bold())
             Text(swedish
-                 ? "Sparat totalt: \(EconomyLocale.kr(last.cumulativeSurplus)) kr"
-                 : "Saved in total: \(EconomyLocale.kr(last.cumulativeSurplus)) kr")
+                 ? "Sparat totalt: \(EconomyLocale.kr(last.cumulativeSavings)) kr"
+                 : "Saved in total: \(EconomyLocale.kr(last.cumulativeSavings)) kr")
                 .font(.subheadline).foregroundStyle(.secondary)
-            if let debtFree = FutureSimulation.debtFreeOffset(in: projection ?? []) {
+            if let debtFree = FutureSimulation.debtFreeOffset(in: years) {
                 Text(swedish
                      ? "Skuldfri \(currentYear + debtFree)"
                      : "Debt-free \(currentYear + debtFree)")
@@ -156,13 +193,23 @@ struct SimulationSettingsSheet: View {
         Calendar.current.component(.year, from: Date())
     }
 
-    private var projection: [SimulationYear] {
-        FutureSimulation.project(
-            monthlyIncome: values.budgetIncome ?? 0,
-            monthlyExpensesExcludingLoans: -(values.budgetExpensesExcludingLoans ?? 0),
-            loanSchedule: values.loanSchedule,
-            assumptions: settings.assumptions,
-            monthlySavings: values.budgetSavings)
+    private var projection: Result<[SimulationYear], FutureSimulationError> {
+        guard let income = values.budgetIncome,
+              let expenses = values.budgetExpensesExcludingLoans else {
+            return .failure(.incompleteBudget)
+        }
+        do {
+            return .success(try FutureSimulation.project(
+                monthlyIncome: income,
+                monthlyExpensesExcludingLoans: abs(expenses), // Budget stores expenses as negative; simulation requires a positive magnitude.
+                loanSchedule: values.loanSchedule,
+                assumptions: settings.assumptions,
+                monthlySavings: values.budgetSavings))
+        } catch let error as FutureSimulationError {
+            return .failure(error)
+        } catch {
+            return .failure(.unexpected(String(describing: error)))
+        }
     }
 
     var body: some View {
@@ -181,23 +228,30 @@ struct SimulationSettingsSheet: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section(swedish ? "År för år" : "Year by year") {
-                    ForEach(projection) { year in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(year.offset == 0
-                                 ? "\(swedish ? "I år" : "This year") (\(currentYear))"
-                                 : "\(currentYear + year.offset)")
-                                .font(.subheadline.bold())
-                            Text(swedish
-                                 ? "Inkomst \(EconomyLocale.kr(year.income)) kr · Utgifter \(EconomyLocale.kr(year.expenses)) kr · Lån \(EconomyLocale.kr(Int(year.loanPayment.rounded()))) kr"
-                                 : "Income \(EconomyLocale.kr(year.income)) kr · Expenses \(EconomyLocale.kr(year.expenses)) kr · Loan \(EconomyLocale.kr(Int(year.loanPayment.rounded()))) kr")
+                    switch projection {
+                    case .success(let years):
+                        ForEach(years) { year in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(year.offset == 0
+                                     ? "\(swedish ? "I år" : "This year") (\(currentYear))"
+                                     : "\(currentYear + year.offset)")
+                                    .font(.subheadline.bold())
+                                Text(swedish
+                                     ? "Inkomst \(EconomyLocale.kr(year.income)) kr · Utgifter \(EconomyLocale.kr(year.expenses)) kr · Lån \(EconomyLocale.kr(Int(year.loanPayment.rounded()))) kr"
+                                     : "Income \(EconomyLocale.kr(year.income)) kr · Expenses \(EconomyLocale.kr(year.expenses)) kr · Loan \(EconomyLocale.kr(Int(year.loanPayment.rounded()))) kr")
                                 .font(.footnote).foregroundStyle(.secondary)
-                            Text(swedish
-                                 ? "Överskott \(EconomyLocale.kr(year.surplus)) kr/mån · Skuld \(EconomyLocale.kr(year.remainingDebt)) kr"
-                                 : "Surplus \(EconomyLocale.kr(year.surplus)) kr/mo · Debt \(EconomyLocale.kr(year.remainingDebt)) kr")
+                                Text(swedish
+                                     ? "Överskott \(EconomyLocale.kr(year.surplus)) kr/mån · Skuld \(EconomyLocale.kr(year.remainingDebt)) kr"
+                                     : "Surplus \(EconomyLocale.kr(year.surplus)) kr/mo · Debt \(EconomyLocale.kr(year.remainingDebt)) kr")
                                 .font(.footnote)
                                 .foregroundColor(year.surplus >= 0 ? .green : .red)
+                            }
+                            .padding(.vertical, 2)
                         }
-                        .padding(.vertical, 2)
+                    case .failure(let error):
+                        Text(simulationErrorText(error, swedish: swedish))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

@@ -21,8 +21,11 @@ struct RiksdalerApp: App {
 struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var householdStore = HouseholdStore.shared
+    @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
 
     init() {
+        EconomyStore.shared.setLanguage(languageCode)
 #if DEBUG
         // `-EkReset` wipes persisted data (household JSON files + all
         // UserDefaults) before seeding, so UI tests start from a clean
@@ -59,8 +62,7 @@ struct RootTabView: View {
                 $0.budgetSavings = 3_500
                 // Same schedule Skuldfri publishes, so the Hem future
                 // simulation card is populated without visiting Lån first.
-                let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule))
-                $0.loanSchedule = Dictionary(uniqueKeysWithValues: demoCost.totalBills().map {
+                $0.loanSchedule = Dictionary(uniqueKeysWithValues: Loan.simulationSchedule(for: Loan.demoLoans).map {
                     ($0.year, EconomyValues.LoanYear(
                         monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
                         owed: Int($0.owed.rounded())))
@@ -150,12 +152,12 @@ struct RootTabView: View {
             // now instead of waiting for the Budget tab to load.
             #if DEBUG
             if !EconomyStore.shared.demoSeeded {
-                BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
-                publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
+                BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
+                publishLoanTotals(householdID: householdStore.selectedHouseholdID)
             }
             #else
-            BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
-            publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
+            BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
+            publishLoanTotals(householdID: householdStore.selectedHouseholdID)
             #endif
             // Pension accrual feeds the Hem savings card; it depends
             // only on persisted settings, so it is safe in demo mode too.
@@ -166,6 +168,18 @@ struct RootTabView: View {
             guard let tab else { return }
             selection = tab.rawValue
             _ = EconomyStore.shared.consumeTabRequest()
+        }
+        .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
+            // Home must not retain totals from the previous household.
+            #if DEBUG
+            if !EconomyStore.shared.demoSeeded {
+                BudgetTotals.publish(householdID: householdID)
+                publishLoanTotals(householdID: householdID)
+            }
+            #else
+            BudgetTotals.publish(householdID: householdID)
+            publishLoanTotals(householdID: householdID)
+            #endif
         }
     }
 }
