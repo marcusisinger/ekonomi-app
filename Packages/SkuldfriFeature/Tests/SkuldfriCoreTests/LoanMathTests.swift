@@ -28,7 +28,7 @@ final class LoanMathTests: XCTestCase {
         XCTAssertEqual(loan.firstMonthly, 40_000 / 12, accuracy: 0.001)
         let schedule = loan.paybackSchedule
         XCTAssertEqual(schedule.count, 25)
-        XCTAssertEqual(loan.owedAtYear(0), 1_000_000)
+        XCTAssertEqual(loan.owedAtYear(0), 960_000) // debt after the first year's payments
         XCTAssertEqual(loan.owedAtYear(24), 0)         // fully paid in the last year
         XCTAssertEqual(loan.monthlyAtYear(year: 0), loan.firstMonthly, accuracy: 0.001)
     }
@@ -211,11 +211,33 @@ extension LoanMathTests {
         var loan = makeLoan()  // 1M, 0 %, 25 years
         loan.startMonth = 7    // six months left in the first year
         let schedule = loan.paybackSchedule
+        let monthlyPrincipal = 1_000_000.0 / 294.0 // 25 * 12 - 6 payments
         XCTAssertEqual(schedule.count, 25)
-        XCTAssertEqual(schedule[0].due, 20_000, accuracy: 0.001)      // half of 40 000
-        XCTAssertEqual(schedule[0].owed, 980_000, accuracy: 0.001)
-        XCTAssertEqual(schedule[0].monthlyMortgage, 40_000 / 12, accuracy: 0.001)
-        XCTAssertEqual(schedule[1].due, 40_000, accuracy: 0.001)     // full years again
+        XCTAssertEqual(schedule[0].due, monthlyPrincipal * 6, accuracy: 0.001)
+        XCTAssertEqual(schedule[0].owed, 1_000_000 - monthlyPrincipal * 6, accuracy: 0.001)
+        XCTAssertEqual(schedule[0].monthlyMortgage, monthlyPrincipal, accuracy: 0.001)
+        XCTAssertEqual(schedule[1].due, monthlyPrincipal * 12, accuracy: 0.001)
+        XCTAssertEqual(schedule.last!.owed, 0, accuracy: 0.001)
+    }
+
+    func testMidYearAnnuitetReachesRest() {
+        var loan = makeLoan(annuitet: true)
+        loan.interest = 2.0
+        loan.startMonth = 7
+        loan.includeRest = true
+        loan.restPercent = 20
+        let schedule = loan.paybackSchedule
+        XCTAssertEqual(schedule.last!.owed, Double(loan.restOwed), accuracy: 0.001)
+        XCTAssertEqual(schedule[0].due, schedule[1].due * 0.5, accuracy: 0.001)
+    }
+
+    func testRateOverridesStillReachRest() {
+        var loan = makeLoan(annuitet: true)
+        loan.interest = 2.0
+        loan.interestByYear = [2026: 6.0]
+        loan.includeRest = true
+        loan.restPercent = 20
+        XCTAssertEqual(loan.paybackSchedule.last!.owed, Double(loan.restOwed), accuracy: 0.001)
     }
 
     func testStartMonthJanuaryMatchesFullYearSchedule() {
@@ -294,5 +316,76 @@ extension LoanMathTests {
         let payment = Loan.loanPayment(for: loan)
         XCTAssertNotNil(payment)
         XCTAssertEqual(payment!.monthlyInterest, loan.paybackSchedule[0].monthlyInterest, accuracy: 0.001)
+    }
+
+    func testSimulationScheduleIncludesPrestartDebtForFutureLoan() {
+        var loan = makeLoan()
+        loan.years = 2
+        loan.startYear = 2026           // offset +2
+        let bills = Loan.simulationSchedule(for: [loan], throughOffset: 3)
+        XCTAssertEqual(bills.map(\.year), [0, 1, 2, 3])
+        XCTAssertEqual(bills[0].owed, Double(loan.owed), accuracy: 0.001)
+        XCTAssertEqual(bills[1].owed, Double(loan.owed), accuracy: 0.001)
+        XCTAssertEqual(bills[2].owed, 500_000, accuracy: 0.001)
+        XCTAssertEqual(bills[3].owed, 0, accuracy: 0.001)
+        XCTAssertEqual(bills[0].monthlyMortgage, 0, accuracy: 0.001)
+        XCTAssertEqual(bills[2].monthlyMortgage, 500_000 / 12, accuracy: 0.001)
+    }
+
+    func testSimulationScheduleMarksFinishedLoanPaidOff() {
+        var loan = makeLoan()
+        loan.startYear = 2020           // offset -4
+        loan.years = 3                  // last offset -2
+        let bills = Loan.simulationSchedule(for: [loan], throughOffset: 2)
+        XCTAssertEqual(bills.count, 3)
+        for bill in bills {
+            XCTAssertEqual(bill.owed, 0, accuracy: 0.001)
+            XCTAssertEqual(bill.monthlyMortgage, 0, accuracy: 0.001)
+        }
+    }
+
+    func testSimulationScheduleCarriesBalloonDebtAfterSchedule() {
+        var loan = makeLoan()
+        loan.startYear = 2020           // offset -4
+        loan.years = 3                  // last offset -2
+        loan.includeRest = true
+        loan.restPercent = 20
+        let bills = Loan.simulationSchedule(for: [loan], throughOffset: 2)
+        XCTAssertEqual(bills.map(\.owed), [200_000.0, 200_000.0, 200_000.0])
+        for bill in bills {
+            XCTAssertEqual(bill.monthlyMortgage, 0, accuracy: 0.001)
+        }
+    }
+
+    func testSimulationScheduleUsesProratedPaymentForPartialFirstYear() {
+        var loan = makeLoan()
+        loan.years = 2
+        loan.startMonth = 7 // six payments in the first calendar year
+        let schedule = loan.paybackSchedule
+        let bills = Loan.simulationSchedule(for: [loan], throughOffset: 1)
+
+        XCTAssertEqual(bills[0].due, schedule[0].due, accuracy: 0.001)
+        XCTAssertEqual(bills[0].monthlyMortgage, schedule[0].due / 12.0, accuracy: 0.001)
+        XCTAssertEqual(bills[1].monthlyMortgage, schedule[1].due / 12.0, accuracy: 0.001)
+        // The current-payment API deliberately keeps the full active-month
+        // payment, rather than the simulation's yearly average.
+        XCTAssertEqual(
+            Loan.loanPayment(for: loan)!.monthly,
+            schedule[0].monthlyInterest + schedule[0].monthlyMortgage,
+            accuracy: 0.001
+        )
+    }
+
+    func testSimulationScheduleAggregatesCurrentAndFutureLoans() {
+        var current = makeLoan()
+        current.years = 2
+        var future = makeLoan()
+        future.years = 2
+        future.startYear = 2026         // offset +2
+        let bills = Loan.simulationSchedule(for: [current, future], throughOffset: 3)
+        XCTAssertEqual(bills[0].owed, 1_500_000, accuracy: 0.001)
+        XCTAssertEqual(bills[1].owed, 1_000_000, accuracy: 0.001)
+        XCTAssertEqual(bills[2].owed, 500_000, accuracy: 0.001)
+        XCTAssertEqual(bills[3].owed, 0, accuracy: 0.001)
     }
 }

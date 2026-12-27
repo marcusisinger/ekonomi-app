@@ -50,8 +50,7 @@ struct RootTabView: View {
                 $0.budgetSavings = 3_500
                 // Same schedule Skuldfri publishes, so the Hem future
                 // simulation card is populated without visiting Lån first.
-                let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule))
-                $0.loanSchedule = Dictionary(uniqueKeysWithValues: demoCost.totalBills().map {
+                $0.loanSchedule = Dictionary(uniqueKeysWithValues: Loan.simulationSchedule(for: Loan.demoLoans).map {
                     ($0.year, EconomyValues.LoanYear(
                         monthlyPayment: $0.monthlyInterest + $0.monthlyMortgage,
                         owed: Int($0.owed.rounded())))
