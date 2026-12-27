@@ -99,7 +99,11 @@ public struct FutureSimulationCard: View {
                 .accessibilityLabel(swedish ? "Ändra antaganden" : "Change assumptions")
             }
             .sheet(isPresented: $showSettings) {
-                SimulationSettingsSheet(values: values, settings: settings)
+                SimulationSettingsSheet(
+                    values: values,
+                    settings: settings,
+                    dismissSheet: { showSettings = false }
+                )
             }
 
             switch projection {
@@ -187,8 +191,14 @@ public struct FutureSimulationCard: View {
 struct SimulationSettingsSheet: View {
     let values: EconomyValues
     @Bindable var settings: SimulationSettings
+    let dismissSheet: () -> Void
 
     private var swedish: Bool { EconomyLocale.isSwedish }
+
+    private func percentText(_ rate: Double) -> String {
+        let number = rate == rate.rounded() ? "\(Int(rate))" : "\(rate)"
+        return swedish ? "\(number) %" : "\(number)%"
+    }
     private var currentYear: Int {
         Calendar.current.component(.year, from: Date())
     }
@@ -216,11 +226,11 @@ struct SimulationSettingsSheet: View {
         NavigationStack {
             Form {
                 Section(swedish ? "Antaganden" : "Assumptions") {
-                    Stepper(swedish ? "Lönstillväxt" : "Salary growth",
+                    Stepper("\(swedish ? "Lönstillväxt" : "Salary growth"): \(percentText(settings.salaryGrowth))",
                             value: $settings.salaryGrowth, in: -5...10, step: 0.5)
-                    Stepper(swedish ? "Inflation" : "Inflation",
+                    Stepper("\(swedish ? "Inflation" : "Inflation"): \(percentText(settings.inflation))",
                             value: $settings.inflation, in: -2...10, step: 0.5)
-                    Stepper(swedish ? "Horisont" : "Horizon",
+                    Stepper("\(swedish ? "Horisont" : "Horizon"): \(settings.horizonYears) \(swedish ? "år" : "years")",
                             value: $settings.horizonYears, in: 1...30, step: 1)
                     Text(swedish
                          ? "Lånebetalningar och kvarvarande skuld följer låneschemat i Lån-fliken."
@@ -258,7 +268,9 @@ struct SimulationSettingsSheet: View {
             .navigationTitle(swedish ? "Framtidsprognos" : "Future outlook")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(swedish ? "Klar" : "Done") {}
+                    Button(swedish ? "Klar" : "Done") {
+                        dismissSheet()
+                    }
                 }
             }
         }
