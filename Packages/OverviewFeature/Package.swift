@@ -13,6 +13,7 @@ let package = Package(
         .package(path: "../BudgetFeature")
     ],
     targets: [
-        .target(name: "OverviewFeature", dependencies: ["EconomyKit", "BudgetFeature"])
+        .target(name: "OverviewFeature", dependencies: ["EconomyKit", "BudgetFeature"]),
+        .testTarget(name: "OverviewFeatureTests", dependencies: ["OverviewFeature"])
     ]
 )

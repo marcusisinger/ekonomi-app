@@ -1,7 +1,7 @@
 import SwiftUI
 import EconomyKit
 
-private func simulationErrorText(_ error: FutureSimulationError, swedish: Bool) -> String {
+func simulationErrorText(_ error: FutureSimulationError, swedish: Bool) -> String {
     switch error {
     case .negativeIncome:
         return swedish ? "Negativ inkomst kan inte prognostiseras. Kontrollera Budget." : "Income cannot be negative. Check Budget."

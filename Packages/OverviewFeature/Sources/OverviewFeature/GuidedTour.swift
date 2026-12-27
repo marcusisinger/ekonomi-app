@@ -91,7 +91,7 @@ public struct GuidedTour: View {
                 HStack(spacing: 8) {
                     ForEach(steps.indices, id: \.self) { i in
                         Circle()
-                            .fill(i == stepIndex ? Color(.label) : Color(.tertiaryLabel))
+                            .fill(Color.primary.opacity(i == stepIndex ? 1 : 0.3))
                             .frame(width: 8, height: 8)
                     }
                 }
@@ -114,7 +114,9 @@ public struct GuidedTour: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle(swedish ? "Välkommen till Riksdaler" : "Welcome to Riksdaler")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .principal) { EmptyView() }
             }
