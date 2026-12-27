@@ -17,6 +17,10 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    # Cache compiled modules so simulator rebuilds and test reruns after
+    # small edits are much faster. Safe: the cache is per-machine and
+    # invalidated on source/header changes.
+    COMPILATION_CACHING: YES
     # Automatic signing with the personal team. Kept here (not only in the
     # generated, gitignored Riksdaler.xcodeproj) so `xcodegen generate`
     # does not reset the team and force re-applying signing in Xcode.

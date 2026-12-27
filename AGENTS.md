@@ -24,9 +24,16 @@ All work happens on the Mac, not locally:
 - iOS app + UI tests:
   `xcodebuild test -scheme Riksdaler -destination "platform=iOS Simulator,id=F7D69D49-70F9-49C0-BAE2-9EC263758767" -derivedDataPath build/DerivedData`
 - Package tests (macOS, fast): `cd Packages/<Pkg> && swift test`.
-  The `SkuldfriFeature` Xcode scheme has **no test action** — use
-  `swift test` there. `SkuldfriCore` holds the pure math; keep it
-  decoupled from iOS-only UI.
+  The generated package schemes (including `SkuldfriFeature`) have
+  **no test action** — `xcodebuild test -scheme SkuldfriFeature`
+  errors — so package unit tests always go through `swift test`.
+  `SkuldfriCore` holds the pure math; keep it decoupled from iOS-only UI.
+- Speeding up UI-test iteration: `project.yml` sets
+  `COMPILATION_CACHING: YES`. Build once with
+  `xcodebuild build-for-testing -scheme Riksdaler -destination ... -derivedDataPath build/DerivedData`,
+  then rerun a single test without rebuilding with
+  `xcodebuild test-without-building -scheme Riksdaler -only-testing:RiksdalerUITests/<Class>/<method> -destination ... -derivedDataPath build/DerivedData`
+  (same destination and DerivedData path as the build).
 - UI-test `XCTAttachment` screenshots are **not retained** in the
   xcresult bundle with this setup. For visual verification, install
   the built `.app`, launch it with launch args (below), and use
@@ -34,6 +41,11 @@ All work happens on the Mac, not locally:
 
 ## Launch args (DEBUG only, in `RiksdalerApp`)
 
+- `-EkReset` — wipes persisted data (household JSON files in
+  Documents + all UserDefaults) before seeding. **UI tests must pass
+  it before `-EkSeed`**: launches do not clear the app container, so
+  data written by an earlier run (e.g. loan links) persists and
+  disables the same loans in the next run.
 - `-EkSeed` — fills the store with demo data (members Marcus/Eleni,
   loans, salary 32 000, first kommun).
 - `-EkSkipOnboarding` — pre-marks onboarding as seen.
