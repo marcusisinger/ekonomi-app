@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var newHouseholdName = ""
     @State private var copyCurrentDataToNewHousehold = false
     @State private var showDeleteHouseholdConfirmation = false
+    @State private var householdError: String? = nil
     @State private var testing: Set<String> = []
     // Tax-table info for the selected kommun (moved here from the old SkatteView).
     @State private var tabellnr: Int? = nil
@@ -73,6 +74,9 @@ struct SettingsView: View {
             }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
+                if let householdError {
+                    Text(householdError).foregroundStyle(.red)
+                }
                 Picker(EconomyLocale.isSwedish ? "Hushåll" : "Household", selection: Binding(
                     get: { householdStore.selectedHouseholdID },
                     set: { householdStore.selectHousehold(id: $0) })) {
@@ -95,8 +99,15 @@ struct SettingsView: View {
                                     isPresented: $showDeleteHouseholdConfirmation, titleVisibility: .visible) {
                     Button(EconomyLocale.isSwedish ? "Ta bort" : "Delete", role: .destructive) {
                         if let id = householdStore.selectedHouseholdID {
-                            HouseholdDataFiles.deleteHouseholdData(householdID: id, in: HouseholdDataFiles.documentDirectory)
-                            householdStore.removeHousehold(id: id)
+                            householdError = nil
+                            do {
+                                try HouseholdDataFiles.deleteHouseholdData(householdID: id, in: HouseholdDataFiles.documentDirectory)
+                                householdStore.removeHousehold(id: id)
+                            } catch {
+                                householdError = EconomyLocale.isSwedish
+                                    ? "Hushållet kunde inte tas bort helt. Hushållet finns kvar."
+                                    : "The household could not be deleted completely. The household is still present."
+                            }
                         }
                     }
                     Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel", role: .cancel) {}
@@ -263,9 +274,16 @@ struct SettingsView: View {
         // current household id must be captured first.
         let sourceID = householdStore.selectedHouseholdID
         let copy = copyCurrentDataToNewHousehold && sourceID != nil
+        householdError = nil
         let household = householdStore.addHousehold(named: name)
         if copy, let sourceID {
-            HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
+            do {
+                try HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
+            } catch {
+                householdError = EconomyLocale.isSwedish
+                    ? "Budgeten och lånen kunde inte kopieras. Försök igen."
+                    : "The budget and loans could not be copied. Try again."
+            }
         }
         newHouseholdName = ""
     }

@@ -63,7 +63,7 @@ final class HouseholdDataFilesTests: XCTestCase {
         let source = UUID(), destination = UUID()
         try write("cats", kind: .categories, householdID: source)
         try write("loans", kind: .loans, householdID: source)
-        XCTAssertTrue(HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
+        XCTAssertTrue(try HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
         XCTAssertEqual(try read(kind: .categories, householdID: destination), "cats")
         XCTAssertEqual(try read(kind: .loans, householdID: destination), "loans")
     }
@@ -71,10 +71,25 @@ final class HouseholdDataFilesTests: XCTestCase {
     func testCopySkipsMissingFiles() throws {
         let source = UUID(), destination = UUID()
         try write("cats", kind: .categories, householdID: source)
-        XCTAssertTrue(HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
+        XCTAssertTrue(try HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: HouseholdDataFiles.url(in: dir, kind: .loans, householdID: destination).path))
-        XCTAssertFalse(HouseholdDataFiles.copyHouseholdData(from: UUID(), to: UUID(), in: dir))
+        XCTAssertFalse(try HouseholdDataFiles.copyHouseholdData(from: UUID(), to: UUID(), in: dir))
+    }
+
+    func testMissingSourceDoesNotDestroyExistingDestination() throws {
+        let source = UUID(), destination = UUID()
+        try write("old destination", kind: .categories, householdID: destination)
+        XCTAssertFalse(try HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
+        XCTAssertEqual(try read(kind: .categories, householdID: destination), "old destination")
+    }
+
+    func testCopyReplacesDestinationOnlyAfterReadingSource() throws {
+        let source = UUID(), destination = UUID()
+        try write("new", kind: .categories, householdID: source)
+        try write("old", kind: .categories, householdID: destination)
+        XCTAssertTrue(try HouseholdDataFiles.copyHouseholdData(from: source, to: destination, in: dir))
+        XCTAssertEqual(try read(kind: .categories, householdID: destination), "new")
     }
 
     func testDeleteHouseholdData() throws {
@@ -82,7 +97,7 @@ final class HouseholdDataFilesTests: XCTestCase {
         try write("cats", kind: .categories, householdID: id)
         try write("loans", kind: .loans, householdID: id)
         try write("other", kind: .categories, householdID: other)
-        HouseholdDataFiles.deleteHouseholdData(householdID: id, in: dir)
+        try HouseholdDataFiles.deleteHouseholdData(householdID: id, in: dir)
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: HouseholdDataFiles.url(in: dir, kind: .categories, householdID: id).path))
         XCTAssertFalse(FileManager.default.fileExists(
