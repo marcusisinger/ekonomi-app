@@ -188,6 +188,7 @@ struct SalaryInput2 : View {
                             fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
                             lineWidth: 7,
                             showText: false).frame(width: 40, height: 40)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
                         Text(EconomyLocale.isSwedish
