@@ -74,15 +74,19 @@ final class EconomyStoreTests: XCTestCase {
         let store = EconomyStore()
         var seen: [EconomyValues] = []
         let token = store.observe { values, _ in seen.append(values) }
+        defer { store.removeObserver(token) }
 
-        store.setLanguage("SV")
-        XCTAssertEqual(store.values.languageCode, "sv")
-        XCTAssertEqual(seen.last?.languageCode, "sv")
+        // Move to the opposite of the host's default locale so the change
+        // always notifies, whatever language the test machine uses.
+        let other = store.values.languageCode == "sv" ? "en" : "sv"
+        store.setLanguage(other.uppercased())
+        XCTAssertEqual(store.values.languageCode, other)
+        XCTAssertEqual(seen.last?.languageCode, other)
+        XCTAssertEqual(seen.count, 2) // initial value plus one valid change
 
         store.setLanguage("de")
-        XCTAssertEqual(store.values.languageCode, "sv")
-        XCTAssertEqual(seen.count, 2) // initial value plus one valid change
-        store.removeObserver(token)
+        XCTAssertEqual(store.values.languageCode, other)
+        XCTAssertEqual(seen.count, 2)
     }
 
     func testUpsertParentalBenefitKeepsOtherPersons() {
