@@ -21,6 +21,7 @@ struct RiksdalerApp: App {
 struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
+    @ObservedObject private var householdStore = HouseholdStore.shared
 
     init() {
 #if DEBUG
@@ -140,12 +141,12 @@ struct RootTabView: View {
             // now instead of waiting for the Budget tab to load.
             #if DEBUG
             if !EconomyStore.shared.demoSeeded {
-                BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
-                publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
+                BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
+                publishLoanTotals(householdID: householdStore.selectedHouseholdID)
             }
             #else
-            BudgetTotals.publish(householdID: HouseholdStore.shared.selectedHouseholdID)
-            publishLoanTotals(householdID: HouseholdStore.shared.selectedHouseholdID)
+            BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
+            publishLoanTotals(householdID: householdStore.selectedHouseholdID)
             #endif
             // Pension accrual feeds the Hem savings card; it depends
             // only on persisted settings, so it is safe in demo mode too.
@@ -156,6 +157,18 @@ struct RootTabView: View {
             guard let tab else { return }
             selection = tab.rawValue
             _ = EconomyStore.shared.consumeTabRequest()
+        }
+        .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
+            // Home must not retain totals from the previous household.
+            #if DEBUG
+            if !EconomyStore.shared.demoSeeded {
+                BudgetTotals.publish(householdID: householdID)
+                publishLoanTotals(householdID: householdID)
+            }
+            #else
+            BudgetTotals.publish(householdID: householdID)
+            publishLoanTotals(householdID: householdID)
+            #endif
         }
     }
 }
