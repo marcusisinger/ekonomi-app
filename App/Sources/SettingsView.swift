@@ -20,6 +20,8 @@ struct SettingsView: View {
     @State private var tabellnr: Int? = nil
     @State private var totalSats: Double = 0
     @State private var taxFootnote: String = ""
+    @State private var taxError: String? = nil
+    @State private var taxDataPossibleStale = false
     private let skatteverket = Skatt()
 
     // Public data APIs only — the app is not affiliated with any of them.
@@ -138,6 +140,16 @@ struct SettingsView: View {
                     ForEach(CalcSettings.kommunlista(), id: \.self) { opt in
                         Text(opt).tag(opt)
                     }
+                }
+                if let taxError {
+                    Text(taxError).foregroundStyle(.red)
+                }
+                if taxDataPossibleStale {
+                    Text(EconomyLocale.isSwedish
+                         ? "Sparad skattdata kan vara föråldrad."
+                         : "Cached tax data may be stale.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
                 if tabellnr != nil {
                     VStack(alignment: .leading, spacing: 8) {
@@ -259,24 +271,64 @@ struct SettingsView: View {
     }
 
     private func refetchTax() async {
-        guard !settings.kommun.isEmpty else { tabellnr = nil; return }
+        let kommunInput = settings.kommun
+        let kommun = kommunInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let memberID = householdStore.selectedMemberID
+        let kyrka = settings.kyrka(forMemberID: memberID)
+        let year = settings.år
+        guard !kommun.isEmpty else {
+            tabellnr = nil
+            totalSats = 0
+            taxFootnote = ""
+            taxError = nil
+            taxDataPossibleStale = false
+            return
+        }
         do {
             let (tab, sats, komm, lant, _) = try await skatteverket.getSkattetabell(
-                kommun: settings.kommun, kyrka: effectiveKyrka, år: settings.år)
-            guard tab > 0 else { tabellnr = nil; return }
-            tabellnr = tab
-            totalSats = effectiveKyrka ? sats : komm + lant
-            let kyrko = max(0, sats - komm - lant)
-            taxFootnote = effectiveKyrka
-                ? (EconomyLocale.isSwedish
-                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
-                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")
-                : (EconomyLocale.isSwedish
-                    ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
-                    : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) % (excl. church tax)")
+                kommun: kommun, kyrka: kyrka, år: year)
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            guard tab > 0 else {
+                throw PublicAPIError.invalidResponse("Missing tax table")
+            }
+            applyTaxTable(tab: tab, sats: sats, komm: komm, lant: lant, kyrka: kyrka)
+            taxError = nil
+            taxDataPossibleStale = false
         } catch {
-            tabellnr = nil
+            guard !Task.isCancelled,
+                  settings.kommun == kommunInput,
+                  settings.kyrka(forMemberID: memberID) == kyrka, settings.år == year,
+                  householdStore.selectedMemberID == memberID else { return }
+            if let cached = Skatt.cachedTabell(kommun: kommun, kyrka: kyrka, år: year) {
+                applyTaxTable(tab: cached.0, sats: cached.1, komm: cached.2,
+                              lant: cached.3, kyrka: kyrka)
+                taxDataPossibleStale = true
+            } else {
+                tabellnr = nil
+                totalSats = 0
+                taxFootnote = ""
+                taxDataPossibleStale = false
+            }
+            taxError = EconomyLocale.isSwedish
+                ? "Skattdata kunde inte hämtas. Sparad data visas om den finns."
+                : "Tax data could not be fetched. Cached data is shown if available."
         }
+    }
+
+    private func applyTaxTable(tab: Int, sats: Double, komm: Double, lant: Double, kyrka: Bool) {
+        tabellnr = tab
+        totalSats = kyrka ? sats : komm + lant
+        let kyrko = max(0, sats - komm - lant)
+        taxFootnote = kyrka
+            ? (EconomyLocale.isSwedish
+                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) %  ·  Kyrka \(String(format: "%.1f", kyrko)) %"
+                : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) %  ·  Church \(String(format: "%.1f", kyrko)) %")
+            : (EconomyLocale.isSwedish
+                ? "Kommunal \(String(format: "%.1f", komm)) %  ·  Landsting \(String(format: "%.1f", lant)) % (exkl. kyrkoavgift)"
+                : "Municipal \(String(format: "%.1f", komm)) %  ·  County \(String(format: "%.1f", lant)) % (excl. church tax)")
     }
 
     @ViewBuilder

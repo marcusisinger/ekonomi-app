@@ -50,6 +50,37 @@ final class SalaryTaxTests: XCTestCase {
         XCTAssertEqual(SalaryTax.amount(salary: 30000, kolumn: 1, in: empty), 0)
     }
 
+    func testMalformedTableThrows() throws {
+        let empty = Skattekolumn(resultCount: 0, offset: 0, limit: 0, queryTime: 0, results: [])
+        XCTAssertThrowsError(try SalaryTax.validate(empty))
+        XCTAssertThrowsError(try SalaryTax.validatedAmount(salary: 30000, kolumn: 1, in: empty))
+    }
+
+    func testLimitCannotCauseOutOfRangeAccess() throws {
+        let table = try makeTable()
+        let shortened = Skattekolumn(
+            resultCount: 2, offset: 36, limit: 99, queryTime: 10,
+            results: [table.results[0]]
+        )
+        XCTAssertEqual(SalaryTax.amount(salary: 30000, kolumn: 1, in: shortened), 7500)
+    }
+
+    func testInvalidNumericValueThrows() throws {
+        let json = """
+        {"resultCount":1,"offset":36,"limit":1,"queryTime":10,"results":[
+          {"kolumn 1":"bad","kolumn 2":"0","kolumn 3":"0","kolumn 4":"0","kolumn 5":"0","kolumn 6":"0","kolumn 7":"0",
+           "inkomst fr.o.m.":"0","inkomst t.o.m.":"39999","tabellnr":"52","antal dgr":"365","år":"2024"}
+        ]}
+        """
+        let table = try JSONDecoder().decode(Skattekolumn.self, from: Data(json.utf8))
+        XCTAssertThrowsError(try SalaryTax.validate(table))
+        XCTAssertThrowsError(try SalaryTax.validatedAmount(salary: 30000, kolumn: 1, in: table))
+    }
+
+    func testMalformedJSONThrows() {
+        XCTAssertThrowsError(try PublicAPIClient.decode(Data("{bad".utf8), as: Skattekolumn.self, context: "tax table"))
+    }
+
     func testURLCarriesTableAndYear() throws {
         let url = try XCTUnwrap(SalaryTax.url(tabell: 52, år: 2024))
         XCTAssertTrue(url.absoluteString.contains("tabellnr=52"))

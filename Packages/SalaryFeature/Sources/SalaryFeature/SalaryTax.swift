@@ -73,39 +73,79 @@ public enum SalaryTax {
         return URL(string: encodedString)
     }
 
-    /// Tax in SEK for a monthly salary, using one column (1...7) of a tax table.
-    /// Table values are either absolute SEK amounts or percentages (< 100).
-    public static func amount(salary: Int, kolumn: Int, in table: Skattekolumn) -> Int {
-        if salary < taxFreeThreshold { return 0 }
-        guard !table.results.isEmpty else { return 0 }
+    /// Reject malformed rows before they can be cached or used for a calculation.
+    public static func validate(_ table: Skattekolumn) throws {
+        guard !table.results.isEmpty else {
+            throw PublicAPIError.invalidResponse("Tax table has no rows")
+        }
+        for row in table.results {
+            guard let from = Int(row.inkomstFrOM), from >= 0,
+                  let tableNumber = Int(row.tabellnr), tableNumber > 0 else {
+                throw PublicAPIError.invalidResponse("Invalid tax-table row")
+            }
+            for raw in [row.kolumn1, row.kolumn2, row.kolumn3, row.kolumn4,
+                        row.kolumn5, row.kolumn6, row.kolumn7] {
+                guard let value = Double(raw), value.isFinite, value >= 0,
+                      value <= Double(Int.max) else {
+                    throw PublicAPIError.invalidResponse("Invalid tax value")
+                }
+            }
+        }
+    }
 
-        // Find the last row whose "inkomst fr.o.m." is <= salary.
-        var index = 0
-        for i in 0..<min(table.limit, table.results.count) {
-            guard let from = Int(table.results[i].inkomstFrOM) else { continue }
-            if from > salary { break }
-            index = i
+    /// Validating calculation used by network code. Unlike `amount`, malformed
+    /// input throws instead of silently becoming a plausible zero tax value.
+    public static func validatedAmount(salary: Int, kolumn: Int, in table: Skattekolumn) throws -> Int {
+        guard salary >= 0, (1...7).contains(kolumn) else {
+            throw PublicAPIError.invalidResponse("Invalid salary or tax column")
+        }
+        if salary < taxFreeThreshold { return 0 }
+        try validate(table)
+
+        // Select the greatest eligible lower bound; do not assume row order or
+        // trust `limit` as the number of decoded rows.
+        var selected: KolumnResult?
+        var selectedFrom = -1
+        for row in table.results {
+            guard let from = Int(row.inkomstFrOM) else {
+                throw PublicAPIError.invalidResponse("Invalid tax-table row")
+            }
+            if from <= salary && from > selectedFrom {
+                selected = row
+                selectedFrom = from
+            }
+        }
+        guard let row = selected else {
+            throw PublicAPIError.invalidResponse("No tax row for salary")
         }
 
         let raw: String
         switch kolumn {
-        case 1: raw = table.results[index].kolumn1
-        case 2: raw = table.results[index].kolumn2
-        case 3: raw = table.results[index].kolumn3
-        case 4: raw = table.results[index].kolumn4
-        case 5: raw = table.results[index].kolumn5
-        case 6: raw = table.results[index].kolumn6
-        case 7: raw = table.results[index].kolumn7
-        default: return 0
+        case 1: raw = row.kolumn1
+        case 2: raw = row.kolumn2
+        case 3: raw = row.kolumn3
+        case 4: raw = row.kolumn4
+        case 5: raw = row.kolumn5
+        case 6: raw = row.kolumn6
+        case 7: raw = row.kolumn7
+        default: throw PublicAPIError.invalidResponse("Invalid tax column")
         }
-
-        guard let value = Float(raw) else { return 0 }
-        let skatt = Int(round(value))
-
-        // Percentages in the tables are stored as plain numbers (e.g. 25 = 25 %).
-        if skatt > 0 && skatt < 100 {
-            return Int(round(Double(skatt) / 100.0 * Double(salary)))
+        guard let value = Double(raw) else {
+            throw PublicAPIError.invalidResponse("Invalid tax value")
         }
-        return skatt
+        if value > 0 && value < 100 {
+            let percentTax = value / 100.0 * Double(salary)
+            guard percentTax <= Double(Int.max) else {
+                throw PublicAPIError.invalidResponse("Tax value is too large")
+            }
+            return Int(round(percentTax))
+        }
+        return Int(round(value))
+    }
+
+    /// Safe UI wrapper. Network/cached tables are validated before use; malformed
+    /// direct input still returns zero rather than crashing the view.
+    public static func amount(salary: Int, kolumn: Int, in table: Skattekolumn) -> Int {
+        (try? validatedAmount(salary: salary, kolumn: kolumn, in: table)) ?? 0
     }
 }

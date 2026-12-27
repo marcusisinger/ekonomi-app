@@ -30,35 +30,6 @@ struct Result: Codable {
     }
 }
 
-// MARK: - SkattekolumnRow
-struct SkattekolumnRow: Codable {
-    let next: String
-    let resultCount, offset, limit, queryTime: Int
-    let results: [KolumnResultRow]
-}
-
-// MARK: - Result
-struct KolumnResultRow: Codable {
-    let kolumn2, kolumn3, kolumn4, kolumn5: String
-    let kolumn6, kolumn7, tabellnr, antalDgr: String
-    let inkomstTOM, år, inkomstFrOM, kolumn1: String
-    
-    enum CodingKeys: String, CodingKey {
-        case kolumn2 = "kolumn 2"
-        case kolumn3 = "kolumn 3"
-        case kolumn4 = "kolumn 4"
-        case kolumn5 = "kolumn 5"
-        case kolumn6 = "kolumn 6"
-        case kolumn7 = "kolumn 7"
-        case tabellnr
-        case antalDgr = "antal dgr"
-        case inkomstTOM = "inkomst t.o.m."
-        case år
-        case inkomstFrOM = "inkomst fr.o.m."
-        case kolumn1 = "kolumn 1"
-    }
-}
-
 extension String {
     var urlEncoded: String? {
         let allowedCharacterSet = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "~-_.åäöÅÄÖ"))
@@ -80,7 +51,8 @@ public class Skatt: ObservableObject {
     }
 
     private static func tabellCacheKey(kommun: String, kyrka: Bool, år: Int) -> String {
-        "skattekolumnCache.tabell.\(kommun.uppercased())-\(kyrka ? 1 : 0)-\(år)"
+        let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return "skattekolumnCache.tabell.\(municipality)-\(kyrka ? 1 : 0)-\(år)"
     }
     private static func kolumnerCacheKey(tabell: Int, år: Int) -> String {
         "skattekolumnCache.kolumner.\(tabell)-\(år)"
@@ -92,184 +64,122 @@ public class Skatt: ObservableObject {
         }
     }
 
-    /// Synchronous cache lookup for the Lön tab's first paint: returns the last
-    /// fetched columns for this kommun/kyrka/year, or nil if never fetched.
-    static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> SkattekolumnRow? {
+    /// Synchronous cache lookup for the Lön tab's first paint. Invalid cached
+    /// rows are not treated as usable tax data.
+    static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> Skattekolumn? {
         guard !kommun.isEmpty,
               let tabellData = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
               let tabell = try? JSONDecoder().decode(TabellCache.self, from: tabellData),
               tabell.tabellnr > 0,
-              let kolData = UserDefaults.standard.data(forKey: kolumnerCacheKey(tabell: tabell.tabellnr, år: år)) else {
+              let kolData = UserDefaults.standard.data(forKey: kolumnerCacheKey(tabell: tabell.tabellnr, år: år)),
+              let row = try? JSONDecoder().decode(Skattekolumn.self, from: kolData) else {
             return nil
         }
-        return try? JSONDecoder().decode(SkattekolumnRow.self, from: kolData)
+        do {
+            try SalaryTax.validate(row)
+        } catch {
+            return nil
+        }
+        return row
     }
 
-    func getSkattekolumner(tabell: Int, år: Int) async throws -> SkattekolumnRow {    
-        let originalString = """
-https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36d95b17b95?tabellnr=\(tabell)&%C3%A5r=\(år)&_limit=500&_offset=36
-"""
-        let encodedString = originalString.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "!*'();@+$,#[]{} ").inverted)
-        
-        print(encodedString!)
-        
-        guard let url = URL(string: encodedString!) else { fatalError("Missing URL") }
-        
-        let (data, response) = try await URLSession.shared.data(from: url)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
-            print("network error 1")
+    /// Cache for the Settings summary, so a failed refresh can retain it and
+    /// explicitly mark it as possibly stale.
+    public static func cachedTabell(kommun: String, kyrka: Bool, år: Int) -> (Int, Double, Double, Double, Double)? {
+        guard let data = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
+              let cached = try? JSONDecoder().decode(TabellCache.self, from: data),
+              cached.tabellnr > 0,
+              [cached.sats, cached.kommunal, cached.landsting, cached.begravning].allSatisfy({
+                  $0.isFinite && $0 >= 0
+              }) else {
+            return nil
+        }
+        return (cached.tabellnr, cached.sats, cached.kommunal, cached.landsting, cached.begravning)
+    }
+
+    func getSkattekolumner(tabell: Int, år: Int) async throws -> Skattekolumn {
+        guard tabell > 0, år > 0, let url = SalaryTax.url(tabell: tabell, år: år) else {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
-            return SkattekolumnRow(next: "", resultCount: 0, offset: 0, limit: 0, queryTime: 0, results: [KolumnResultRow(kolumn2: "", kolumn3: "", kolumn4: "", kolumn5: "", kolumn6: "", kolumn7: "", tabellnr: "", antalDgr: "", inkomstTOM: "", år: "", inkomstFrOM: "", kolumn1: "")])
+            throw PublicAPIError.invalidResponse("Invalid tax-table request")
         }
-        
-        let skattekolumner = try JSONDecoder().decode(SkattekolumnRow.self, from: data)
-        ApiStatus.record(ApiStatus.skatteverket, ok: true)
-        UserDefaults.standard.set(data, forKey: Self.kolumnerCacheKey(tabell: tabell, år: år))
+        do {
+            let row = try await PublicAPIClient.fetch(
+                URLRequest(url: url), as: Skattekolumn.self, context: "tax columns"
+            )
+            try SalaryTax.validate(row)
+            let cachedData = try JSONEncoder().encode(row)
+            UserDefaults.standard.set(cachedData, forKey: Self.kolumnerCacheKey(tabell: tabell, år: år))
+            ApiStatus.record(ApiStatus.skatteverket, ok: true)
+            return row
+        } catch {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw error
+        }
+    }
 
-        return skattekolumner
+    func getSkatt(lön: Int, kolumn: Int, skattekolumner: Skattekolumn) throws -> Int {
+        try SalaryTax.validatedAmount(salary: lön, kolumn: kolumn, in: skattekolumner)
     }
     
-    func getSkatt(lön: Int, kolumn: Int, skattekolumner: SkattekolumnRow) -> Int {
-        // Hitta närmaste fr.o.m lön i 
-        var index = 0
-        for i in 0..<skattekolumner.limit
-        {
-            let col = skattekolumner.results[i]
-            let from = Int(col.inkomstFrOM)!
-            if (from > lön){ break }
-            index = i
+    func getSkattFromKolumn(tabell: Int, lön: Int, år: Int, kolumn: Int = 1) async throws -> Int {
+        guard lön >= 0, (1...7).contains(kolumn), tabell > 0, år > 0 else {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw PublicAPIError.invalidResponse("Invalid tax request")
         }
-        if (index == skattekolumner.limit)
-        {
-            index -= 1
+        if lön < SalaryTax.taxFreeThreshold { return 0 }
+        do {
+            let row = try await getSkattekolumner(tabell: tabell, år: år)
+            return try SalaryTax.validatedAmount(salary: lön, kolumn: kolumn, in: row)
+        } catch {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw error
         }
-        
-        var skatt: Int
-        switch kolumn {
-        case 1:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn1)!))
-        case 2:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn2)!))
-        case 3:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn3)!))
-        case 4:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn4)!))
-        case 5:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn5)!))
-        case 6:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn6)!))
-        default:
-            skatt = 0
-        }
-        
-        if (skatt > 0 && skatt < 100)
-        {
-            return Int(round(Double(skatt) / 100.0 * Double(lön)))
-        }
-        
-        return skatt
-    }
-    
-    func getSkattFromKolumn(tabell: Int, lön: Int, år: Int, kolumn: Int = 1) async throws -> Int {    
-        
-        if (lön < 2000)
-            {
-            return 0
-        }
-        
-        let originalString = """
-https://skatteverket.entryscape.net/rowstore/dataset/88320397-5c32-4c16-ae79-d36d95b17b95?tabellnr=\(tabell)&%C3%A5r=\(år)&_limit=500&_offset=36
-"""
-        let encodedString = originalString.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "!*'();@+$,#[]{} ").inverted)
-        
-        print(encodedString!)
-        
-        guard let url = URL(string: encodedString!) else { fatalError("Missing URL") }
-        
-        let (data, response) = try await URLSession.shared.data(from: url)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
-            print("network error 1")
-            return 0
-        }
-        
-        let skattekolumner = try JSONDecoder().decode(SkattekolumnRow.self, from: data)
-        // över 80000kr så beräknas det i % istället
-        
-        // Hitta närmaste fr.o.m lön i 
-        var index = 0
-        for i in 0..<skattekolumner.limit
-        {
-            let col = skattekolumner.results[i]
-            let from = Int(col.inkomstFrOM)!
-            if (from > lön){ break }
-            index = i
-        }
-        if (index == skattekolumner.limit)
-            {
-            index -= 1
-        }
-        
-        var skatt: Int
-        switch kolumn {
-        case 1:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn1)!))
-        case 2:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn2)!))
-        case 3:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn3)!))
-        case 4:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn4)!))
-        case 5:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn5)!))
-        case 6:
-            skatt = Int(round(Float(skattekolumner.results[index].kolumn6)!))
-        default:
-            skatt = 0
-        }
-        
-        if (skatt > 0 && skatt < 100)
-        {
-            return Int(round(Double(skatt) / 100.0 * Double(lön)))
-        }
-    
-        return skatt
     }
     
     public func getSkattetabell(kommun: String, kyrka: Bool = false, år: Int) async throws -> (Int, Double, Double, Double, Double) {
-        let originalString = """
-https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9236cd2a99?kommun=\(kommun.uppercased())&år=\(år)&_limit=100&_offset=0
-"""
-        let encodedString = originalString.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "!*'();@+$,%#[]{} ").inverted)
-        
-        print(encodedString!)
-
-        guard let url = URL(string: encodedString!) else { fatalError("Missing URL") }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        
-        guard let httpResponse = response as? HTTPURLResponse,
-              httpResponse.statusCode == 200 else {
-               print("network error")
-            print(response)
+        let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        var components = URLComponents(string:
+            "https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9236cd2a99"
+        )
+        components?.queryItems = [
+            URLQueryItem(name: "kommun", value: municipality),
+            URLQueryItem(name: "år", value: String(år)),
+            URLQueryItem(name: "_limit", value: "100"),
+            URLQueryItem(name: "_offset", value: "0")
+        ]
+        guard !municipality.isEmpty, år > 0, let url = components?.url else {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
-            return (0, 0.0, 0.0, 0.0, 0.0)
+            throw PublicAPIError.invalidResponse("Invalid tax-rate request")
         }
-        
-        let skattetabell = try JSONDecoder().decode(Skattetabell.self, from: data)
-        ApiStatus.record(ApiStatus.skatteverket, ok: true)
-        
-        // Församling spelar ingen roll så ta första bästa
-        let skattesats = Double(Float(skattetabell.results.first!.summaInklKyrkoavgift)!)
-        let kommunal = Double(Float(skattetabell.results.first!.kommunalSkatt)!)
-        let landsting = Double(Float(skattetabell.results.first!.landstingsSkatt)!)
-        let begravning = Double(Float(skattetabell.results.first!.begravningsAvgift)!)
+        do {
+            let table = try await PublicAPIClient.fetch(
+                URLRequest(url: url), as: Skattetabell.self, context: "municipality tax rates"
+            )
+            guard let row = table.results.first,
+                  let withChurch = Double(row.summaInklKyrkoavgift),
+                  let withoutChurch = Double(row.summaExklKyrkoavgift),
+                  let municipal = Double(row.kommunalSkatt),
+                  let regional = Double(row.landstingsSkatt),
+                  let burial = Double(row.begravningsAvgift) else {
+                throw PublicAPIError.invalidResponse("Missing municipality tax rates")
+            }
+            let rates = [withChurch, withoutChurch, municipal, regional, burial]
+            guard rates.allSatisfy({ $0.isFinite && $0 >= 0 }),
+                  Int(round(kyrka ? withChurch : withoutChurch)) > 0 else {
+                throw PublicAPIError.invalidResponse("Invalid municipality tax rates")
+            }
 
-        let tabellnr = Int(round(Float(kyrka ? skattetabell.results.first!.summaInklKyrkoavgift : skattetabell.results.first!.summaExklKyrkoavgift)!))
-        storeTabellCache(kommun: kommun, kyrka: kyrka, år: år, tabellnr: tabellnr, sats: skattesats, kommunal: kommunal, landsting: landsting, begravning: begravning)
-        return (tabellnr, skattesats, kommunal, landsting, begravning)
+            // Församling spelar ingen roll så ta första bästa.
+            let tableNumber = Int(round(kyrka ? withChurch : withoutChurch))
+            storeTabellCache(kommun: municipality, kyrka: kyrka, år: år,
+                            tabellnr: tableNumber, sats: withChurch,
+                            kommunal: municipal, landsting: regional, begravning: burial)
+            ApiStatus.record(ApiStatus.skatteverket, ok: true)
+            return (tableNumber, withChurch, municipal, regional, burial)
+        } catch {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw error
+        }
     }
 }
 

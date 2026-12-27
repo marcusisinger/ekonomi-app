@@ -7,7 +7,7 @@ import CircularProgress
 struct SalaryInput2 : View {
     private var skatteverket = Skatt()
     let settings: CalcSettings
-    var skattekolumner: SkattekolumnRow?
+    var skattekolumner: Skattekolumn?
     @State private var justAddedIncome = false
     @State private var justAddedWasUpdate = false
     @StateObject private var economy = EconomyStoreModel()
@@ -22,7 +22,7 @@ struct SalaryInput2 : View {
     /// The member comes from the shared top-bar pick (HouseholdStore).
     private var selectedMember: HouseholdMember? { householdStore.selectedMember }
     
-    init(settings: CalcSettings, skattekolumner: SkattekolumnRow? = nil) {
+    init(settings: CalcSettings, skattekolumner: Skattekolumn? = nil) {
         self.settings = settings
         self.skattekolumner = skattekolumner
     }
@@ -142,9 +142,10 @@ struct SalaryInput2 : View {
 
     private func kr(_ value: Int) -> String { Self.krFormatter.string(from: NSNumber(value: value)) ?? "\(value)" }
     
-    private var skatt: Int {
-        guard let kolumner = skattekolumner, memberSalary > 0 else { return 0 }
-        return skatteverket.getSkatt(lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner)
+    private var skatt: Int? {
+        guard let kolumner = skattekolumner, memberSalary > 0 else { return nil }
+        return (try? skatteverket.getSkatt(
+            lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner))
     }
 
     // Rulern har ett minimum (10 000) men lönen kan vara 0 (inte angiven).
@@ -179,7 +180,7 @@ struct SalaryInput2 : View {
             // ring, and the footnote.
             if let kolumner = skattekolumner {
                 VStack(spacing: 10) {
-                    HStack(spacing: 12) {
+                    if let skatt {
                         CircularProgressView(
                             count: skatt,
                             total: roundedSalary,
@@ -187,18 +188,17 @@ struct SalaryInput2 : View {
                             fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
                             lineWidth: 7,
                             showText: false).frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
-                            Text(EconomyLocale.isSwedish
-                                 ? "\(settings.kommun), tabell \(tabellnrText)"
-                                 : "\(settings.kommun), table \(tabellnrText)").bold()
-                            Text(EconomyLocale.isSwedish
-                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
-                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+                    VStack(alignment: .leading, spacing: 2) {
+                        let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
+                        Text(EconomyLocale.isSwedish
+                             ? "\(settings.kommun), tabell \(tabellnrText)"
+                             : "\(settings.kommun), table \(tabellnrText)").bold()
+                        Text(EconomyLocale.isSwedish
+                             ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
+                             : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    if memberSalary > 0 {
+                    if let skatt {
                         Divider()
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -210,7 +210,8 @@ struct SalaryInput2 : View {
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(EconomyLocale.isSwedish ? "Effektiv skattesats" : "Effective tax rate")
                                     .font(.caption).foregroundStyle(.secondary)
-                                Text(Self.percentFormatter.string(from: NSNumber(value: Double(skatt) / Double(roundedSalary))) ?? "")
+                                let rate = roundedSalary > 0 ? Double(skatt) / Double(roundedSalary) : 0
+                                Text(Self.percentFormatter.string(from: NSNumber(value: rate)) ?? "")
                                     .font(.subheadline.weight(.semibold))
                             }
                         }
@@ -243,8 +244,7 @@ struct SalaryInput2 : View {
                         .lineLimit(1).minimumScaleFactor(0.75)
                 }.frame(maxWidth: .infinity).padding(.trailing, 10)
                 
-                if let _ = skattekolumner {
-                    
+                if let skatt {
                     VStack {
                         Text(EconomyLocale.isSwedish ? "Efter skatt" : "After tax")
                         Text("\(kr(roundedSalary - skatt)) kr").bold().font(.title)
@@ -272,7 +272,7 @@ struct SalaryInput2 : View {
             // Re-tapping for a member who already has a row updates that
             // row in place (mergingSnapshot matches by person name).
             Button {
-                guard skattekolumner != nil, memberSalary > 0 else { return }
+                guard let skatt, roundedSalary > 0 else { return }
                 let title = selectedMember.map {
                     EconomyLocale.isSwedish ? "Lön — \($0.name)" : "Salary — \($0.name)"
                 } ?? (EconomyLocale.isSwedish ? "Lön" : "Salary")
@@ -295,7 +295,7 @@ struct SalaryInput2 : View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
             }
             .buttonStyle(.bordered)
-            .disabled(skattekolumner == nil || memberSalary <= 0)
+            .disabled(skatt == nil || roundedSalary <= 0)
             .padding(.bottom, 12)
 
             if memberSalary > 0 {
