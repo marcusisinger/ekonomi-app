@@ -24,6 +24,16 @@ struct RootTabView: View {
 
     init() {
 #if DEBUG
+        // `-EkReset` wipes persisted data (household JSON files + all
+        // UserDefaults) before seeding, so UI tests start from a clean
+        // slate — otherwise links made by an earlier run persist and
+        // disable the same loans in the next run.
+        if CommandLine.arguments.contains("-EkReset") {
+            HouseholdDataFiles.deleteAllData()
+            if let bundleID = Bundle.main.bundleIdentifier {
+                UserDefaults.standard.removePersistentDomain(forName: bundleID)
+            }
+        }
         // `-EkSeed` fills the store with plausible values so simulator screenshots show
         // the fully integrated state (linked rows, % line, surplus banner) without data entry.
         if CommandLine.arguments.contains("-EkSeed"), !EconomyStore.shared.demoSeeded {

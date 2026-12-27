@@ -14,7 +14,9 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication()
         // -EkPro: loan linking is Pro-gated; without it the probe hits the paywall.
-        app.launchArguments = ["-EkSkipOnboarding", "-EkSeed", "-EkPro"]
+        // -EkReset: wipe persisted data first, or links made by an earlier run
+        // disable the same loans in this one.
+        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro"]
         app.launch()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15))
     }
@@ -56,8 +58,10 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             for name in names {
+                let predicate = NSPredicate(format: "label CONTAINS[c] %@", name)
                 for query in [app.buttons[name].firstMatch, app.menuItems[name].firstMatch,
-                              app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch] {
+                              app.buttons.matching(predicate).firstMatch,
+                              app.menuItems.matching(predicate).firstMatch] {
                     if query.exists { query.tap(); return true }
                 }
             }
@@ -82,12 +86,45 @@ final class RiksdalerCrashProbeTests: XCTestCase {
                 }
             }
             guard menu.waitForExistence(timeout: 6) else { continue }
+            // Existence != hittable: right after navigation the glass
+            // toolbar can report the button with a zero-sized frame, and
+            // tap() then synthesises at hit point {-1,-1} and is lost.
+            for _ in 0..<15 where !menu.isHittable { Thread.sleep(forTimeInterval: 0.2) }
+            guard menu.isHittable else { continue }
             menu.tap()
             // Toolbar menus (iOS 26 glass) animate in slowly on first open.
-            Thread.sleep(forTimeInterval: 0.8)
+            Thread.sleep(forTimeInterval: 1.2)
             if tapMenuItem(names, timeout: 6) { return true }
+            // A menu that opened but wasn't recognised must be closed
+            // before the next tap, or the tap toggles it shut.
+            dismissOpenMenu()
         }
         return false
+    }
+
+    /// Close a possibly-open menu by tapping empty space in the middle
+    /// of the screen. No-op if no menu is open.
+    private func dismissOpenMenu() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// Wait until a presented sheet has dismissed (the Budget + menu is
+    /// back). A sheet can linger for several seconds on the glass
+    /// toolbar; starting the next step while it is up makes the menu
+    /// look missing for the whole retry budget. Drag the sheet down
+    /// once if it is still up after a wait.
+    private func waitForSheetDismissed() {
+        let menu = app.buttons["budget-add-menu"]
+        if menu.waitForExistence(timeout: 8) { return }
+        let list = app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch
+        if list.exists { list.swipeDown(); Thread.sleep(forTimeInterval: 0.5) }
+        _ = menu.waitForExistence(timeout: 8)
+    }
+
+    /// Truncated accessibility hierarchy, for failure diagnostics only.
+    private func hierarchySnippet() -> String {
+        String(app.debugDescription.prefix(6000))
     }
 
     /// The cell whose row contains a staticText with the given label.
@@ -112,12 +149,12 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         } else {
             tapTab("Budget")
         }
-        Thread.sleep(forTimeInterval: 0.8)
+        // Wait for the Budget list (its + menu) instead of a fixed sleep.
         // If the back tap hit the wrong button (or the detail is sticky),
         // fall back to re-tapping the Budget tab so the list is showing.
-        if !app.buttons["budget-add-menu"].exists {
+        if !app.buttons["budget-add-menu"].waitForExistence(timeout: 5) {
             tapTab("Budget")
-            Thread.sleep(forTimeInterval: 0.5)
+            _ = app.buttons["budget-add-menu"].waitForExistence(timeout: 5)
         }
         alive("goBack")
     }
@@ -143,12 +180,13 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
         let menu = app.buttons["budget-add-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "budget-add-menu button missing")
+        for _ in 0..<15 where !menu.isHittable { Thread.sleep(forTimeInterval: 0.2) }
         menu.tap()
-        Thread.sleep(forTimeInterval: 1.0)
+        Thread.sleep(forTimeInterval: 1.2)
         // Menu items surface as buttons, not menuItems, in this app;
         // simulator locale is English, so accept either language.
         let item = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ny kategori' OR label CONTAINS[c] 'New category'")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 6), "Ny kategori menu item missing; hierarchy:\n\(app.debugDescription)")
+        XCTAssertTrue(item.waitForExistence(timeout: 6), "Ny kategori menu item missing; hierarchy:\n\(hierarchySnippet())")
     }
 
     func testBudgetCrashProbe() {
@@ -189,39 +227,67 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         // 3. Link first loan as new category, then second loan into "Hem".
         func linkLoan(intoExisting: Bool) {
             guard tapAddMenuItem(["Lånebelopp", "Loan payment"]) else {
-                XCTFail("Lånebelopp menu item missing")
+                XCTFail("Lånebelopp menu item missing; hierarchy:\n\(hierarchySnippet())")
+                snap("probe-04-menu-missing")
                 return
             }
             Thread.sleep(forTimeInterval: 0.8)
-            // Pick the first ENABLED loan in the choice list (loan rows are
-            // buttons, labelled e.g. "Billån, 3 800 kr/mån", not cells).
-            // Already-linked loans are disabled, so skip those.
-            let loanCandidates = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån")).allElementsBoundByIndex
-            guard let loanRow = loanCandidates.first(where: { $0.isEnabled && $0.waitForExistence(timeout: 4) }) else {
+            // Loan rows are buttons, labelled e.g. "Billån, 3 800 kr/mån"
+            // (not cells). Already-linked loans are disabled, so try each
+            // row in turn and verify success by the placement list
+            // appearing. Re-query a fresh element per candidate and wait
+            // for hittability: elements bound once from
+            // allElementsBoundByIndex go stale while the sheet animates
+            // in, and taps on stale frames are silently no-ops (all rows
+            // also report isEnabled=false, so don't trust that either).
+            let loanQuery = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "kr/mån"))
+            let placementMarker = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ny kategori' OR label CONTAINS[c] 'New category'")).firstMatch
+            _ = loanQuery.firstMatch.waitForExistence(timeout: 5)
+            var loanPicked = false
+            for index in 0..<loanQuery.count {
+                let candidate = loanQuery.element(boundBy: index)
+                guard candidate.waitForExistence(timeout: 4) else { continue }
+                for _ in 0..<15 where !candidate.isHittable { Thread.sleep(forTimeInterval: 0.2) }
+                candidate.tap()
+                Thread.sleep(forTimeInterval: 0.5)
+                if placementMarker.waitForExistence(timeout: 3) { loanPicked = true; break }
+            }
+            guard loanPicked else {
+                XCTFail("No loan choice advanced to the placement list; hierarchy:\n\(hierarchySnippet())")
+                snap("probe-04-loan-choice-missing")
                 return
             }
-            loanRow.tap()
-            Thread.sleep(forTimeInterval: 0.8)
+            // The sheet switches from the loan choice to the placement
+            // list; "Ny kategori" / "New category" marks that state.
+            Thread.sleep(forTimeInterval: 0.5)
             // Placement list rows are Buttons, not cells (rowContaining only
             // searches cells and would silently tap the wrong thing).
             if intoExisting {
                 let hemRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Hem")).firstMatch
-                guard hemRow.waitForExistence(timeout: 5) else {
-                    XCTFail("Hem placement button missing")
+                var hemFound = hemRow.waitForExistence(timeout: 8)
+                if !hemFound {
+                    // The placement List may need scrolling to reveal Hem.
+                    let list = app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch
+                    if list.exists { list.swipeUp(); Thread.sleep(forTimeInterval: 0.5) }
+                    hemFound = hemRow.waitForExistence(timeout: 5)
+                }
+                guard hemFound else {
+                    XCTFail("Hem placement button missing; hierarchy:\n\(hierarchySnippet())")
+                    snap("probe-04-hem-missing")
                     return
                 }
                 hemRow.tap()
             } else {
                 let newCat = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ny kategori' OR label CONTAINS[c] 'New category'")).firstMatch
                 guard newCat.waitForExistence(timeout: 5) else {
-                    XCTFail("Ny kategori placement button missing")
+                    XCTFail("Ny kategori placement button missing; hierarchy:\n\(hierarchySnippet())")
+                    snap("probe-04-newcat-missing")
                     return
                 }
                 newCat.tap()
             }
             // The picker is a sheet; wait for it to dismiss before continuing.
-            _ = app.buttons["budget-add-menu"].waitForExistence(timeout: 5)
-            Thread.sleep(forTimeInterval: 0.8)
+            waitForSheetDismissed()
             alive("linkLoan intoExisting=\(intoExisting)")
         }
         linkLoan(intoExisting: false)
@@ -230,7 +296,8 @@ final class RiksdalerCrashProbeTests: XCTestCase {
 
         // 4. New category with ZERO subcategories.
         guard tapAddMenuItem(["Ny kategori", "New category"]) else {
-            XCTFail("Ny kategori menu item missing")
+            XCTFail("Ny kategori menu item missing; hierarchy:\n\(hierarchySnippet())")
+            snap("probe-05-menu-missing")
             return
         }
         Thread.sleep(forTimeInterval: 0.8)
@@ -244,7 +311,7 @@ final class RiksdalerCrashProbeTests: XCTestCase {
         snap("probe-05-new-cat-empty")
         let save = app.buttons["Lägg till"].firstMatch
         if save.waitForExistence(timeout: 4) { save.tap() }
-        Thread.sleep(forTimeInterval: 0.8)
+        waitForSheetDismissed()
         alive("save new category with zero subcategories")
 
         // 5. Add the same income snapshot twice (Lön tab).

@@ -52,6 +52,19 @@ public enum HouseholdDataFiles {
         }
     }
 
+    /// Deletes every per-household and legacy data file (categories/loans).
+    /// DEBUG-only reset hook for UI tests and screenshots: persisted
+    /// CategoryData survives between test launches otherwise, so loan
+    /// links made by one run disable the same loans in the next run.
+    public static func deleteAllData(in directory: URL = documentDirectory) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: directory.path) else { return }
+        for name in entries where name.hasSuffix(".data")
+            && (name.hasPrefix("categories") || name.hasPrefix("loans")) {
+            try? fm.removeItem(at: directory.appendingPathComponent(name))
+        }
+    }
+
     /// Copies both data files from one household to another (the "start from a
     /// copy" option when creating a household). Files that do not exist on the
     /// source are skipped. Returns true if at least one file was copied.
