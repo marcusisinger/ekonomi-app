@@ -81,7 +81,7 @@ extension Color {
 
 /// Month-framed projection of the household budget: the same category sums
 /// as the Balans section, presented as this month's expected income,
-/// expenses and leftover, with a day-of-month progress bar. Projections
+/// expenses and leftover, with a day-of-month label. Projections
 /// only — the budget holds monthly estimates, not actuals.
 /// The current-month projection card. Lives on the Hem (landing) tab;
 /// Budget publishes the underlying totals to the shared store.
@@ -106,8 +106,6 @@ public struct CurrentMonthCard: View {
                 Text(swedish ? "Dag \(progress.day) av \(progress.daysInMonth)" : "Day \(progress.day) of \(progress.daysInMonth)")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            ProgressView(value: progress.fractionElapsed)
-                .tint(balance.absolute < 0 ? .red : .green)
             VStack(spacing: 6) {
                 monthRow(swedish ? "Förväntade inkomster" : "Expected income", value: balance.income, color: .green)
                 monthRow(swedish ? "Förväntade utgifter" : "Expected expenses", value: balance.expenses, color: .red)

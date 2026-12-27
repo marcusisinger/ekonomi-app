@@ -65,7 +65,6 @@ final class BudgetMathTests: XCTestCase {
         let p = monthProgress(for: feb, calendar: calendar)
         XCTAssertEqual(p.day, 15)
         XCTAssertEqual(p.daysInMonth, 28) // 2026 is not a leap year
-        XCTAssertEqual(p.fractionElapsed, 15.0 / 28.0, accuracy: 0.0001)
         let jan = calendar.date(from: DateComponents(year: 2026, month: 1, day: 31))!
         XCTAssertEqual(monthProgress(for: jan, calendar: calendar).daysInMonth, 31)
     }

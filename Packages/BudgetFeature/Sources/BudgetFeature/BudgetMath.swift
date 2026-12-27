@@ -557,15 +557,10 @@ public func normalizingSnapshotRows(_ categories: [Category]) -> [Category] {
     return result
 }
 
-/// How far through the current calendar month a date falls — drives the
-/// "current month" card's progress indicator.
+/// Calendar day and days-in-month values for the current month card's label.
 public struct MonthProgress: Equatable, Sendable {
     public let day: Int
     public let daysInMonth: Int
-    public var fractionElapsed: Double {
-        guard daysInMonth > 0 else { return 0 }
-        return Double(day) / Double(daysInMonth)
-    }
 }
 
 public func monthProgress(for date: Date = Date(), calendar: Calendar = .current) -> MonthProgress {
