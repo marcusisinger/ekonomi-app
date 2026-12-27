@@ -96,7 +96,6 @@ public enum FutureSimulation {
         guard invalidOffsets.isEmpty else {
             throw FutureSimulationError.invalidLoanSchedule(invalidOffsets.sorted())
         }
-
         let a = assumptions.clamped()
         var paidOff = loanSchedule.isEmpty
         var missingOffsets: [Int] = []
