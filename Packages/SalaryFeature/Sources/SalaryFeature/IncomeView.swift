@@ -17,10 +17,11 @@ public struct IncomeView: View {
     @AppStorage("incomeMode") private var mode: String = "salary"
     @State private var showMemberPicker = false
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @StateObject private var economy = EconomyStoreModel()
 
     public init() {}
 
-    private var isSwedish: Bool { EconomyLocale.isSwedish }
+    private var isSwedish: Bool { economy.values.languageCode == "sv" }
 
     public var body: some View {
         NavigationStack {

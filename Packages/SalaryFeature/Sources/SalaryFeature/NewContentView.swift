@@ -13,6 +13,7 @@ struct NewContentView: View {
     @State private var skattekolumner: Skattekolumn? = nil
     @State private var kolumnerPossibleStale = false
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @StateObject private var economy = EconomyStoreModel()
     private let skatteverket = Skatt()
 
     /// Church-tax flag of the picked member (shared default when the

@@ -29,6 +29,9 @@ public enum EconomyTab: Int, Codable, CaseIterable, Sendable {
 /// The cross-feature snapshot published by the shared store. All values are optional:
 /// a feature only publishes what it has actually computed.
 public struct EconomyValues: Equatable, Sendable {
+    /// Explicit app language, persisted by the app and shared by all views.
+    /// The device language is only the initial fallback.
+    public var languageCode: String = String(Locale.preferredLanguages.first?.prefix(2) ?? "en")
     /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
     /// link a single named loan instead of the aggregate).
     public struct LoanPayment: Equatable, Sendable, Identifiable {
@@ -223,6 +226,13 @@ public final class EconomyStore {
         guard newValues != values else { return }
         values = newValues
         notify()
+    }
+
+    /// Change the app language and notify all observing views.
+    public func setLanguage(_ languageCode: String) {
+        let normalized = languageCode.lowercased()
+        guard normalized == "sv" || normalized == "en" else { return }
+        update { $0.languageCode = normalized }
     }
 
     /// Marks the store as demo-seeded; Budget uses this to auto-add linked rows

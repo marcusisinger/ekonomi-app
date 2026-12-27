@@ -70,6 +70,21 @@ final class EconomyStoreTests: XCTestCase {
         XCTAssertEqual(store.values.budgetBalance, 100)
     }
 
+    func testSetLanguageNormalizesAndRejectsInvalidValues() {
+        let store = EconomyStore()
+        var seen: [EconomyValues] = []
+        let token = store.observe { values, _ in seen.append(values) }
+
+        store.setLanguage("SV")
+        XCTAssertEqual(store.values.languageCode, "sv")
+        XCTAssertEqual(seen.last?.languageCode, "sv")
+
+        store.setLanguage("de")
+        XCTAssertEqual(store.values.languageCode, "sv")
+        XCTAssertEqual(seen.count, 2) // initial value plus one valid change
+        store.removeObserver(token)
+    }
+
     func testUpsertParentalBenefitKeepsOtherPersons() {
         var values = EconomyValues()
         let marcus = UUID()

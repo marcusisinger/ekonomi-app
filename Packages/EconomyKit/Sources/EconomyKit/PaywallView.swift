@@ -9,6 +9,7 @@ public struct PaywallView: View {
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = StoreManager.shared
+    @StateObject private var economy = EconomyStoreModel()
 
     public var body: some View {
         NavigationStack {

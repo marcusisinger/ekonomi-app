@@ -22,8 +22,10 @@ struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
 
     init() {
+        EconomyStore.shared.setLanguage(languageCode)
 #if DEBUG
         // `-EkSeed` fills the store with plausible values so simulator screenshots show
         // the fully integrated state (linked rows, % line, surplus banner) without data entry.
