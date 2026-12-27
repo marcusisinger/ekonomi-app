@@ -52,10 +52,11 @@ public struct EconomyValues: Equatable, Sendable {
     public var loanPaymentMonthly: Double?
     /// Per-loan monthly payments, from Skuldfri.
     public var loanPayments: [LoanPayment] = []
-    /// One year's loan payments across all loans: the monthly payment
-    /// and the end-of-year remaining debt. Published by Skuldfri from
-    /// the aggregated payback schedule, keyed by offset from the current
-    /// year (0 = this year); consumed by the Hem future simulation.
+    /// One year's loan payments across all loans: the monthly average payment
+    /// (the year's total due divided by 12) and the end-of-year remaining debt.
+    /// Published by Skuldfri from the aggregated payback schedule, keyed by
+    /// offset from the current year (0 = this year); consumed by the Hem
+    /// future simulation. The average also prorates partial first years.
     public struct LoanYear: Equatable, Sendable {
         public var monthlyPayment: Double
         public var owed: Int

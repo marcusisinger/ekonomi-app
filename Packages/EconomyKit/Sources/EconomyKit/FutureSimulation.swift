@@ -59,26 +59,64 @@ public struct SimulationYear: Equatable, Sendable, Identifiable {
     }
 }
 
+public enum FutureSimulationError: Error, Equatable, Sendable {
+    case negativeIncome(Int)
+    case negativeExpenses(Int)
+    case negativeSavings(Int)
+    case incompleteBudget
+    case invalidLoanSchedule([Int])
+    case missingLoanSchedule([Int])
+    case unexpected(String)
+}
+
 public enum FutureSimulation {
     /// Projects `horizonYears` future years from the current monthly
     /// income and (loan-excluding) expenses. Loan payments and remaining
     /// debt are taken from `loanSchedule` (keyed by offset from the
-    /// current year); offsets missing from the schedule have no payment
-    /// and no debt.
+    /// current year). Missing inputs and incomplete schedules throw instead
+    /// of being silently converted to zero. After an explicit schedule entry
+    /// with zero remaining debt, later missing offsets are known to be paid off.
     public static func project(
         monthlyIncome: Int,
         monthlyExpensesExcludingLoans: Int,
         loanSchedule: [Int: EconomyValues.LoanYear],
         assumptions: SimulationAssumptions,
         monthlySavings: Int = 0
-    ) -> [SimulationYear] {
+    ) throws -> [SimulationYear] {
+        guard monthlyIncome >= 0 else { throw FutureSimulationError.negativeIncome(monthlyIncome) }
+        guard monthlyExpensesExcludingLoans >= 0 else {
+            throw FutureSimulationError.negativeExpenses(monthlyExpensesExcludingLoans)
+        }
+        guard monthlySavings >= 0 else { throw FutureSimulationError.negativeSavings(monthlySavings) }
+
+        var invalidOffsets: [Int] = []
+        for (offset, loan) in loanSchedule where loan.monthlyPayment < 0 || loan.owed < 0 {
+            invalidOffsets.append(offset)
+        }
+        guard invalidOffsets.isEmpty else {
+            throw FutureSimulationError.invalidLoanSchedule(invalidOffsets.sorted())
+        }
+
         let a = assumptions.clamped()
+        var paidOff = loanSchedule.isEmpty
+        var missingOffsets: [Int] = []
+        for offset in 0...a.horizonYears {
+            if let loan = loanSchedule[offset] {
+                paidOff = loan.owed == 0
+            } else if !paidOff {
+                missingOffsets.append(offset)
+            }
+        }
+        guard missingOffsets.isEmpty else {
+            throw FutureSimulationError.missingLoanSchedule(missingOffsets)
+        }
+
         let incomeFactor = 1 + a.salaryGrowth / 100.0
         let expenseFactor = 1 + a.inflation / 100.0
         var years: [SimulationYear] = []
-        var income = Double(max(monthlyIncome, 0))
-        var expenses = Double(max(monthlyExpensesExcludingLoans, 0))
-        var savings = Double(max(monthlySavings, 0))
+        var income = Double(monthlyIncome)
+        var expenses = Double(monthlyExpensesExcludingLoans)
+        var savings = Double(monthlySavings)
         var cumulative = 0
         var cumulativeSavings = 0
         for offset in 0...a.horizonYears {
@@ -108,7 +146,8 @@ public enum FutureSimulation {
     }
 
     /// The first offset at which the household becomes debt-free, or `nil`
-    /// when it starts debt-free or stays in debt through the horizon.
+    /// when it starts debt-free or stays in debt through the horizon. `project`
+    /// rejects incomplete schedules, so zero debt here cannot come from a missing entry.
     public static func debtFreeOffset(in years: [SimulationYear]) -> Int? {
         guard years.first?.remainingDebt ?? 0 > 0 else { return nil }
         return years.first(where: { $0.offset > 0 && $0.remainingDebt == 0 })?.offset
