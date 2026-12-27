@@ -77,6 +77,43 @@ edit the app container plist while the app is terminated:
   "Måla/Paint" toggle — it must stay off by default, or painting
   fires when scrolling.
 
+## Testing rules (learned the hard way — keep tests boring)
+
+- **Tests must not depend on the host environment.** No assumption
+  about the Mac's locale, language, or defaults. If a test changes a
+  setting, set the opposite value first so the change is real
+  (e.g. `setLanguage` test sets English before Swedish). UI lookups
+  accept both Swedish and English strings — the simulator locale is
+  English.
+- **UI tests reset state first.** Always launch with `-EkReset`
+  before `-EkSeed`. Launches do not clear the app container, so data
+  from an earlier run (loan links, categories) leaks into the next.
+- **Re-query UI elements; never reuse a bound element.** Elements
+  grabbed once from `allElementsBoundByIndex` go stale while sheets
+  animate in, and taps on stale frames are silent no-ops. Re-query a
+  fresh element per candidate, wait for `isHittable` — `exists` is
+  not enough (zero-sized glass-toolbar frames report as existing).
+- **Wait on conditions, not sleeps.** `waitForExistence` /
+  `isHittable` / sheet-dismissed checks beat `Thread.sleep`. SwiftUI
+  `Menu` items surface as `buttons`, not `menuItems`, in the
+  accessibility hierarchy — search both, with a `label CONTAINS[c]`
+  predicate fallback.
+- **Decide the error contract before writing tests.** Clamping vs
+  throwing is a design decision, not an implementation detail. Tests
+  assert the contract; when the contract changes, update the tests
+  in the same commit.
+- **Qualify feature types in tests.** Bare `[Category]` is ambiguous
+  — XCTest exports its own `Category`. Use `[BudgetFeature.Category]`
+  and the same pattern elsewhere.
+- **Pure math goes in unit tests; UI tests are crash probes only.**
+  Keep `SkuldfriCore`/`BudgetMath`/`EconomyKit` logic testable without
+  a simulator. UI tests exist to prove the app survives the scary
+  interactions, not to assert exact values.
+- **One history, one place.** Commit from one machine only; `git
+  fetch` and reconcile before starting new work. The same fix
+  committed twice (Mac + local) made the merge noisy even though
+  both sides were right.
+
 ## Conventions
 
 - Commit on `main` directly; conventional, descriptive messages.
