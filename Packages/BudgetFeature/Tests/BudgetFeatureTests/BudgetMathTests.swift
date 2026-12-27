@@ -33,7 +33,7 @@ final class BudgetMathTests: XCTestCase {
     func testSavingsDoNotChangeHeadlineBalance() {
         // Net 0: saving is a transfer, not spending, so `absolute`
         // ignores savings; `afterSavings` shows what is left to spend.
-        let categories: [Category] = [
+        let categories: [BudgetFeature.Category] = [
             Category(title: "Inkomst", subcategories: [Subcategory(name: "Lön", value: 30_000)], categoryType: .income),
             Category(title: "Utgift", subcategories: [Subcategory(name: "Mat", value: 4_000)], categoryType: .expense),
             Category(title: "Sparande", subcategories: [Subcategory(name: "Pension", value: 3_000)], categoryType: .savings)
@@ -45,7 +45,7 @@ final class BudgetMathTests: XCTestCase {
     }
 
     func testExpensesExcludingLoansExcludesSavingsRows() {
-        let categories: [Category] = [
+        let categories: [BudgetFeature.Category] = [
             Category(title: "Utgift", subcategories: [Subcategory(name: "Mat", value: 4_000)], categoryType: .expense),
             Category(title: "Sparande", subcategories: [Subcategory(name: "Pension", value: 3_000)], categoryType: .savings)
         ]
