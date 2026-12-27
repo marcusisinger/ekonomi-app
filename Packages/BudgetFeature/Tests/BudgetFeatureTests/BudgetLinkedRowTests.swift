@@ -133,54 +133,93 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testMergingSnapshotCreatesOneCategoryPerType() {
-        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus"), into: [])
+        let householdID = UUID()
+        let marcusID = UUID()
+        let eleniID = UUID()
+        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus", householdID: householdID, memberID: marcusID), into: [])
         XCTAssertEqual(categories.count, 1)
         XCTAssertEqual(categories[0].title, "Nettolön")
         XCTAssertEqual(categories[0].subcategories.map(\.name), ["Marcus"])
 
         // Second person joins the same category.
-        categories = mergingSnapshot(.init(amount: 28_000, title: "Nettolön — Eléni"), into: categories)
+        categories = mergingSnapshot(.init(amount: 28_000, title: "Nettolön — Eléni", householdID: householdID, memberID: eleniID), into: categories)
         XCTAssertEqual(categories.count, 1)
         XCTAssertEqual(categories[0].subcategories.map(\.name), ["Marcus", "Eléni"])
+        XCTAssertEqual(categories[0].subcategories.compactMap(\.sourcePersonID), [marcusID, eleniID])
 
         // Re-adding the same person updates the row, no duplicate.
-        categories = mergingSnapshot(.init(amount: 33_000, title: "Nettolön — Marcus"), into: categories)
+        categories = mergingSnapshot(.init(amount: 33_000, title: "Nettolön — Marcus", householdID: householdID, memberID: marcusID), into: categories)
         XCTAssertEqual(categories.count, 1)
         XCTAssertEqual(categories[0].subcategories.first?.value, 33_000)
 
         // A different income type gets its own category.
-        categories = mergingSnapshot(.init(amount: 22_000, title: "Föräldralön — Marcus"), into: categories)
+        categories = mergingSnapshot(.init(amount: 22_000, title: "Föräldralön — Marcus", householdID: householdID, memberID: marcusID), into: categories)
         XCTAssertEqual(categories.count, 2)
     }
 
     func testMergingSnapshotRenamesLegacySalaryHeading() {
-        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus"), into: [])
+        let householdID = UUID()
+        let memberID = UUID()
+        var categories = mergingSnapshot(.init(amount: 32_000, title: "Nettolön — Marcus", householdID: householdID, memberID: memberID), into: [])
         // A fresh import under the current heading merges into the legacy
         // row and renames it instead of creating a second salary category.
-        categories = mergingSnapshot(.init(amount: 33_000, title: "Lön — Marcus"), into: categories)
+        categories = mergingSnapshot(.init(amount: 33_000, title: "Lön — Marcus", householdID: householdID, memberID: memberID), into: categories)
         XCTAssertEqual(categories.count, 1)
         XCTAssertEqual(categories[0].title, "Lön")
         XCTAssertEqual(categories[0].subcategories.first?.value, 33_000)
     }
 
-    func testIncomePersonNamesOnlySnapshotIncomeRows() {
+    func testMergingSnapshotUsesMemberIDAcrossSameNamesAndRenames() {
+        let householdID = UUID()
+        let marcusID = UUID()
+        let eleniID = UUID()
+        var categories = mergingSnapshot(.init(amount: 32_000, title: "Lön — Marcus", householdID: householdID, memberID: marcusID), into: [])
+        // Two members can share a display name; IDs must keep their rows separate.
+        categories = mergingSnapshot(.init(amount: 28_000, title: "Lön — Marcus", householdID: householdID, memberID: eleniID), into: categories)
+        XCTAssertEqual(categories[0].subcategories.count, 2)
+        XCTAssertEqual(categories[0].subcategories.compactMap(\.sourcePersonID), [marcusID, eleniID])
+
+        // A member rename updates the existing row instead of adding another.
+        categories = mergingSnapshot(.init(amount: 34_000, title: "Lön — Marcus Renamed", householdID: householdID, memberID: marcusID), into: categories)
+        XCTAssertEqual(categories[0].subcategories.count, 2)
+        XCTAssertEqual(categories[0].subcategories[0].name, "Marcus Renamed")
+        XCTAssertEqual(categories[0].subcategories[0].value, 34_000)
+        XCTAssertEqual(categories[0].subcategories[1].value, 28_000)
+    }
+
+    func testMergingSnapshotAttachesIDToLegacyRow() {
+        let householdID = UUID()
+        let memberID = UUID()
+        let legacy = [Category(title: "Lön", subcategories: [Subcategory(name: "Marcus", value: 32_000)], categoryType: .income)]
+        let updated = mergingSnapshot(.init(amount: 33_000, title: "Lön — Marcus", householdID: householdID, memberID: memberID), into: legacy)
+        XCTAssertEqual(updated.count, 1)
+        XCTAssertEqual(updated[0].subcategories.count, 1)
+        XCTAssertEqual(updated[0].subcategories[0].value, 33_000)
+        XCTAssertEqual(updated[0].subcategories[0].sourcePersonID, memberID)
+    }
+
+    func testIncomePersonIDsOnlySnapshotIncomeRows() {
+        let marcusID = UUID()
+        let eleniID = UUID()
+        let otherID = UUID()
         let categories = [
             Category(title: "Lön", subcategories: [
-                Subcategory(name: "Marcus", value: 32_000),
-                Subcategory(name: "Eléni", value: 28_000),
+                Subcategory(name: "Marcus", value: 32_000, sourcePersonID: marcusID),
+                Subcategory(name: "Eléni", value: 28_000, sourcePersonID: eleniID),
+                Subcategory(name: "Legacy", value: 10_000), // no ID, skipped
                 Subcategory(name: "", value: 0),
             ], categoryType: .income),
             // Live-linked income row: not a snapshot, excluded.
             Category(title: "Föräldralön", subcategories: [
-                Subcategory(name: "Marcus", value: 22_000, source: .parentalLeave)
+                Subcategory(name: "Marcus", value: 22_000, source: .parentalLeave, sourcePersonID: otherID)
             ], categoryType: .income, source: .parentalLeave),
-            // Expense row: excluded even with a person-like name.
-            Category(title: "Hem", subcategories: [Subcategory(name: "Marcus", value: 6_000)]),
+            // Expense row: excluded even with a person-like name and ID.
+            Category(title: "Hem", subcategories: [Subcategory(name: "Marcus", value: 6_000, sourcePersonID: otherID)]),
             // Duplicate person in a second income category: deduped.
-            Category(title: "Bidrag", subcategories: [Subcategory(name: "Marcus", value: 500)], categoryType: .income),
+            Category(title: "Bidrag", subcategories: [Subcategory(name: "Marcus", value: 500, sourcePersonID: marcusID)], categoryType: .income),
         ]
-        XCTAssertEqual(incomePersonNames(in: categories), ["Marcus", "Eléni"])
-        XCTAssertEqual(incomePersonNames(in: []), [])
+        XCTAssertEqual(incomePersonIDs(in: categories), [marcusID, eleniID])
+        XCTAssertEqual(incomePersonIDs(in: []), [])
     }
 
     func testNormalizingSnapshotRowsMergesOldPerPersonRows() {
@@ -198,9 +237,10 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testParentalLeavePausesSalaryOfSamePerson() {
+        let marcusID = UUID()
         let personID = UUID()
-        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000),
-                                                                Subcategory(name: "Eléni", value: 30_000)],
+        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000, sourcePersonID: marcusID),
+                                                                Subcategory(name: "Eléni", value: 30_000, sourcePersonID: personID)],
                               categoryType: .income)
         let leave = Category(title: "Föräldrapenning", subcategories: [Subcategory(name: "Eléni", value: 12_000, source: .parentalLeave, sourcePersonID: personID)],
                              categoryType: .income)
@@ -209,6 +249,22 @@ final class BudgetLinkedRowTests: XCTestCase {
         // Eléni's salary is paused (kept but excluded from the sum); Marcus untouched.
         XCTAssertEqual(result[0].subcategories.map(\.onParentalLeave), [false, true])
         XCTAssertEqual(result[0].subcategories[1].value, 30_000)
+        XCTAssertEqual(result[0].sum, 32_000)
+    }
+
+    func testSameNameRowsUseMemberIDsForLeaveSuppression() {
+        let marcusID = UUID()
+        let eleniID = UUID()
+        let salary = Category(title: "Lön", subcategories: [
+            Subcategory(name: "Marcus", value: 32_000, sourcePersonID: marcusID),
+            Subcategory(name: "Marcus", value: 30_000, sourcePersonID: eleniID),
+        ], categoryType: .income)
+        let leave = Category(title: "Föräldrapenning", subcategories: [
+            Subcategory(name: "Marcus", value: 12_000, source: .parentalLeave, sourcePersonID: eleniID)
+        ], categoryType: .income)
+        let values = EconomyValues(parentalLeaveByPerson: [.init(id: eleniID, name: "Marcus", monthly: 12_000)])
+        let result = applyingParentalLeaveSuppression([salary, leave], to: values)
+        XCTAssertEqual(result[0].subcategories.map(\.onParentalLeave), [false, true])
         XCTAssertEqual(result[0].sum, 32_000)
     }
 
@@ -221,8 +277,9 @@ final class BudgetLinkedRowTests: XCTestCase {
     }
 
     func testParentalLeaveForOtherPersonLeavesSalaryAlone() {
+        let marcusID = UUID()
         let personID = UUID()
-        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000)],
+        let salary = Category(title: "Nettolön", subcategories: [Subcategory(name: "Marcus", value: 32_000, sourcePersonID: marcusID)],
                               categoryType: .income)
         let leave = Category(title: "Föräldrapenning", subcategories: [Subcategory(name: "Eléni", value: 12_000, source: .parentalLeave, sourcePersonID: personID)],
                              categoryType: .income)

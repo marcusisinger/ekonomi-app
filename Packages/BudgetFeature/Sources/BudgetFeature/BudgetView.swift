@@ -21,8 +21,7 @@ public struct BudgetView: View {
         CategoryList(categoryData: categoryData, economy: economy)
             .task { loadCategories(firstLoad: true) }
             // Budget is stored per household; switching households reloads
-            // the new household's categories (income snapshots only apply on
-            // first load, so a pending snapshot never lands in the wrong one).
+            // the new household's categories. Pending snapshots are household-scoped.
             .onChange(of: householdStore.selectedHouseholdID) { loadCategories(firstLoad: false) }
             .onChange(of: categoryData.categories) {
                 // Adding/removing a parental-leave link must pause/unpause
@@ -70,7 +69,7 @@ public struct BudgetView: View {
     /// one category per income type, one subcategory per person.
     private func consumeIncomeSnapshots() {
         var updated = categoryData.categories
-        for snapshot in EconomyStore.shared.consumeIncomeSnapshots() {
+        for snapshot in EconomyStore.shared.consumeIncomeSnapshots(for: householdStore.selectedHouseholdID) {
             updated = mergingSnapshot(snapshot, into: updated)
         }
         if updated != categoryData.categories { categoryData.categories = updated }
@@ -84,7 +83,7 @@ public struct BudgetView: View {
             $0.budgetExpenses = balance.expenses
             $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: categoryData.categories)
             $0.budgetSavings = BudgetData.savings(of: categoryData.categories)
-            $0.incomePersonNames = incomePersonNames(in: categoryData.categories)
+            $0.incomePersonIDs = incomePersonIDs(in: categoryData.categories)
         }
     }
 
@@ -145,9 +144,13 @@ public struct BudgetView: View {
         }
         // Salary is decoupled: seed it as a frozen snapshot row, not a live link.
         // (No live net-salary value is published; the demo amount is fixed.)
-        if !categoryData.categories.contains(where: { $0.title == "Lön" || $0.title == "Nettolön" }) {
+        if !categoryData.categories.contains(where: { $0.title == "Lön" || $0.title == "Nettolön" }),
+           let householdID = householdStore.selectedHouseholdID,
+           let member = householdStore.selectedMember {
             categoryData.categories = mergingSnapshot(
-                .init(amount: 32_000, title: "Lön"), into: categoryData.categories)
+                .init(amount: 32_000, title: "Lön — \(member.name)",
+                      householdID: householdID, memberID: member.id),
+                into: categoryData.categories)
         }
         if let firstLoan = economy.values.loanPayments.first,
            !isLinkedLoan(firstLoan.id, in: categoryData.categories) {

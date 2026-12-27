@@ -135,11 +135,10 @@ public struct EconomyValues: Equatable, Sendable {
     /// a transfer, not spending. The simulation grows this with
     /// inflation and the Hem savings card projects it.
     public var budgetSavings: Int = 0
-    /// Person names that have an income row in the current household's
-    /// budget (decoupled snapshots). Lets the Lön tab offer "Update
-    /// salary in budget" instead of "Add income" when the selected
-    /// member already has a row, without making salary a live link.
-    public var incomePersonNames: [String] = []
+    /// Stable member identities for income already represented in the current
+    /// household's budget (decoupled snapshots). Lets the Lön tab offer update
+    /// instead of add without making salary a live link.
+    public var incomePersonIDs: [UUID] = []
 
     /// A monthly income snapshot added from the Lön tab. Deliberately a plain
     /// value (not a link): the Budget tab turns each snapshot into a manual
@@ -147,10 +146,14 @@ public struct EconomyValues: Equatable, Sendable {
     public struct HouseholdIncomeSnapshot: Equatable, Sendable {
         public var amount: Int
         public var title: String
+        public var householdID: UUID
+        public var memberID: UUID
 
-        public init(amount: Int, title: String) {
+        public init(amount: Int, title: String, householdID: UUID, memberID: UUID) {
             self.amount = amount
             self.title = title
+            self.householdID = householdID
+            self.memberID = memberID
         }
     }
 
@@ -234,12 +237,12 @@ public final class EconomyStore {
         notify()
     }
 
-    /// Take all queued income snapshots (clears the queue).
+    /// Take only queued snapshots for the selected household. Snapshots from
+    /// another household remain queued until that household is selected again.
     @discardableResult
-    public func consumeIncomeSnapshots() -> [EconomyValues.HouseholdIncomeSnapshot] {
-        guard !pendingIncomeSnapshots.isEmpty else { return [] }
-        let snapshots = pendingIncomeSnapshots
-        pendingIncomeSnapshots = []
+    public func consumeIncomeSnapshots(for householdID: UUID?) -> [EconomyValues.HouseholdIncomeSnapshot] {
+        let snapshots = pendingIncomeSnapshots.filter { $0.householdID == householdID }
+        pendingIncomeSnapshots.removeAll { $0.householdID == householdID }
         return snapshots
     }
 

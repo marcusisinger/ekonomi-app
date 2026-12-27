@@ -281,8 +281,8 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
 /// benefit switches that person's salary off (kept stored, excluded from
 /// sums), and removing the link switches it back on. A person counts as
 /// on leave only when a `.parentalLeave` row for their member id exists
-/// in `categories`; salary rows are manual (unlinked) and matched to a
-/// person by subcategory name, since snapshots carry no member id.
+/// in `categories`; salary rows are manual (unlinked). New snapshots use
+/// stable member IDs; old rows without IDs retain a name-based fallback.
 public func applyingParentalLeaveSuppression(_ categories: [Category], to values: EconomyValues) -> [Category] {
     let linkedPersonIDs = Set(categories.flatMap { category -> [UUID] in
         var ids: [UUID] = []
@@ -292,13 +292,13 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
         }
         return ids
     })
-    // Pause names from two sources: the published store (by member id)
-    // and the leave rows themselves ("Föräldrapenning — Eléni"), so a
-    // freshly added link pauses the salary immediately even before the
-    // store republishes. Manual `paused` flags are never touched here.
-    var leaveNames = values.parentalLeaveByPerson
+    // Pause by member ID, with names only as a legacy fallback from the
+    // published store and leave row titles ("Föräldrapenning — Eléni").
+    // A freshly added link pauses salary immediately even before store republish.
+    let linkedBenefits = values.parentalLeaveByPerson
         .filter { linkedPersonIDs.contains($0.id) }
-        .map(\.name)
+    let leavePersonIDs = linkedBenefits.map(\.id)
+    var leaveNames: [String] = linkedBenefits.map { $0.name }
     for category in categories {
         if category.source == .parentalLeave, let suffix = personSuffix(of: category.title) {
             leaveNames.append(suffix)
@@ -307,7 +307,7 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
             if let suffix = personSuffix(of: sub.name) { leaveNames.append(suffix) }
         }
     }
-    guard !leaveNames.isEmpty else {
+    guard !leavePersonIDs.isEmpty || !leaveNames.isEmpty else {
         // No leave links: clear any stale flags from a removed link.
         return categories.map { category in
             guard category.subcategories.contains(where: \.onParentalLeave) else { return category }
@@ -325,8 +325,14 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
         for index in updated.subcategories.indices {
             guard updated.subcategories[index].source == nil,
                   !updated.subcategories[index].name.isEmpty else { continue }
-            let paused = leaveNames.contains {
-                $0.caseInsensitiveCompare(updated.subcategories[index].name) == .orderedSame
+            let subcategory = updated.subcategories[index]
+            let paused: Bool
+            if let personID = subcategory.sourcePersonID {
+                paused = leavePersonIDs.contains(personID)
+            } else {
+                paused = leaveNames.contains {
+                    $0.caseInsensitiveCompare(subcategory.name) == .orderedSame
+                }
             }
             if updated.subcategories[index].onParentalLeave != paused {
                 updated.subcategories[index].onParentalLeave = paused
@@ -468,7 +474,8 @@ public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
         return categories + [Category(symbol: "banknote.fill",
                                       color: RGBAColor(r: 0.2, g: 0.7, b: 0.3, a: 1),
                                       title: type,
-                                      subcategories: [Subcategory(name: person ?? "", value: snapshot.amount)],
+                                      subcategories: [Subcategory(name: person ?? "", value: snapshot.amount,
+                                                                   sourcePersonID: snapshot.memberID)],
                                       categoryType: .income,
                                       source: nil)]
     }
@@ -478,27 +485,39 @@ public func mergingSnapshot(_ snapshot: EconomyValues.HouseholdIncomeSnapshot,
         // Renaming a legacy "Nettolön" heading to the current "Lön".
         category.title = type
     }
-    if let subIndex = category.subcategories.firstIndex(where: { $0.name == (person ?? "") }) {
+    if let subIndex = category.subcategories.firstIndex(where: { subcategory in
+        if let personID = subcategory.sourcePersonID {
+            return personID == snapshot.memberID
+        }
+        // Legacy rows have no stable identity. Match only an unlinked row
+        // with the same person name, then attach the snapshot's member ID.
+        return subcategory.source == nil && subcategory.name == (person ?? "")
+    }) {
         category.subcategories[subIndex].value = snapshot.amount
+        category.subcategories[subIndex].sourcePersonID = snapshot.memberID
+        if let person { category.subcategories[subIndex].name = person }
     } else {
-        category.subcategories.append(Subcategory(name: person ?? "", value: snapshot.amount))
+        category.subcategories.append(Subcategory(name: person ?? "", value: snapshot.amount,
+                                                   sourcePersonID: snapshot.memberID))
     }
     updated[index] = category
     return updated
 }
 
-/// Names of people with an income row in `categories` (decoupled snapshot
-/// rows only: income categories with no live `source`). Published so the
-/// Lön tab can tell "already added" from "new" and offer an update
-/// instead of an add. Deduped, in first-seen order.
-public func incomePersonNames(in categories: [Category]) -> [String] {
-    var names: [String] = []
+/// Stable member IDs with a decoupled income row in `categories`. Income
+/// categories with a live `source` are excluded. Deduped, in first-seen order;
+/// legacy rows without an ID cannot reliably identify a member and are skipped.
+public func incomePersonIDs(in categories: [Category]) -> [UUID] {
+    var ids: [UUID] = []
     for category in categories where category.categoryType == .income && category.source == nil {
-        for subcategory in category.subcategories where !subcategory.name.isEmpty {
-            if !names.contains(subcategory.name) { names.append(subcategory.name) }
+        for subcategory in category.subcategories {
+            if subcategory.source == nil, let personID = subcategory.sourcePersonID,
+               !ids.contains(personID) {
+                ids.append(personID)
+            }
         }
     }
-    return names
+    return ids
 }
 
 /// Rewrites snapshot rows saved before the type/person split: a row whose

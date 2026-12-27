@@ -17,7 +17,7 @@ struct SalaryInput2 : View {
     /// Salary stays a frozen snapshot either way — no live link.
     private var alreadyInBudget: Bool {
         guard let selectedMember else { return false }
-        return economy.values.incomePersonNames.contains(selectedMember.name)
+        return economy.values.incomePersonIDs.contains(selectedMember.id)
     }
     /// The member comes from the shared top-bar pick (HouseholdStore).
     private var selectedMember: HouseholdMember? { householdStore.selectedMember }
@@ -270,15 +270,16 @@ struct SalaryInput2 : View {
             // the amount is snapshotted, so the ruler can move freely and
             // another income (e.g. a second earner) can be added next.
             // Re-tapping for a member who already has a row updates that
-            // row in place (mergingSnapshot matches by person name).
+            // row in place by stable member ID, not by display name.
             Button {
-                guard let skatt, roundedSalary > 0 else { return }
-                let title = selectedMember.map {
-                    EconomyLocale.isSwedish ? "Lön — \($0.name)" : "Salary — \($0.name)"
-                } ?? (EconomyLocale.isSwedish ? "Lön" : "Salary")
+                guard let skatt, roundedSalary > 0,
+                      let householdID = householdStore.selectedHouseholdID,
+                      let member = selectedMember else { return }
+                let title = EconomyLocale.isSwedish ? "Lön — \(member.name)" : "Salary — \(member.name)"
                 justAddedWasUpdate = alreadyInBudget
                 EconomyStore.shared.enqueueIncomeSnapshot(
-                    .init(amount: roundedSalary - skatt, title: title))
+                    .init(amount: roundedSalary - skatt, title: title,
+                          householdID: householdID, memberID: member.id))
                 justAddedIncome = true
                 Task { try? await Task.sleep(nanoseconds: 1_200_000_000); justAddedIncome = false }
             } label: {
@@ -295,7 +296,7 @@ struct SalaryInput2 : View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
             }
             .buttonStyle(.bordered)
-            .disabled(skatt == nil || roundedSalary <= 0)
+            .disabled(skatt == nil || roundedSalary <= 0 || selectedMember == nil || householdStore.selectedHouseholdID == nil)
             .padding(.bottom, 12)
 
             if memberSalary > 0 {

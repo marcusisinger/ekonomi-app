@@ -99,4 +99,24 @@ final class EconomyStoreTests: XCTestCase {
         XCTAssertTrue(values.parentalLeaveByPerson.isEmpty)
         XCTAssertNil(values.parentalLeaveMonthly)
     }
+
+    func testIncomeSnapshotsAreConsumedOnlyForSelectedHousehold() {
+        let store = EconomyStore()
+        let householdA = UUID()
+        let householdB = UUID()
+        let memberID = UUID()
+        let snapshotA = EconomyValues.HouseholdIncomeSnapshot(amount: 32_000, title: "Lön — Marcus", householdID: householdA, memberID: memberID)
+        let snapshotB = EconomyValues.HouseholdIncomeSnapshot(amount: 28_000, title: "Lön — Marcus", householdID: householdB, memberID: memberID)
+        store.enqueueIncomeSnapshot(snapshotA)
+        store.enqueueIncomeSnapshot(snapshotB)
+
+        // Consuming in another household must not lose the queued snapshot.
+        XCTAssertTrue(store.consumeIncomeSnapshots(for: UUID()).isEmpty)
+        XCTAssertEqual(store.pendingIncomeSnapshots, [snapshotA, snapshotB])
+        XCTAssertEqual(store.consumeIncomeSnapshots(for: householdB), [snapshotB])
+        XCTAssertEqual(store.pendingIncomeSnapshots, [snapshotA])
+        XCTAssertEqual(store.consumeIncomeSnapshots(for: householdA), [snapshotA])
+        XCTAssertTrue(store.pendingIncomeSnapshots.isEmpty)
+        XCTAssertTrue(store.consumeIncomeSnapshots(for: householdA).isEmpty)
+    }
 }
