@@ -85,6 +85,10 @@ public enum SalaryTax {
             }
             for raw in [row.kolumn1, row.kolumn2, row.kolumn3, row.kolumn4,
                         row.kolumn5, row.kolumn6, row.kolumn7] {
+                // Skatteverket uses an empty string for unused tax columns.
+                // validate() must accept that; validatedAmount() still rejects
+                // an empty value when the selected column is actually used.
+                if raw.isEmpty { continue }
                 guard let value = Double(raw), value.isFinite, value >= 0,
                       value <= Double(Int.max) else {
                     throw PublicAPIError.invalidResponse("Invalid tax value")

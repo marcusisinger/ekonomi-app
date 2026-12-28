@@ -6,9 +6,9 @@ final class SalaryTaxTests: XCTestCase {
     func makeTable() throws -> Skattekolumn {
         let json = """
         {"resultCount":2,"offset":36,"limit":2,"queryTime":10,"results":[
-          {"kolumn 1":"25","kolumn 2":"30","kolumn 3":"0","kolumn 4":"0","kolumn 5":"0","kolumn 6":"0","kolumn 7":"0",
+          {"kolumn 1":"25","kolumn 2":"30","kolumn 3":"0","kolumn 4":"0","kolumn 5":"0","kolumn 6":"0","kolumn 7":"",
            "inkomst fr.o.m.":"0","inkomst t.o.m.":"39999","tabellnr":"52","antal dgr":"365","år":"2024"},
-          {"kolumn 1":"1200","kolumn 2":"0","kolumn 3":"0","kolumn 4":"0","kolumn 5":"0","kolumn 6":"0","kolumn 7":"0",
+          {"kolumn 1":"1200","kolumn 2":"0","kolumn 3":"0","kolumn 4":"0","kolumn 5":"0","kolumn 6":"0","kolumn 7":"",
            "inkomst fr.o.m.":"40000","inkomst t.o.m.":"9999999","tabellnr":"52","antal dgr":"365","år":"2024"}
         ]}
         """
@@ -30,6 +30,29 @@ final class SalaryTaxTests: XCTestCase {
     func testKronorRow() throws {
         let table = try makeTable()
         XCTAssertEqual(SalaryTax.amount(salary: 45000, kolumn: 1, in: table), 1200)
+    }
+
+    func testEmptyUnusedColumnIsAccepted() throws {
+        let table = try makeTable()
+        XCTAssertNoThrow(try SalaryTax.validate(table))
+        XCTAssertEqual(try SalaryTax.validatedAmount(salary: 30000, kolumn: 1, in: table), 7500)
+    }
+
+    func testEmptySelectedColumnThrows() throws {
+        let table = try makeTable()
+        let row = table.results[0]
+        let invalidRow = KolumnResult(
+            kolumn2: row.kolumn2, kolumn3: row.kolumn3, kolumn4: row.kolumn4,
+            kolumn5: row.kolumn5, kolumn6: row.kolumn6, kolumn7: row.kolumn7,
+            tabellnr: row.tabellnr, antalDgr: row.antalDgr,
+            inkomstTOM: row.inkomstTOM, år: row.år,
+            inkomstFrOM: row.inkomstFrOM, kolumn1: ""
+        )
+        let invalid = Skattekolumn(
+            resultCount: 1, offset: 36, limit: 1, queryTime: 10,
+            results: [invalidRow]
+        )
+        XCTAssertThrowsError(try SalaryTax.validatedAmount(salary: 30000, kolumn: 1, in: invalid))
     }
 
     func testRowBoundary() throws {
