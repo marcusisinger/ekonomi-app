@@ -143,6 +143,16 @@ struct BalanceRow: View {
         }
     }
 
+    private var headlineLabel: String {
+        let sv = EconomyLocale.isSwedish
+        let label = balance.absolute < 0
+            ? (sv ? "Underskott" : "Deficit")
+            : (sv ? "Överskott" : "Surplus")
+        return balance.savings > 0
+            ? label + (sv ? " före sparande" : " before savings")
+            : label
+    }
+
     var body: some View {
         HStack {
             Label {
@@ -151,16 +161,14 @@ struct BalanceRow: View {
                         Text("\(EconomyLocale.kr(balance.absolute)) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
-                        Text(balance.absolute < 0
-                             ? (EconomyLocale.isSwedish ? "Underskott" : "Deficit")
-                             : (EconomyLocale.isSwedish ? "Överskott" : "Surplus"))
+                        Text(headlineLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     BalanceMeter(balance: balance)
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
-                        Text("\(EconomyLocale.isSwedish ? "Sparande" : "Savings"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "efter sparande" : "after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
+                        Text("\(EconomyLocale.isSwedish ? "Sparande (överföring, inte utgift)" : "Savings (transfer, not spending)"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "Kvar efter sparande" : "Left after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
