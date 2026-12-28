@@ -331,7 +331,7 @@ struct CategoryList: View {
                             let restored = applyingParentalLeaveSuppression(categoryData.categories, to: economy.values)
                             if restored != categoryData.categories { categoryData.categories = restored }
                         }, moveTargets: categoryData.categories.filter {
-                            $0.id != category.id && $0.categoryType == category.categoryType
+                            $0.id != category.id
                         }, onMoveRow: { row, target in
                             categoryData.moveSubcategory(row, from: category.id, to: target.id)
                         })

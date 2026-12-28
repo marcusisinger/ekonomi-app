@@ -18,6 +18,16 @@ final class CategoryDataMoveTests: XCTestCase {
         XCTAssertTrue(updated.first(where: { $0.id == destination.id })?.subcategories.last?.paused ?? false)
     }
 
+    func testMoveAcrossTypesKeepsCategoryTypes() {
+        var (categories, source, destination, row) = makeFixture()
+        categories[1].categoryType = .income
+        let updated = BudgetData.movingSubcategory(row, from: source.id, to: destination.id, in: categories)
+
+        XCTAssertEqual(updated.first(where: { $0.id == source.id })?.categoryType, .expense)
+        XCTAssertEqual(updated.first(where: { $0.id == destination.id })?.categoryType, .income)
+        XCTAssertEqual(updated.first(where: { $0.id == destination.id })?.subcategories.last?.name, "El")
+    }
+
     func testMoveToSameCategoryIsNoOp() {
         let (categories, source, _, row) = makeFixture()
         let updated = BudgetData.movingSubcategory(row, from: source.id, to: source.id, in: categories)

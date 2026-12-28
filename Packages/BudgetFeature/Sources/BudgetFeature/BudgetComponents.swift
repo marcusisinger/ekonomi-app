@@ -298,8 +298,8 @@ struct SubcategoryRow: View {
     @Binding var subcategory: Subcategory
     var focusedSub: FocusState<Subcategory?>.Binding
     var onDuplicate: (() -> Void)? = nil
-    /// Other categories this row may move to (same type, not the current
-    /// one). Empty when the row is not movable (e.g. a new category).
+    /// Other categories this row may move to, including categories of a
+    /// different type. Empty when the row is not movable (e.g. a new category).
     var moveTargets: [Category] = []
     var onMoveTo: ((Category) -> Void)? = nil
 
@@ -432,7 +432,7 @@ struct SubcategoryRow: View {
 struct CategoryEditor: View {
     @Binding var category: Category
     var onDeleteCategory: (() -> Void)? = nil
-    /// Other categories (same type) a row here may be moved to.
+    /// Other categories, across all types, a row here may be moved to.
     var moveTargets: [Category] = []
     var onMoveRow: ((Subcategory, Category) -> Void)? = nil
 
