@@ -81,8 +81,6 @@ struct PensionCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16)
-            .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
         .padding(.horizontal)
         .padding(.bottom, 12)
         // Publish the household-wide pension accrual (all members)

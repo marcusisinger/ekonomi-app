@@ -164,8 +164,6 @@ struct SalaryInput2 : View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
     }
