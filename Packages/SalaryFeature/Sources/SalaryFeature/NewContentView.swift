@@ -27,7 +27,7 @@ struct NewContentView: View {
     init(settings: CalcSettings, onApiStatusChange: @escaping () -> Void = {}) {
         self.settings = settings
         self.onApiStatusChange = onApiStatusChange
-        // Paint instantly from the disk cache; `.task` refreshes in the background.
+        // Paint instantly from the disk cache; `.task` fetches only missing data.
         _skattekolumner = State(initialValue: Skatt.cachedKolumner(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: HouseholdStore.shared.selectedMember?.id), år: settings.år))
     }
 
@@ -44,8 +44,8 @@ struct NewContentView: View {
         ScrollView {
             if kolumnerPossibleStale {
                 Text(EconomyLocale.isSwedish
-                     ? "Skattdata kan vara föråldrade. Hämta igen i Inställningar."
-                     : "Cached tax data may be stale. Refresh it in Settings.")
+                     ? "Skattdata kan vara föråldrade. Rensa skattcachen i Inställningar."
+                     : "Cached tax data may be stale. Clear the tax cache in Settings.")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .padding(.horizontal, 16)
@@ -56,7 +56,7 @@ struct NewContentView: View {
                 .padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
+        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")-\(settings.taxCacheRevision)") {
             await refetchKolumner()
         }
     }

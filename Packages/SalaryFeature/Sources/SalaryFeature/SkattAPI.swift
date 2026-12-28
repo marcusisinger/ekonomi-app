@@ -50,12 +50,28 @@ public class Skatt: ObservableObject {
         let begravning: Double
     }
 
+    private static let taxCachePrefix = "skattekolumnCache."
+
     private static func tabellCacheKey(kommun: String, kyrka: Bool, år: Int) -> String {
         let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return "skattekolumnCache.tabell.\(municipality)-\(kyrka ? 1 : 0)-\(år)"
+        return "\(taxCachePrefix)tabell.\(municipality)-\(kyrka ? 1 : 0)-\(år)"
     }
     private static func kolumnerCacheKey(tabell: Int, år: Int) -> String {
-        "skattekolumnCache.kolumner.\(tabell)-\(år)"
+        "\(taxCachePrefix)kolumner.\(tabell)-\(år)"
+    }
+
+    /// Remove every cached tax-table and tax-row entry, leaving all other
+    /// settings and household data intact.
+    @discardableResult
+    public static func clearCache() -> Int {
+        let defaults = UserDefaults.standard
+        let keys = defaults.dictionaryRepresentation().keys.filter {
+            $0.hasPrefix(taxCachePrefix)
+        }
+        for key in keys {
+            defaults.removeObject(forKey: key)
+        }
+        return keys.count
     }
 
     private func storeTabellCache(kommun: String, kyrka: Bool, år: Int, tabellnr: Int, sats: Double, kommunal: Double, landsting: Double, begravning: Double) {
@@ -98,7 +114,20 @@ public class Skatt: ObservableObject {
     }
 
     func getSkattekolumner(tabell: Int, år: Int) async throws -> Skattekolumn {
-        guard tabell > 0, år > 0, let url = SalaryTax.url(tabell: tabell, år: år) else {
+        guard tabell > 0, år > 0 else {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw PublicAPIError.invalidResponse("Invalid tax-table request")
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.kolumnerCacheKey(tabell: tabell, år: år)),
+           let row = try? JSONDecoder().decode(Skattekolumn.self, from: data) {
+            do {
+                try SalaryTax.validate(row)
+                return row
+            } catch {
+                // A malformed cached row is ignored and fetched again.
+            }
+        }
+        guard let url = SalaryTax.url(tabell: tabell, år: år) else {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
             throw PublicAPIError.invalidResponse("Invalid tax-table request")
         }
@@ -138,6 +167,13 @@ public class Skatt: ObservableObject {
     
     public func getSkattetabell(kommun: String, kyrka: Bool = false, år: Int) async throws -> (Int, Double, Double, Double, Double) {
         let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !municipality.isEmpty, år > 0 else {
+            ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            throw PublicAPIError.invalidResponse("Invalid tax-rate request")
+        }
+        if let cached = cachedTabell(kommun: municipality, kyrka: kyrka, år: år) {
+            return cached
+        }
         var components = URLComponents(string:
             "https://skatteverket.entryscape.net/rowstore/dataset/c67b320b-ffee-4876-b073-dd9236cd2a99"
         )
@@ -147,7 +183,7 @@ public class Skatt: ObservableObject {
             URLQueryItem(name: "_limit", value: "100"),
             URLQueryItem(name: "_offset", value: "0")
         ]
-        guard !municipality.isEmpty, år > 0, let url = components?.url else {
+        guard let url = components?.url else {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
             throw PublicAPIError.invalidResponse("Invalid tax-rate request")
         }

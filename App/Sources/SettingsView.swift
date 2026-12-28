@@ -159,8 +159,8 @@ struct SettingsView: View {
                 }
                 if taxDataPossibleStale {
                     Text(EconomyLocale.isSwedish
-                         ? "Sparad skattdata kan vara föråldrad."
-                         : "Cached tax data may be stale.")
+                         ? "Sparad skattdata kan vara föråldrad. Rensa skattcachen och hämta igen."
+                         : "Cached tax data may be stale. Clear the tax cache to fetch it again.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -209,6 +209,16 @@ struct SettingsView: View {
                 // one place for one flag, per member via CalcSettings.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
+                Button(EconomyLocale.isSwedish ? "Rensa skattcache" : "Clear tax cache") {
+                    Skatt.clearCache()
+                    settings.taxCacheRevision += 1
+                }
+                .accessibilityIdentifier("settings.clearTaxCache")
+                Text(EconomyLocale.isSwedish
+                     ? "Prova detta om lönedata inte fungerar korrekt. De sparade skatt-tabellerna tas bort och hämtas igen."
+                     : "Try this if salary data is not working correctly. The saved tax tables are removed and fetched again.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -264,7 +274,7 @@ struct SettingsView: View {
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
         .navSubtitle(householdSubtitle)
-        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")") {
+        .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")-\(settings.taxCacheRevision)") {
             await refetchTax()
         }
         // Sheet on the root view, not on a Section: a Section-hosted sheet

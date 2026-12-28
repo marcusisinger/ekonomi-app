@@ -290,6 +290,8 @@ public final class CalcSettings {
     }
     public var kommun: String = "" { didSet { UserDefaults.standard.set(kommun, forKey: Keys.kommun) } }
     public var kolumn: Int = 1 { didSet { UserDefaults.standard.set(kolumn, forKey: Keys.kolumn) } }
+    /// In-memory revision that reruns tax refreshes after the cache is cleared.
+    public var taxCacheRevision: Int = 0
     /// Income year used for tax tables and F-kassa rates. Defaults to the
     /// current year on every launch unless the user has explicitly picked
     /// another year (the Settings stepper) — picking an older year stays

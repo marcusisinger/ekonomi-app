@@ -78,7 +78,7 @@ public struct FkassaView: View {
     }
 
     private var currentFingerprint: String {
-        "\(selectedMember?.id.uuidString ?? "none")|\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(sgiBasis)|\(daysPerWeek)|\(uttag)"
+        "\(selectedMember?.id.uuidString ?? "none")|\(memberSalary)|\(settings.kommun)|\(settings.kyrka(forMemberID: selectedMember?.id))|\(settings.kolumn)|\(settings.år)|\(settings.fack(forMemberID: selectedMember?.id))|\(sgiBasis)|\(daysPerWeek)|\(uttag)|\(settings.taxCacheRevision)"
     }
 
     /// SGI basis for the föräldrapenning calculation: the full-time
