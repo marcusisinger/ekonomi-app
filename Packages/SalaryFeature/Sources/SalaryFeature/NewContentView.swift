@@ -59,11 +59,6 @@ struct NewContentView: View {
         .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")-\(settings.taxCacheRevision)") {
             await refetchKolumner()
         }
-        #if DEBUG
-        .onAppear {
-            print("EK_READY income-content")
-        }
-        #endif
     }
 
     private func refetchKolumner() async {
