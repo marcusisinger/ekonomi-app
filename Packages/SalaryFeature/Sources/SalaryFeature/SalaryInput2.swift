@@ -203,26 +203,29 @@ struct SalaryInput2 : View {
             // ring, and the footnote.
             if let kolumner = skattekolumner {
                 sectionCard(VStack(spacing: 10) {
-                    HStack(alignment: .center, spacing: 12) {
-                        if let skatt {
-                            CircularProgressView(
-                                count: skatt,
-                                total: roundedSalary,
-                                progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
-                                fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
-                                lineWidth: 7,
-                                showText: false).frame(width: 40, height: 40)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
+                    VStack(alignment: .leading, spacing: 6) {
+                        let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
+                        HStack(alignment: .center, spacing: 8) {
+                            Text(settings.kommun).bold()
+                            if let skatt {
+                                Text(":").foregroundStyle(.secondary)
+                                CircularProgressView(
+                                    count: skatt,
+                                    total: roundedSalary,
+                                    progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
+                                    fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
+                                    lineWidth: 7,
+                                    showText: false).frame(width: 40, height: 40)
+                                Text(":").foregroundStyle(.secondary)
+                            }
                             Text(EconomyLocale.isSwedish
-                                 ? "\(settings.kommun), tabell \(tabellnrText)"
-                                 : "\(settings.kommun), table \(tabellnrText)").bold()
-                            Text(EconomyLocale.isSwedish
-                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
-                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
-                                .font(.caption).foregroundStyle(.secondary)
+                                 ? "tabell \(tabellnrText)"
+                                 : "table \(tabellnrText)").bold()
                         }
+                        Text(EconomyLocale.isSwedish
+                             ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
+                             : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let skatt {
