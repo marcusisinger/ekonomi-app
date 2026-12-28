@@ -7,11 +7,14 @@ import EconomyKit
 /// guided tour in the Hem tab (GuidedTour); this view shows no onboarding.
 public struct SalaryView: View {
     @State private var settings = CalcSettings.shared
+    private let onApiStatusChange: () -> Void
 
-    public init() {}
+    public init(onApiStatusChange: @escaping () -> Void = {}) {
+        self.onApiStatusChange = onApiStatusChange
+    }
 
     public var body: some View {
-        NewContentView(settings: settings)
+        NewContentView(settings: settings, onApiStatusChange: onApiStatusChange)
     }
 }
 #endif

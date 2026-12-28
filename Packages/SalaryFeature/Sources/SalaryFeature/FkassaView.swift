@@ -5,9 +5,11 @@ import EconomyKit
 public struct FkassaView: View {
     // Delade inställningar (hålls synkade med resten av appen)
     let settings: CalcSettings
+    private let onApiStatusChange: () -> Void
 
-    public init(settings: CalcSettings) {
+    public init(settings: CalcSettings, onApiStatusChange: @escaping () -> Void = {}) {
         self.settings = settings
+        self.onApiStatusChange = onApiStatusChange
     }
     
     @ObservedObject private var householdStore = HouseholdStore.shared
@@ -494,6 +496,7 @@ public struct FkassaView: View {
             return
         }
         
+        defer { onApiStatusChange() }
         isCalculating = true
         let fingerprintAtStart = currentFingerprint
         // Capture every input used by the request. A later response must not

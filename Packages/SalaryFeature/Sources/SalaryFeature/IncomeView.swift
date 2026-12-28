@@ -18,6 +18,7 @@ public struct IncomeView: View {
     @State private var showMemberPicker = false
     @ObservedObject private var householdStore = HouseholdStore.shared
     @StateObject private var economy = EconomyStoreModel()
+    @State private var apiStatusRevision = 0
 
     public init() {}
 
@@ -27,9 +28,13 @@ public struct IncomeView: View {
         NavigationStack {
             Group {
                 if mode == "parental" {
-                    FkassaView(settings: CalcSettings.shared)
+                    FkassaView(settings: CalcSettings.shared, onApiStatusChange: {
+                        apiStatusRevision += 1
+                    })
                 } else {
-                    SalaryView()
+                    SalaryView(onApiStatusChange: {
+                        apiStatusRevision += 1
+                    })
                 }
             }
             .navigationTitle(isSwedish ? "Inkomst" : "Income")
@@ -56,6 +61,7 @@ public struct IncomeView: View {
     /// Salary uses Skatteverket tax tables; parental leave uses SCB's
     /// base amount (PBB). Same wording/format as Settings.
     private var lastFetchedCaption: some View {
+        let _ = apiStatusRevision
         let id = mode == "parental" ? ApiStatus.scb : ApiStatus.skatteverket
         return HStack(spacing: 6) {
             Image(systemName: "clock.arrow.circlepath")

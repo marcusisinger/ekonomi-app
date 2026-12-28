@@ -15,6 +15,7 @@ struct NewContentView: View {
     @ObservedObject private var householdStore = HouseholdStore.shared
     @StateObject private var economy = EconomyStoreModel()
     private let skatteverket = Skatt()
+    private let onApiStatusChange: () -> Void
 
     /// Church-tax flag of the picked member (shared default when the
     /// member has no own value) — the tax tables differ by kyrka, so
@@ -23,8 +24,9 @@ struct NewContentView: View {
         settings.kyrka(forMemberID: householdStore.selectedMember?.id)
     }
 
-    init(settings: CalcSettings) {
+    init(settings: CalcSettings, onApiStatusChange: @escaping () -> Void = {}) {
         self.settings = settings
+        self.onApiStatusChange = onApiStatusChange
         // Paint instantly from the disk cache; `.task` refreshes in the background.
         _skattekolumner = State(initialValue: Skatt.cachedKolumner(kommun: settings.kommun, kyrka: settings.kyrka(forMemberID: HouseholdStore.shared.selectedMember?.id), år: settings.år))
     }
@@ -70,6 +72,7 @@ struct NewContentView: View {
             kolumnerPossibleStale = false
             return
         }
+        defer { onApiStatusChange() }
         // Do not leave a row belonging to a previous municipality/member/year
         // visible while this request is in flight.
         skattekolumner = Skatt.cachedKolumner(kommun: kommun, kyrka: kyrka, år: year)
