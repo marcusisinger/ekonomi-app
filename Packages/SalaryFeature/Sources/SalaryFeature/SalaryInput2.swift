@@ -149,6 +149,16 @@ struct SalaryInput2 : View {
 
     /// Match the Home view's rounded sections: each logical group gets the
     /// same background, corner radius, and outer spacing.
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fontWeight(.bold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+    }
+
     private func sectionCard<Content: View>(_ content: Content) -> some View {
         content
             .padding(12)
@@ -185,6 +195,7 @@ struct SalaryInput2 : View {
         @Bindable var settings = settings
         
         VStack {
+            sectionHeading(EconomyLocale.isSwedish ? "Skatt" : "Tax")
             // Tax summary in one region: an outlined card with the ring
             // and table/column/year/church-tax details on top, and the
             // tax amount and effective rate as two separate stats below.
@@ -242,6 +253,7 @@ struct SalaryInput2 : View {
                 .padding(.horizontal)
             }
 
+            sectionHeading(EconomyLocale.isSwedish ? "Lön" : "Salary")
             sectionCard(VStack(spacing: 12) {
                 HStack {
                 VStack {
@@ -315,6 +327,7 @@ struct SalaryInput2 : View {
             })
 
             if memberSalary > 0 {
+                sectionHeading("Pension")
                 PensionCard(settings: settings, salary: roundedSalary, year: settings.år)
             }
 
