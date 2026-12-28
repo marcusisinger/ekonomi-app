@@ -56,8 +56,7 @@ struct SalaryInput2 : View {
             }
             degreeChips
         }
-        .padding(.horizontal)
-        .padding(.bottom, 4)
+        .padding(.vertical, 2)
     }
 
     // All amounts here are gross (brutto) — tax is calculated on top,
@@ -148,6 +147,19 @@ struct SalaryInput2 : View {
             lön: roundedSalary, kolumn: settings.kolumn, skattekolumner: kolumner))
     }
 
+    /// Match the Home view's rounded sections: each logical group gets the
+    /// same background, corner radius, and outer spacing.
+    private func sectionCard<Content: View>(_ content: Content) -> some View {
+        content
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+    }
+
     // Rulern har ett minimum (10 000) men lönen kan vara 0 (inte angiven).
     // Position 10 000 används då bara för att visa rulern; texten visar "–".
     // With a full-time salary set, the ruler edits it (and rescales the
@@ -179,7 +191,7 @@ struct SalaryInput2 : View {
             // These details used to be split between a header line, the
             // ring, and the footnote.
             if let kolumner = skattekolumner {
-                VStack(spacing: 10) {
+                sectionCard(VStack(spacing: 10) {
                     if let skatt {
                         CircularProgressView(
                             count: skatt,
@@ -217,13 +229,7 @@ struct SalaryInput2 : View {
                             }
                         }
                     }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
-                .padding(.horizontal)
+                })
             } else {
                 let hasKommun = !settings.kommun.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Text(hasKommun
@@ -236,7 +242,8 @@ struct SalaryInput2 : View {
                 .padding(.horizontal)
             }
 
-            HStack {
+            sectionCard(VStack(spacing: 12) {
+                HStack {
                 VStack {
                     // Gross figure: full-time salary when set, otherwise
                     // the monthly salary. Net (after tax) is always based
@@ -270,7 +277,7 @@ struct SalaryInput2 : View {
             .mask(
                 LinearGradient(gradient: Gradient(colors: [Color.black.opacity(0), Color.black, Color.black, Color.black, Color.black, Color.black, Color.black.opacity(0)]), startPoint: .leading, endPoint: .trailing
                               ))
-            .padding(10)
+            .padding(.vertical, 4)
             if selectedMember != nil {
                 fullTimeSection
             }
@@ -303,9 +310,9 @@ struct SalaryInput2 : View {
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 8)
             }
-            .buttonStyle(.bordered)
-            .disabled(skatt == nil || roundedSalary <= 0 || selectedMember == nil || householdStore.selectedHouseholdID == nil)
-            .padding(.bottom, 12)
+                .buttonStyle(.bordered)
+                .disabled(skatt == nil || roundedSalary <= 0 || selectedMember == nil || householdStore.selectedHouseholdID == nil)
+            })
 
             if memberSalary > 0 {
                 PensionCard(settings: settings, salary: roundedSalary, year: settings.år)
