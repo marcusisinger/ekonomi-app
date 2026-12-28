@@ -30,6 +30,10 @@ struct NewContentView: View {
     }
 
     var body: some View {
+        // Observe the shared settings so changing kommun in Settings re-runs
+        // the tax-table task instead of leaving the old empty result visible.
+        @Bindable var settings = settings
+
         // Scrollable: the summary, amounts, ruler and pension card
         // overflow the screen on smaller devices. Without a ScrollView
         // the stack was laid out with an unbounded width proposal, so

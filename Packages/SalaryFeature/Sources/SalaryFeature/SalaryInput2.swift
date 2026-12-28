@@ -225,8 +225,15 @@ struct SalaryInput2 : View {
                     .stroke(Color.secondary.opacity(0.25), lineWidth: 1))
                 .padding(.horizontal)
             } else {
-                Text(EconomyLocale.isSwedish ? "Välj kommun i Inställningar" : "Choose a municipality in Settings")
-                    .padding(.horizontal)
+                let hasKommun = !settings.kommun.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                Text(hasKommun
+                     ? (EconomyLocale.isSwedish
+                        ? "Skattdata för vald kommun saknas. Hämta igen i Inställningar."
+                        : "Tax data for the selected municipality is missing. Fetch it again in Settings.")
+                     : (EconomyLocale.isSwedish
+                        ? "Välj kommun i Inställningar"
+                        : "Choose a municipality in Settings"))
+                .padding(.horizontal)
             }
 
             HStack {
