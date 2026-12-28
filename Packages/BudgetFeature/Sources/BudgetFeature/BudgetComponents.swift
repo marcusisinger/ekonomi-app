@@ -135,12 +135,6 @@ struct BalanceRow: View {
 
     @ScaledMetric var imageWidth: CGFloat = 40
     let balance: Balance
-    /// Sign only: red means a deficit (expenses exceed income). Any
-    /// positive balance is blue — a low leftover share is still a surplus,
-    /// not a warning.
-    var meterColor: Color {
-        balance.absolute < 0 ? .red : .blue
-    }
     var textColor: Color {
         if balance.absolute < 0 {
             return Color.red
@@ -163,7 +157,7 @@ struct BalanceRow: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    BalanceMeter(balance: balance, surplusColor: meterColor)
+                    BalanceMeter(balance: balance)
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
                         Text("\(EconomyLocale.isSwedish ? "Sparande" : "Savings"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "efter sparande" : "after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
@@ -181,20 +175,18 @@ struct BalanceRow: View {
     }
 }
 
-// MARK: - Balance meter: two segments over the income total.
-// Green = savings, surplusColor (blue/red) = leftover after savings,
-// grey track = the rest (expenses). With no savings the green segment
-// is zero-width and the bar looks like the old single-segment one.
+// MARK: - Balance meter: green buffer (leftover after savings) is leftmost,
+// blue savings is next, and the grey track is the rest of the income.
+// A missing segment has zero width.
 struct BalanceMeter: View {
     let balance: Balance
-    let surplusColor: Color
 
     private var savingsFraction: Double {
         guard balance.income > 0 else { return 0 }
         return min(max(Double(balance.savings) / Double(balance.income), 0), 1)
     }
 
-    private var surplusFraction: Double {
+    private var bufferFraction: Double {
         guard balance.income > 0 else { return 0 }
         let room = 1 - savingsFraction
         return min(max(Double(balance.afterSavings) / Double(balance.income), 0), room)
@@ -204,14 +196,14 @@ struct BalanceMeter: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.gray.opacity(0.2))
-                if savingsFraction > 0 {
+                if bufferFraction > 0 {
                     Rectangle().fill(.green)
-                        .frame(width: geo.size.width * savingsFraction)
+                        .frame(width: geo.size.width * bufferFraction)
                 }
-                if surplusFraction > 0 {
-                    Rectangle().fill(surplusColor)
-                        .frame(width: geo.size.width * surplusFraction)
-                        .offset(x: geo.size.width * savingsFraction)
+                if savingsFraction > 0 {
+                    Rectangle().fill(.blue)
+                        .frame(width: geo.size.width * savingsFraction)
+                        .offset(x: geo.size.width * bufferFraction)
                 }
             }
             .clipShape(Capsule())
