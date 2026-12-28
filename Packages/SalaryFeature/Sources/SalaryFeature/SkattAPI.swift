@@ -171,7 +171,7 @@ public class Skatt: ObservableObject {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
             throw PublicAPIError.invalidResponse("Invalid tax-rate request")
         }
-        if let cached = cachedTabell(kommun: municipality, kyrka: kyrka, år: år) {
+        if let cached = Self.cachedTabell(kommun: municipality, kyrka: kyrka, år: år) {
             return cached
         }
         var components = URLComponents(string:
