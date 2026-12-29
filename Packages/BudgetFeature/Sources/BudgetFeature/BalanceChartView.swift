@@ -95,68 +95,94 @@ struct BalanceView: View {
 
     private var allCategoriesView: some View {
         ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(swedish ? "Utgifter" : "Expenses")
-                    .font(.title).bold()
-                Text(contextLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let insight {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "lightbulb")
-                    Text(insight)
-                }
-                .font(.callout)
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-            }
-
-            if slices.isEmpty {
-                Text(swedish ? "Inga utgifter ännu." : "No expenses yet.")
-                    .foregroundStyle(.secondary)
-            } else {
-                Chart(slices) { slice in
-                    SectorMark(
-                        angle: .value("Amount", slice.amount),
-                        innerRadius: .ratio(0.62)
-                    )
-                    .foregroundStyle(by: .value("Category", slice.title))
-                }
-                .chartForegroundStyleScale(domain: slices.map(\.title),
-                                           range: slices.map(\.color))
-                .chartLegend(.hidden)
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-                .frame(height: 220)
-                .overlay {
-                    VStack(spacing: 2) {
-                        Text("\(EconomyLocale.kr(totalExpenses)) kr")
-                            .font(.title2).bold()
-                        Text(swedish ? "per månad" : "per month")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) {
+                // Keep the overview, chart, and category list as separate
+                // visual groups instead of one dense stack of text and dividers.
+                sectionCard(VStack(alignment: .leading, spacing: 12) {
+                    Text(contextLine)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if let insight {
+                        Divider().foregroundStyle(.secondary.opacity(0.2))
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "lightbulb").foregroundStyle(.secondary)
+                            Text(insight)
+                        }
+                        .font(.callout)
                     }
+                })
+
+                if slices.isEmpty {
+                    Text(swedish ? "Inga utgifter ännu." : "No expenses yet.")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                } else {
+                    sectionHeading(swedish ? "Fördelning" : "Breakdown")
+                    sectionCard(VStack(spacing: 16) {
+                        Chart(slices) { slice in
+                            SectorMark(
+                                angle: .value("Amount", slice.amount),
+                                innerRadius: .ratio(0.62)
+                            )
+                            .foregroundStyle(by: .value("Category", slice.title))
+                        }
+                        .chartForegroundStyleScale(domain: slices.map(\.title),
+                                                   range: slices.map(\.color))
+                        .chartLegend(.hidden)
+                        .chartXAxis(.hidden)
+                        .chartYAxis(.hidden)
+                        .frame(height: 240)
+                        .overlay {
+                            VStack(spacing: 2) {
+                                Text("\(EconomyLocale.kr(totalExpenses)) kr")
+                                    .font(.title2).bold()
+                                Text(swedish ? "per månad" : "per month")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        fixedFlexibleStrip
+                    })
+
+                    sectionHeading(swedish ? "Kategorier" : "Categories")
+                    sectionCard(breakdownList)
                 }
 
-                fixedFlexibleStrip
-
-                breakdownList
+                if pausedTotal > 0 {
+                    Text(swedish
+                         ? "Pausade rader räknas inte in: \(EconomyLocale.kr(pausedTotal)) kr"
+                         : "Paused rows are not counted: \(EconomyLocale.kr(pausedTotal)) kr")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                }
             }
+            .padding(.vertical, 8)
+        }
+        .navigationTitle(swedish ? "Utgifter" : "Expenses")
+        #if canImport(UIKit)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
 
-            if pausedTotal > 0 {
-                Text(swedish
-                     ? "Pausade rader räknas inte in: \(EconomyLocale.kr(pausedTotal)) kr"
-                     : "Paused rows are not counted: \(EconomyLocale.kr(pausedTotal)) kr")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(16)
-        }
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fontWeight(.bold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+    }
+
+    private func sectionCard<Content: View>(_ content: Content) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
     }
 
     private var contextLine: String {
@@ -228,7 +254,7 @@ struct BalanceView: View {
     private var fixedFlexibleStrip: some View {
         if fixedAmount > 0 && totalExpenses > 0 {
             let flexible = totalExpenses - fixedAmount
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 10) {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 5)
@@ -258,8 +284,8 @@ struct BalanceView: View {
     }
 
     private var breakdownList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
+        VStack(spacing: 10) {
+            ForEach(slices) { slice in
                 if let onSelectCategory, let category = slice.category {
                     Button {
                         onSelectCategory(category)
@@ -269,9 +295,6 @@ struct BalanceView: View {
                     .buttonStyle(.plain)
                 } else {
                     breakdownRow(slice)
-                }
-                if index < slices.count - 1 {
-                    Divider()
                 }
             }
         }
@@ -289,7 +312,7 @@ struct BalanceView: View {
             Text("\(EconomyLocale.kr(slice.amount)) kr")
                 .fontWeight(.semibold)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 
