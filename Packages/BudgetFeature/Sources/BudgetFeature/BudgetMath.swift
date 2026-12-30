@@ -438,6 +438,24 @@ public func removingBlankSubcategories(_ category: Category) -> Category {
     return updated
 }
 
+/// Prepares a category after statement import. Blank zero placeholders are
+/// removed, and rows are ordered largest amount first so the imported
+/// category matches the import review's default ordering. Names break ties.
+public func preparingImportedCategory(_ category: Category) -> Category {
+    var updated = category
+    updated.subcategories.removeAll {
+        $0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && $0.value == 0 && $0.source == nil
+    }
+    updated.subcategories.sort {
+        let left = abs($0.value)
+        let right = abs($1.value)
+        if left != right { return left > right }
+        return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+    }
+    return updated
+}
+
 /// Breaks any live salary link: salary is decoupled-only (added from the
 /// Lön tab as frozen snapshots, so a household can have several incomes),
 /// so an older linked salary row is frozen at its current amount instead

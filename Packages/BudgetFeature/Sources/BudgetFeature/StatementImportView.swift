@@ -241,6 +241,7 @@ struct StatementImportView: View {
             if !updated[index].subcategories.contains(where: { $0.name == row.name }) {
                 updated[index].subcategories.append(row)
             }
+            updated[index] = preparingImportedCategory(updated[index])
         }
         categoryData.categories = updated
         didApply = true
