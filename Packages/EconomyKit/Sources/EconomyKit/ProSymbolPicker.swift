@@ -18,23 +18,25 @@ public struct ProSymbolPicker: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(.tint)
-                Text(EconomyLocale.isSwedish ? "Pro-ikonpaket" : "Pro icon pack")
-                    .font(.headline)
-                Spacer()
-                Text("PRO")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+            if !store.isPro {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(.tint)
+                    Text(EconomyLocale.isSwedish ? "Pro-ikonpaket" : "Pro icon pack")
+                        .font(.headline)
+                    Spacer()
+                    Text("PRO")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                }
+                Text(EconomyLocale.isSwedish
+                     ? "Fler ikoner för budgetkategorier och lån. Lås upp paketet en gång och använd det överallt."
+                     : "More icons for budget categories and loans. Unlock the pack once and use it everywhere.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            Text(EconomyLocale.isSwedish
-                 ? "Fler ikoner för budgetkategorier och lån. Lås upp paketet en gång och använd det överallt."
-                 : "More icons for budget categories and loans. Unlock the pack once and use it everywhere.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
 
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(CategorySymbols.proSymbolNames, id: \.self) { item in

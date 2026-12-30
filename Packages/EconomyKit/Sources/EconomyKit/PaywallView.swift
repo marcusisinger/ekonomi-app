@@ -84,6 +84,9 @@ public struct PaywallView: View {
                 await store.loadProducts()
                 await store.refreshEntitlements()
             }
+            .onAppear {
+                if store.hasPurchased { dismiss() }
+            }
             .onChange(of: store.hasPurchased) { _, purchased in
                 if purchased { dismiss() }
             }

@@ -62,7 +62,6 @@ struct SymbolPicker: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .drawingGroup()
             }
             ProSymbolPicker(symbol: $loan.symbol, tint: selectedColor)
                 .padding(.top, 16)
