@@ -9,7 +9,7 @@ extension AppIconStyle {
         case .lato: return "Lato"
         case .flat: return EconomyLocale.isSwedish ? "Platt" : "Flat"
         case .ocean: return "Ocean"
-        case .bill: return EconomyLocale.isSwedish ? "Sed el" : "Bill"
+        case .bill: return EconomyLocale.isSwedish ? "Sedel" : "Bill"
         case .card: return EconomyLocale.isSwedish ? "Kort" : "Card"
         }
     }
