@@ -42,7 +42,8 @@ public final class StoreManager: ObservableObject {
 
     public var isPro: Bool {
         #if DEBUG
-        // UI tests / screenshots: `-EkPro` unlocks Pro without a purchase.
+        // UI tests / screenshots: force the free tier or unlock Pro without a purchase.
+        if CommandLine.arguments.contains("-EkFree") { return false }
         if CommandLine.arguments.contains("-EkPro") { return true }
         #endif
         return hasPurchased || isTrialActive
