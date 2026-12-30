@@ -67,30 +67,6 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                NavigationLink(destination: AppIconPickerView()) {
-                    HStack(spacing: 12) {
-                        Image(currentAppIconStyle.previewName)
-                            .resizable()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 11))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
-                            Text(currentAppIconStyle.displayName)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if !store.isPro {
-                            Image(systemName: "lock.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
-                .accessibilityIdentifier("settings.appIconRow")
-            }
             Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
                 if store.hasPurchased {
                     Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
@@ -292,6 +268,30 @@ struct SettingsView: View {
             } header: {
                 Text(EconomyLocale.isSwedish ? "Tips" : "Tips")
                     .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
+            }
+            Section {
+                NavigationLink(destination: AppIconPickerView()) {
+                    HStack(spacing: 12) {
+                        Image(currentAppIconStyle.previewName)
+                            .resizable()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 11))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
+                            Text(currentAppIconStyle.displayName)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !store.isPro {
+                            Image(systemName: "lock.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                .accessibilityIdentifier("settings.appIconRow")
             }
             Section {
                 Button(EconomyLocale.isSwedish ? "Visa introduktionen igen" : "Show the tour again") {
