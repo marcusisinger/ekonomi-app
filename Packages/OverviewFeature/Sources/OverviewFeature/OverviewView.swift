@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 import BudgetFeature
@@ -157,3 +158,4 @@ public struct OverviewView: View {
         return f.string(from: Date())
     }
 }
+#endif

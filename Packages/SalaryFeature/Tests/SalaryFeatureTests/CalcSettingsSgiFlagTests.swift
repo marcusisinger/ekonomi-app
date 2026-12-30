@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import XCTest
 @testable import SalaryFeature
 
@@ -87,3 +88,4 @@ final class CalcSettingsSgiFlagTests: XCTestCase {
         XCTAssertFalse(settings.sgiUsesFullTime(forMemberID: a))
     }
 }
+#endif

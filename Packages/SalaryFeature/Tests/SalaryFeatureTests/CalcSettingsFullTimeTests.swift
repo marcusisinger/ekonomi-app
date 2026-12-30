@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import XCTest
 @testable import SalaryFeature
 
@@ -78,3 +79,4 @@ final class CalcSettingsFullTimeTests: XCTestCase {
         XCTAssertNil(CalcSettings.employmentDegree(monthly: 20_000, fullTime: 0))
     }
 }
+#endif

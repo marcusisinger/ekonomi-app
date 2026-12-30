@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 
@@ -128,3 +129,4 @@ public struct GuidedTour: View {
         if let tab { EconomyStore.shared.requestTab(tab) }
     }
 }
+#endif

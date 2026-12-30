@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import XCTest
 import EconomyKit
 @testable import OverviewFeature
@@ -39,3 +40,4 @@ final class OverviewFeatureTests: XCTestCase {
             "The loan schedule is missing years: 2. Check the Loans tab.")
     }
 }
+#endif

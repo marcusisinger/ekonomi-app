@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 
@@ -276,3 +277,4 @@ struct SimulationSettingsSheet: View {
         }
     }
 }
+#endif

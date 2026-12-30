@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import XCTest
 @testable import SalaryFeature
 
@@ -43,3 +44,4 @@ final class CalcSettingsYearTests: XCTestCase {
         XCTAssertEqual(CalcSettings().år, 1999)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import XCTest
 @testable import SalaryFeature
 
@@ -70,3 +71,4 @@ final class CalcSettingsPerMemberFlagsTests: XCTestCase {
         XCTAssertFalse(reloaded.fack(forMemberID: UUID()))
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
 
@@ -79,3 +80,4 @@ public struct SavingsCard: View {
         }
     }
 }
+#endif
