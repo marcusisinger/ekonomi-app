@@ -26,9 +26,9 @@ final class RiksdalerIncomeCaptureTests: XCTestCase {
 
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 30),
                       "Tab bar missing")
-        XCTAssertTrue(waitForAnyStaticText(app, ["Tax", "Skatt"], timeout: 30),
+        XCTAssertTrue(waitForAnyStaticText(app, labels: ["Tax", "Skatt"], timeout: 30),
                       "Tax section missing")
-        XCTAssertTrue(waitForAnyStaticText(app,
+        XCTAssertTrue(waitForAnyStaticText(app, labels:
                                            ["Monthly salary", "Full-time salary", "Månadslön", "Heltidslön"],
                                            timeout: 30),
                       "Salary section missing")
