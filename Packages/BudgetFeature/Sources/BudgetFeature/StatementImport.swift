@@ -303,10 +303,31 @@ public enum StatementImport {
                 s = s.replacingOccurrences(of: ",", with: "")
             }
         } else if s.contains(",") {
-            s = s.replacingOccurrences(of: ",", with: ".")
+            s = normalizeSingleSeparator(s, separator: ",")
+        } else if s.contains(".") {
+            s = normalizeSingleSeparator(s, separator: ".")
         }
         guard let value = Double(s) else { return nil }
         return negative ? -value : value
+    }
+
+    /// A lone separator followed by three digits is a thousands separator.
+    /// Other single separators remain decimal separators. Multiple groups
+    /// use the last separator as the decimal point when needed.
+    private static func normalizeSingleSeparator(_ raw: String, separator: Character) -> String {
+        let parts = raw.split(separator: separator, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count > 1,
+              parts.allSatisfy({ part in
+                  !part.isEmpty && part.allSatisfy { $0.isNumber }
+              }) else {
+            return raw.replacingOccurrences(of: String(separator), with: ".")
+        }
+        let allGroupsHaveThreeDigits = parts.dropFirst().allSatisfy { $0.count == 3 }
+        if (parts.count == 2 && parts[1].count == 3)
+            || (parts.count > 2 && allGroupsHaveThreeDigits) {
+            return parts.joined()
+        }
+        return parts.dropLast().joined() + "." + parts[parts.count - 1]
     }
 
     /// Full-precision amount for Saldo comparisons (keeps öre).

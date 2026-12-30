@@ -41,6 +41,15 @@ final class StatementImportTests: XCTestCase {
         XCTAssertNil(StatementImport.parseAmount("abc"))
     }
 
+    func testParseAmountThousandsWithOneSeparator() {
+        XCTAssertEqual(StatementImport.parseAmount("12,345"), 12_345)
+        XCTAssertEqual(StatementImport.parseAmount("12.345"), 12_345)
+        XCTAssertEqual(StatementImport.parseAmount("1,234,567"), 1_234_567)
+        XCTAssertEqual(StatementImport.parseAmount("1.234.567"), 1_234_567)
+        XCTAssertEqual(StatementImport.parseAmount("12,345,67"), 12_346)
+        XCTAssertEqual(StatementImport.parseAmount("12.345.67"), 12_346)
+    }
+
     func testParseDateVariants() {
         XCTAssertNotNil(StatementImport.parseDate("2024-03-01"))
         XCTAssertNotNil(StatementImport.parseDate("01/03/2024"))
