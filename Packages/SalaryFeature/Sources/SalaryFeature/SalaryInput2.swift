@@ -201,37 +201,37 @@ struct SalaryInput2 : View {
             // ring, and the footnote.
             if let kolumner = skattekolumner {
                 sectionCard(VStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(spacing: 6) {
                         let tabellnrText = kolumner.results.first?.tabellnr ?? "--"
-                        HStack(alignment: .center, spacing: 8) {
-                            Text(settings.kommun).bold()
-                            if let skatt {
-                                Text(":").foregroundStyle(.secondary)
-                                ZStack {
-                                    Capsule()
-                                        .fill(Color.secondary.opacity(0.12))
-                                    CircularProgressView(
-                                        count: skatt,
-                                        total: roundedSalary,
-                                        progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
-                                        fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
-                                        lineWidth: 7,
-                                        showText: false)
-                                        .frame(width: 40, height: 40)
-                                }
-                                .frame(width: 48, height: 40)
-                                Text(":").foregroundStyle(.secondary)
+                        if let skatt {
+                            ZStack {
+                                Capsule()
+                                    .fill(Color.secondary.opacity(0.12))
+                                CircularProgressView(
+                                    count: skatt,
+                                    total: roundedSalary,
+                                    progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
+                                    fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
+                                    lineWidth: 7,
+                                    showText: false)
+                                    .frame(width: 40, height: 40)
                             }
-                            Text(EconomyLocale.isSwedish
-                                 ? "tabell \(tabellnrText)"
-                                 : "table \(tabellnrText)").bold()
+                            .frame(width: 48, height: 40)
+                            .accessibilityIdentifier("tax-progress-pill")
                         }
-                        Text(EconomyLocale.isSwedish
-                             ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
-                             : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
-                            .font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .center, spacing: 2) {
+                            Text(EconomyLocale.isSwedish
+                                 ? "\(settings.kommun), tabell \(tabellnrText)"
+                                 : "\(settings.kommun), table \(tabellnrText)").bold()
+                            Text(EconomyLocale.isSwedish
+                                 ? "Kolumn \(settings.kolumn) · år \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "med" : "utan") kyrkoavgift"
+                                 : "Column \(settings.kolumn) · year \(settings.år) · \(settings.kyrka(forMemberID: selectedMember?.id) ? "with" : "without") church tax")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .center)
                     if let skatt {
                         Divider()
                         HStack {
