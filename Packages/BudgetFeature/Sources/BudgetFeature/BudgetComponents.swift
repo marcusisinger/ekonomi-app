@@ -616,6 +616,8 @@ struct SymbolPicker: View {
                 }
                 .drawingGroup()
             }
+            ProSymbolPicker(symbol: $category.symbol, tint: selectedColor)
+                .padding(.top, 16)
         }
         .onAppear {
             selectedColor = Color(category.color)

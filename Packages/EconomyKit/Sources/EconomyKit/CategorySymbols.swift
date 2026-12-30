@@ -65,4 +65,50 @@ public static var symbolNames: [String] = [
         "stroller.fill",
         "teddybear.fill"
     ]
+
+    /// Additional SF Symbols included with Riksdaler Pro. Keep this separate
+    /// from the free list so existing defaults and free pickers do not change.
+    public static let proSymbolNames: [String] = [
+        "fork.knife.circle.fill",
+        "cup.and.saucer.fill",
+        "wineglass.fill",
+        "takeoutbag.and.cup.and.straw.fill",
+        "arrow.up.right.square.fill",
+        "arrow.down.left.square.fill",
+        "wallet.pass.fill",
+        "tray.and.arrow.down.fill",
+        "chart.line.uptrend.xyaxis.circle.fill",
+        "chart.bar.horizontal.page.fill",
+        "lightbulb.fill",
+        "bolt.fill",
+        "flame.fill",
+        "drop.fill",
+        "wrench.and.screwdriver.fill",
+        "tree.fill",
+        "leaf.fill",
+        "snowflake",
+        "sun.max.fill",
+        "moon.fill",
+        "music.note",
+        "film.fill",
+        "tv.fill",
+        "paintpalette.fill",
+        "person.2.fill",
+        "figure.walk",
+        "figure.run",
+        "dog",
+        "cat",
+        "crown.fill",
+        "sparkles",
+        "square.and.arrow.down.fill"
+    ]
+
+    /// The complete picker catalog for the current entitlement.
+    public static func availableSymbolNames(isPro: Bool) -> [String] {
+        isPro ? symbolNames + proSymbolNames : symbolNames
+    }
+
+    public static func isProSymbol(_ name: String) -> Bool {
+        proSymbolNames.contains(name)
+    }
 }

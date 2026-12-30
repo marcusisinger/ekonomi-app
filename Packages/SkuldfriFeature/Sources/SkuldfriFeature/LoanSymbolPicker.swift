@@ -64,6 +64,8 @@ struct SymbolPicker: View {
                 }
                 .drawingGroup()
             }
+            ProSymbolPicker(symbol: $loan.symbol, tint: selectedColor)
+                .padding(.top, 16)
         }
         .onAppear {
             selectedColor = Color(loan.color)

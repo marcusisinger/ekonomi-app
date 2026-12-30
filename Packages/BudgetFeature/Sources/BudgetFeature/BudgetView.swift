@@ -123,7 +123,8 @@ public struct BudgetView: View {
                          ],
                          categoryType: .income
                         ),
-                Category(symbol: "piggybank",
+                // SF Symbols has no piggy bank; use the Pro savings icon instead.
+                Category(symbol: "tray.and.arrow.down.fill",
                          color: Color.purple.rgbaColor,
                          title: "Sparande",
                          subcategories: [

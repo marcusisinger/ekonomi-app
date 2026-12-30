@@ -40,6 +40,10 @@ public struct PaywallView: View {
                     feature("calendar", EconomyLocale.isSwedish ? "Planeringskalender och månadssammanställning i föräldrapenningen" : "Planning calendar and monthly breakdown in parental leave")
                 }
 
+                Section(EconomyLocale.isSwedish ? "Pro-ikonpaket" : "Pro icon pack") {
+                    ProSymbolPromo()
+                }
+
                 Section {
                     Button {
                         Task { await store.purchase() }
