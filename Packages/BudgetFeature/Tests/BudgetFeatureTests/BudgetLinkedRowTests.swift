@@ -34,6 +34,19 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(updated[1].sum, 20_000)
     }
 
+    func testApplyingLinkedValuesPreservesExtraRowsInWholeLinkedCategory() {
+        var linked = linkedCategory(for: .parentalLeave, values: EconomyValues(parentalLeaveMonthly: 22_000))
+        let linkedRow = linked.subcategories[0]
+        let manualRow = Subcategory(name: "Extra income", value: 500)
+        linked.subcategories = [manualRow, linkedRow]
+
+        let updated = applyingLinkedValues([linked], to: EconomyValues(parentalLeaveMonthly: 20_000))
+
+        XCTAssertEqual(updated[0].subcategories.count, 2)
+        XCTAssertEqual(updated[0].subcategories[0], manualRow)
+        XCTAssertEqual(updated[0].subcategories[1].value, 20_000)
+    }
+
     func testApplyingLinkedValuesClearsToZeroWhenUnpublished() {
         let linked = linkedCategory(for: .loan, values: EconomyValues(loanPaymentMonthly: 14_550))
         let updated = applyingLinkedValues([linked], to: EconomyValues())

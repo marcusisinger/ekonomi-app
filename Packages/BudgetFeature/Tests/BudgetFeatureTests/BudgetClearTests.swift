@@ -26,4 +26,20 @@ final class BudgetClearTests: XCTestCase {
         let cleared = BudgetData.clearingManual(categories, categoryType: .expense)
         XCTAssertEqual(cleared.map(\.title), ["Nettolön", "Lånebelopp"])
     }
+
+    func testClearAllKeepsLinkedSubcategoryInsideManualCategory() {
+        let manualRow = Subcategory(name: "El", value: 1_500)
+        let linkedRow = Subcategory(name: "Billån", value: 2_500, source: .loan)
+        let category = Category(title: "Hem", subcategories: [manualRow, linkedRow], categoryType: .expense)
+
+        let cleared = BudgetData.clearingManual([category])
+
+        XCTAssertEqual(cleared.count, 1)
+        XCTAssertEqual(cleared[0].subcategories, [linkedRow])
+    }
+
+    func testClearAllRemovesManualCategoryWithoutLinkedRows() {
+        let category = Category(title: "Hem", subcategories: [Subcategory(name: "El", value: 1_500)], categoryType: .expense)
+        XCTAssertTrue(BudgetData.clearingManual([category]).isEmpty)
+    }
 }

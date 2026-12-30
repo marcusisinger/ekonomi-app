@@ -19,10 +19,32 @@ enum BudgetData {
         return updated
     }
 
-    /// Manual (unlinked) categories of one type — or all types when
-    /// `categoryType` is nil. Linked rows (`source != nil`) are kept.
+    /// Removes manual rows of one type — or all types when `categoryType`
+    /// is nil. Linked subcategories are kept, and a manual category is
+    /// removed when no linked rows remain. Whole linked categories are
+    /// retained, including legacy rows without a subcategory source.
     static func clearingManual(_ categories: [Category], categoryType: CategoryType? = nil) -> [Category] {
-        categories.filter { $0.source != nil || (categoryType != nil && $0.categoryType != categoryType) }
+        categories.compactMap { category in
+            guard categoryType == nil || category.categoryType == categoryType else {
+                return category
+            }
+            let linkedRows = category.subcategories.filter { $0.source != nil }
+            if !linkedRows.isEmpty {
+                var updated = category
+                updated.subcategories = linkedRows
+                return updated
+            }
+            if category.source != nil {
+                // Older whole-category links did not mark each subcategory.
+                // Keep the category and its first legacy row.
+                var updated = category
+                if !updated.subcategories.isEmpty {
+                    updated.subcategories = [updated.subcategories[0]]
+                }
+                return updated
+            }
+            return nil
+        }
     }
 
     static func balance(of categories: [Category]) -> Balance {

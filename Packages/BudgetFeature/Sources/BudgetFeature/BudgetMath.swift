@@ -255,10 +255,11 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
             if updated.subcategories.isEmpty {
                 updated.subcategories = [Subcategory(name: category.title, value: amount)]
             } else {
-                updated.subcategories[0].value = amount
-                if updated.subcategories.count > 1 {
-                    updated.subcategories = [updated.subcategories[0]]
-                }
+                // Update one linked row and preserve manual or extra rows.
+                // Older whole-category links may not mark their subcategory,
+                // so fall back to the first row when no source is present.
+                let linkedIndex = updated.subcategories.firstIndex { $0.source != nil } ?? 0
+                updated.subcategories[linkedIndex].value = amount
             }
             return updated
         }
