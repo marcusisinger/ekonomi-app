@@ -81,8 +81,8 @@ extension Color {
 
 /// Month-framed projection of the household budget: the same category sums
 /// as the Balans section, presented as this month's expected income,
-/// expenses and leftover, with a day-of-month label. Projections
-/// only — the budget holds monthly estimates, not actuals.
+/// expenses and disposable leftover after savings, with a day-of-month
+/// label. Projections only — the budget holds monthly estimates, not actuals.
 /// The current-month projection card. Lives on the Hem (landing) tab;
 /// Budget publishes the underlying totals to the shared store.
 public struct CurrentMonthCard: View {
@@ -110,7 +110,16 @@ public struct CurrentMonthCard: View {
                 monthRow(swedish ? "Förväntade inkomster" : "Expected income", value: balance.income, color: .green)
                 monthRow(swedish ? "Förväntade utgifter" : "Expected expenses", value: balance.expenses, color: .red)
                 Divider()
-                monthRow(swedish ? "Beräknat överskott" : "Projected leftover", value: balance.absolute, color: balance.absolute < 0 ? .red : .primary, bold: true)
+                monthRow(swedish ? "Beräknat överskott efter sparande" : "Projected leftover after savings", value: balance.afterSavings, color: balance.afterSavings < 0 ? .red : .primary, bold: true)
+                    .accessibilityIdentifier("current-month-leftover")
+            }
+            if balance.savings > 0 {
+                Text(swedish
+                     ? "\(EconomyLocale.kr(balance.afterSavings)) kr kvar + \(EconomyLocale.kr(balance.savings)) kr sparande = \(EconomyLocale.kr(balance.absolute)) kr före sparande"
+                     : "\(EconomyLocale.kr(balance.afterSavings)) kr left + \(EconomyLocale.kr(balance.savings)) kr savings = \(EconomyLocale.kr(balance.absolute)) kr before savings")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("current-month-balance-footnote")
             }
             Text(swedish
                  ? "Baserat på dina månatliga belopp — en prognos, inte faktiska transaktioner."

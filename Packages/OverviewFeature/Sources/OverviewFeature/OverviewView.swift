@@ -24,7 +24,8 @@ public struct OverviewView: View {
                     Section {
                         CurrentMonthCard(
                             balance: Balance(income: values.budgetIncome ?? 0,
-                                             expenses: values.budgetExpenses ?? 0),
+                                             expenses: values.budgetExpenses ?? 0,
+                                             savings: values.budgetSavings),
                             progress: monthProgress(),
                             monthTitle: monthTitle)
                     } header: {

@@ -161,12 +161,12 @@ struct RootTabView: View {
             // now instead of waiting for the Budget tab to load.
             #if DEBUG
             if !EconomyStore.shared.demoSeeded {
-                BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
                 publishLoanTotals(householdID: householdStore.selectedHouseholdID)
+                BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
             }
             #else
-            BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
             publishLoanTotals(householdID: householdStore.selectedHouseholdID)
+            BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
             #endif
             // Pension accrual feeds the Hem savings card; it depends
             // only on persisted settings, so it is safe in demo mode too.
@@ -181,9 +181,15 @@ struct RootTabView: View {
         .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
             // Switch household-owned values before publishing any totals.
             EconomyStore.shared.selectHousehold(id: householdID)
-            BudgetTotals.publish(householdID: householdID)
             publishLoanTotals(householdID: householdID)
+            BudgetTotals.publish(householdID: householdID)
             publishPensionAccrual(settings: CalcSettings.shared, year: CalcSettings.shared.år)
+        }
+        // Loan edits can change linked budget rows even when Budget was not
+        // opened. Republish from disk so Hem and Budget stay consistent.
+        .onChange(of: economy.values.loanPayments) { _, _ in
+            guard !EconomyStore.shared.demoSeeded else { return }
+            BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
         }
     }
 }
