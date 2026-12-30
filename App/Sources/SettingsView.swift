@@ -46,6 +46,10 @@ struct SettingsView: View {
         Calendar.current.component(.year, from: Date())
     }
 
+    private var currentAppIconStyle: AppIconStyle {
+        store.isPro ? iconSwitcher.selectedStyle : .bookman
+    }
+
     /// Church-tax flag of the picked member (shared default when the
     /// member has no own value) — the tax rate shown here follows it.
     private var effectiveKyrka: Bool {
@@ -76,25 +80,31 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
-                    ForEach(AppIconStyle.allCases) { style in
-                        appIconButton(style)
+                NavigationLink(destination: AppIconPickerView()) {
+                    HStack(spacing: 12) {
+                        Image(currentAppIconStyle.previewName)
+                            .resizable()
+                            .frame(width: 48, height: 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 11))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
+                            Text(currentAppIconStyle.displayName)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !store.isPro {
+                            Image(systemName: "lock.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.vertical, 6)
                 }
-                .padding(.vertical, 4)
-                if let errorMessage = iconSwitcher.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                Text(EconomyLocale.isSwedish
-                     ? "Välj typsnitt, färg och motiv. De alternativa stilarna ingår i Pro."
-                     : "Choose a font, color, and motif. The alternate styles are included in Pro.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
-                    .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
+                .accessibilityIdentifier("settings.appIconRow")
             }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
@@ -317,59 +327,6 @@ struct SettingsView: View {
         // Sheet on the root view, not on a Section: a Section-hosted sheet
         // dismisses itself when @ObservedObject updates re-render the List.
         .sheet(isPresented: $showPaywall) { PaywallView() }
-    }
-
-    private func appIconButton(_ style: AppIconStyle) -> some View {
-        let locked = style.isProOnly && !store.isPro
-        let currentStyle = store.isPro ? iconSwitcher.selectedStyle : AppIconStyle.bookman
-        let selected = !locked && currentStyle == style
-        return Button {
-            if locked {
-                showPaywall = true
-            } else {
-                iconSwitcher.errorMessage = nil
-                iconSwitcher.select(style)
-            }
-        } label: {
-            VStack(spacing: 6) {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(style.previewName)
-                        .resizable()
-                        .frame(width: 64, height: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .opacity(locked ? 0.45 : 1)
-                    if locked {
-                        Image(systemName: "lock.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.white)
-                            .padding(4)
-                            .background(Color.black.opacity(0.45), in: Circle())
-                    }
-                }
-                Text(iconStyleName(style))
-                    .font(.caption2)
-                    .foregroundStyle(locked ? .secondary : .primary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(selected ? Color.accentColor.opacity(0.12) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .disabled(iconSwitcher.isUpdating)
-        .accessibilityIdentifier("app-icon-\(style.rawValue)")
-        .accessibilityLabel(iconStyleName(style))
-    }
-
-    private func iconStyleName(_ style: AppIconStyle) -> String {
-        switch style {
-        case .bookman: return "Bookman"
-        case .lato: return "Lato"
-        case .flat: return EconomyLocale.isSwedish ? "Platt" : "Flat"
-        case .ocean: return "Ocean"
-        case .bill: return EconomyLocale.isSwedish ? "Sed el" : "Bill"
-        case .card: return EconomyLocale.isSwedish ? "Kort" : "Card"
-        }
     }
 
     private func addMember() {

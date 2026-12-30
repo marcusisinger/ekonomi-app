@@ -8,7 +8,12 @@ final class RiksdalerAppIconTests: XCTestCase {
         ]
         app.launch()
 
-        // Re-query fresh elements: sheets and system alerts can invalidate old frames.
+        // Open the GitHub-style list from the single Settings row.
+        let row = app.buttons["settings.appIconRow"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tap()
+
+        // Re-query fresh elements: navigation and system alerts invalidate old frames.
         let lato = app.buttons["app-icon-AppIcon-Lato"]
         XCTAssertTrue(lato.waitForExistence(timeout: 15))
         lato.tap()
