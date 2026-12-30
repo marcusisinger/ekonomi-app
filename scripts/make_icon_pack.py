@@ -182,30 +182,7 @@ def draw_bill(palette, font_path):
     d.rounded_rectangle(inner, radius=S*.016, outline=(*note_ring, 190),
                         width=int(S*.004))
 
-    label_font = ImageFont.truetype(font_path, int(S*.047))
-    denomination_font = ImageFont.truetype(font_path, int(S*.072))
-    centered_text(d, "RIKSDALER", label_font,
-                  (cx, box[1]+S*.065), (*palette["ink"], 255))
-    centered_text(d, "RIKSDALER", label_font,
-                  (cx, box[3]-S*.065), (*palette["ink"], 255))
-    for x in (box[0]+S*.09, box[2]-S*.09):
-        for y in (cy-S*.115, cy+S*.115):
-            centered_text(d, "100", denomination_font, (x, y),
-                          (*palette["ink"], 255))
-
-    # Security strips and rules replace the old central coin/plate shape.
-    for x in (box[0]+S*.12, box[2]-S*.12):
-        d.line((x, cy-S*.13, x, cy+S*.13),
-               fill=(*note_rim, 190), width=int(S*.003))
-        for offset in (-.10, -.05, 0, .05, .10):
-            y = cy + S*offset
-            d.ellipse((x-S*.006, y-S*.006, x+S*.006, y+S*.006),
-                      fill=(*note_rim, 190))
-    for y in (cy-S*.19, cy+S*.19):
-        d.line((cx-S*.18, y, cx+S*.18, y),
-               fill=(*note_rim, 190), width=int(S*.004))
-
-    font = ImageFont.truetype(font_path, int(S*.25))
+    font = ImageFont.truetype(font_path, int(S*.30))
     centered_text(d, "R", font, (cx, cy), (*palette["ink"], 255))
     return bg
 
