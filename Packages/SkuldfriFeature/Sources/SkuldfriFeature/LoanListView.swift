@@ -51,13 +51,6 @@ struct LoanList: View {
                     CostRow(cost: loanData.getCost(), year: $year)
                         .tag(Selection.cost(id: loanData.getCost().id))
 
-                    if let suggestion = extraAmortizationSuggestion(
-                        balance: economy.values.budgetBalance,
-                        loanPaymentMonthly: economy.values.loanPaymentMonthly,
-                        loanProfiles: economy.values.loanAmortizationProfiles
-                    ) {
-                        SurplusBanner(suggestion: suggestion, targetTab: .budget, targetTitle: "Budget")
-                    }
                 }, header: {
                     Text(EconomyLocale.isSwedish ? "Kostnad" : "Cost").font(.callout)
                         .foregroundColor(.secondary)

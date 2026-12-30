@@ -181,13 +181,6 @@ struct CategoryList: View {
                     BalanceRow(balance: categoryData.getBalance())
                         .tag(Selection.balance(id: categoryData.getBalance().id))
 
-                    if let suggestion = extraAmortizationSuggestion(
-                        balance: categoryData.getBalance().afterSavings,
-                        loanPaymentMonthly: economy.values.loanPaymentMonthly,
-                        loanProfiles: economy.values.loanAmortizationProfiles
-                    ) {
-                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: EconomyLocale.isSwedish ? "Lån" : "Loans")
-                    }
                 }, header: {
                     Text(EconomyLocale.isSwedish ? "Balans" : "Balance").font(.callout)
                         .foregroundColor(.secondary)
