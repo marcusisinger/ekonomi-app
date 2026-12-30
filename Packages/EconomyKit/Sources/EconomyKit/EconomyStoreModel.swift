@@ -102,33 +102,33 @@ public struct SurplusBanner: View {
     }
 
     public var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "lightbulb.max.fill")
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(EconomyLocale.isSwedish
-                     ? "Överskott \(suggestion.amount) kr"
-                     : "Surplus \(suggestion.amount) kr")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "lightbulb.max.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                Text(swedish
+                     ? "Överskott \(EconomyLocale.kr(suggestion.amount)) kr"
+                     : "Surplus \(EconomyLocale.kr(suggestion.amount)) kr")
                     .font(.subheadline.weight(.semibold))
-                Text(impactTitle)
+                Spacer()
+                Button {
+                    EconomyStore.shared.requestTab(targetTab)
+                } label: {
+                    Text(targetTitle)
+                        .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+            }
+            Text(impactTitle)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if let impactDetail {
+                Text(impactDetail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if let impactDetail {
-                    Text(impactDetail)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("surplus-impact-detail")
-                }
+                    .accessibilityIdentifier("surplus-impact-detail")
             }
-            Spacer()
-            Button {
-                EconomyStore.shared.requestTab(targetTab)
-            } label: {
-                Text(targetTitle)
-                    .font(.footnote.weight(.semibold))
-            }
-            .buttonStyle(.bordered)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.12)))

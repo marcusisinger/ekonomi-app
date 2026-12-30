@@ -50,9 +50,10 @@ struct RootTabView: View {
                 // UI tests have free loans to link.
                 let demoPayments = Loan.demoLoans.compactMap { Loan.loanPayment(for: $0) }
                 let demoManualExpenses = 28_800
+                let demoSavings = 3_500
                 let demoLinkedLoanPayment = Int((demoPayments.first?.monthly ?? 0).rounded())
                 let demoExpenses = -(demoManualExpenses + demoLinkedLoanPayment)
-                let demoBudgetBalance = 43_000 + demoExpenses
+                let demoBudgetBalance = 43_000 + demoExpenses - demoSavings
                 let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule),
                                     schedules: Loan.demoLoans.map(\.paybackSchedule))
                 $0.loanPaymentMonthly = demoPayments.reduce(0) { $0 + $1.monthly }
@@ -68,7 +69,7 @@ struct RootTabView: View {
                 // Demo Sparande row (see BudgetView.addDemoRowsIfNeeded),
                 // so the Hem savings card is populated without visiting
                 // Budget first.
-                $0.budgetSavings = 3_500
+                $0.budgetSavings = demoSavings
                 // Same schedule Skuldfri publishes, so the Hem future
                 // simulation card is populated without visiting Lån first.
                 $0.loanSchedule = Dictionary(uniqueKeysWithValues: Loan.simulationSchedule(for: Loan.demoLoans).map {
