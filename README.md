@@ -1,7 +1,7 @@
 # Riksdaler — Swedish household-economy app
 
 One iOS app (public name **Riksdaler**, bundle id `com.isinger.Riksdaler`)
-that consolidates three earlier apps into a single tab bar. The four tabs
+that consolidates three earlier apps into a single tab bar. The five tabs
 share state through `EconomyKit`:
 
 **Inkomst → Budget → Lån** — income is calculated, planned into a budget,
@@ -14,6 +14,7 @@ income model, parental leave for two people).
 
 | Tab | Package | What it does |
 |---|---|---|
+| **Hem** | `OverviewFeature` | Household overview with monthly projections, savings, and future-loan simulation |
 | **Inkomst** | `SalaryFeature` | One tab, switched by a segmented control: **Nettolön** — gross → net salary after tax & union fees (salary ruler + tax table); **Föräldrapenning** — parental-insurance (föräldrapenning) payout calculator with a day-planning calendar |
 | **Budget** | `BudgetFeature` | Household budget with categories/subcategories and a balance chart. Linked rows pull loan payments and parental benefit live from the shared store; net salary is added as decoupled snapshots from the Inkomst tab. Pro: statement (CSV) import with recurring-expense suggestions |
 | **Lån** | `SkuldfriFeature` | Debt-payoff planner: amortization/annuity loans, interest by year, interest simulator, payoff tips |
@@ -39,7 +40,7 @@ income model, parental leave for two people).
 ## Layout
 
 ```
-App/Sources/             app target: entry point (RootTabView, 4 tabs),
+App/Sources/             app target: entry point (RootTabView, 5 tabs),
                          SettingsView
 Packages/EconomyKit/     shared store + insights (SwiftUI-free, Linux-testable)
 Packages/SalaryFeature/  Inkomst: Lön + F-kassa views, tax core, CalcSettings
@@ -63,7 +64,7 @@ open Riksdaler.xcodeproj   # scheme "Riksdaler"
 Unit tests for the pure calculation cores run with plain SwiftPM (also on Linux):
 
 ```sh
-for p in EconomyKit SalaryFeature BudgetFeature SkuldfriFeature; do
+for p in EconomyKit SalaryFeature BudgetFeature SkuldfriFeature OverviewFeature; do
   (cd Packages/$p && swift test)
 done
 ```
@@ -73,12 +74,12 @@ done
 - `-EkSeed` — fill the store with plausible demo values (three loans, one
   auto-linked budget row, % line, surplus banner visible without data
   entry).
-- `-EkTab N` — preselect a tab (0=Inkomst, 1=Budget, 2=Lån, 3=Inställningar).
+- `-EkTab N` — preselect a tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
 - `-EkSkipOnboarding` — pre-mark onboarding as seen.
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`): `swift test` for all four packages
+GitHub Actions (`.github/workflows/ci.yml`): `swift test` for all five packages
 on Ubuntu, then `xcodegen generate` + unsigned iOS Simulator build on macOS.
 
 ## License
