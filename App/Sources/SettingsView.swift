@@ -67,18 +67,6 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
-                if store.hasPurchased {
-                    Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
-                } else if store.isTrialActive {
-                    Label(EconomyLocale.isSwedish
-                           ? "Provperiod: \(store.trialDaysRemaining) dagar kvar"
-                           : "Trial: \(store.trialDaysRemaining) days left", systemImage: "clock")
-                    Button(EconomyLocale.isSwedish ? "Köp Pro nu" : "Buy Pro now") { showPaywall = true }
-                } else {
-                    Button(EconomyLocale.isSwedish ? "Lås upp Pro" : "Unlock Pro") { showPaywall = true }
-                }
-            }
             Section {
                 NavigationLink(destination: AppIconPickerView()) {
                     HStack(spacing: 12) {
@@ -102,6 +90,18 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                 }
                 .accessibilityIdentifier("settings.appIconRow")
+            }
+            Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
+                if store.hasPurchased {
+                    Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
+                } else if store.isTrialActive {
+                    Label(EconomyLocale.isSwedish
+                           ? "Provperiod: \(store.trialDaysRemaining) dagar kvar"
+                           : "Trial: \(store.trialDaysRemaining) days left", systemImage: "clock")
+                    Button(EconomyLocale.isSwedish ? "Köp Pro nu" : "Buy Pro now") { showPaywall = true }
+                } else {
+                    Button(EconomyLocale.isSwedish ? "Lås upp Pro" : "Unlock Pro") { showPaywall = true }
+                }
             }
             Section {
                 // Header/footer use labeled closures: Section(title) { } footer: is not valid.
