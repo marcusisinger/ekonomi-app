@@ -50,8 +50,14 @@ public struct Bill: Hashable, Codable, Sendable, Identifiable {
 public struct Cost: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var bills: [Bill]
+    /// Individual loan schedules, when the caller has them. Keeping these
+    /// separate lets remaining debt handle old, current, and future loans.
+    public var schedules: [[Bill]]?
 
-    public init(bills: [Bill]) { self.bills = bills }
+    public init(bills: [Bill], schedules: [[Bill]]? = nil) {
+        self.bills = bills
+        self.schedules = schedules
+    }
 
     public func monthlyInterest(_ year: Int = 1) -> Double {
         bills.filter { $0.year == year }.reduce(0) { $0 + $1.monthlyInterest }
@@ -81,14 +87,35 @@ public struct Cost: Hashable, Codable, Sendable, Identifiable {
     /// outside it: a loan that has not started yet reports its first year,
     /// and one that has run its course reports its last year (owed 0).
     public func remainingDebt() -> Int {
-        guard let firstYear = bills.map(\.year).min(),
-              let lastYear = bills.map(\.year).max() else { return 0 }
-        let year = min(max(0, firstYear), lastYear)
-        return Int(bills.filter { $0.year == year }.reduce(0) { $0 + $1.owed })
+        if let schedules {
+            return Int(schedules.reduce(0.0) { $0 + Self.remainingDebt(in: $1) })
+        }
+        // Compatibility path for callers that only have flattened bills.
+        // Current loans use offset 0; finished loans contribute nothing;
+        // future loans contribute their first scheduled debt.
+        guard !bills.isEmpty else { return 0 }
+        let current = bills.filter { $0.year == 0 }
+        if !current.isEmpty {
+            return Int(current.reduce(0.0) { $0 + $1.owed })
+        }
+        let future = bills.filter { $0.year > 0 }
+        guard let firstFutureYear = future.map(\.year).min() else { return 0 }
+        return Int(future.filter { $0.year == firstFutureYear }.reduce(0.0) { $0 + $1.owed })
+    }
+
+    private static func remainingDebt(in schedule: [Bill]) -> Double {
+        guard let first = schedule.min(by: { $0.year < $1.year }),
+              let last = schedule.max(by: { $0.year < $1.year }) else { return 0 }
+        if last.year < 0 { return 0 }
+        if first.year > 0 { return first.owed }
+        if let current = schedule.first(where: { $0.year == 0 }) { return current.owed }
+        let previous = schedule.filter { $0.year < 0 }.max(by: { $0.year < $1.year })
+        return previous?.owed ?? first.owed
     }
 
     /// One summed bill per year between min and max year.
     public func totalBills() -> [Bill] {
+        guard !bills.isEmpty else { return [] }
         let years = minYear()...maxYear()
         return years.map { year in
             let thisYear = bills.filter { $0.year == year }

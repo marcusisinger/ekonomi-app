@@ -24,7 +24,7 @@ class LoanData: ObservableObject {
     }
     
     func getCost() -> Cost {
-        return Cost(bills: self.getBills())
+        return Cost(bills: self.getBills(), schedules: loans.map(\.paybackSchedule))
     }
     
     func getSumOfLoans() -> Int {
@@ -66,6 +66,7 @@ class LoanData: ObservableObject {
 
     /// The household this store currently holds, set by `load(householdID:)`. `save()` writes back to the same household's file.
     private var householdID: UUID?
+    private var loadError: Error?
 
     private static func fileURL(householdID: UUID?) -> URL {
         HouseholdDataFiles.url(in: HouseholdDataFiles.documentDirectory, kind: .loans, householdID: householdID)
@@ -76,6 +77,9 @@ class LoanData: ObservableObject {
     /// claimed by this household (see HouseholdDataFiles).
     func load(householdID: UUID? = nil) {
         self.householdID = householdID
+        loadError = nil
+        // A household switch must not reuse loans from the previous load.
+        loans = []
         if let householdID {
             HouseholdDataFiles.migrateLegacyIfNeeded(kind: .loans, householdID: householdID, in: HouseholdDataFiles.documentDirectory)
         }
@@ -85,11 +89,24 @@ class LoanData: ObservableObject {
             print("Loans loaded: \(loans.count)")
             self.loans = loans
         } catch {
+            let url = LoanData.fileURL(householdID: householdID)
+            if FileManager.default.fileExists(atPath: url.path) {
+                do {
+                    let backup = try HouseholdDataFiles.preserveCorruptFile(at: url)
+                    print("Preserved corrupt loans at \(backup.path)")
+                } catch {
+                    loadError = error
+                }
+            }
             print("Failed to load from file.")
         }
     }
 
     func save() {
+        guard loadError == nil else {
+            print("Unable to save while the corrupt loans file is preserved")
+            return
+        }
         do {
             let data = try JSONEncoder().encode(loans) // TODO change
             try data.write(to: LoanData.fileURL(householdID: householdID), options: [.atomic, .completeFileProtection])

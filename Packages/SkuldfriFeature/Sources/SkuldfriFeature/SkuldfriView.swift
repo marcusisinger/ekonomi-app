@@ -54,7 +54,7 @@ public func publishLoanTotals(householdID: UUID?) {
 }
 
 private func publishLoanTotals(loans: [Loan]) {
-    let cost = Cost(bills: loans.flatMap(\.paybackSchedule))
+    let cost = Cost(bills: loans.flatMap(\.paybackSchedule), schedules: loans.map(\.paybackSchedule))
     let payment = cost.getMonthlyTotal(0)
     let payments = loans.compactMap { Loan.loanPayment(for: $0) }
     // Interest tax deduction (ränteavdrag): 30% of the interest

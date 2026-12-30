@@ -207,6 +207,31 @@ extension LoanMathTests {
         XCTAssertEqual(Cost(bills: []).remainingDebt(), 0)
     }
 
+    func testRemainingDebtCombinesOldAndFutureLoanSchedules() {
+        let old = [
+            Bill(owed: 100_000, due: 100_000, year: -2, monthlyInterest: 500, monthlyMortgage: 8_000),
+            Bill(owed: 0, due: 100_000, year: -1, monthlyInterest: 0, monthlyMortgage: 8_000)
+        ]
+        let future = [
+            Bill(owed: 900_000, due: 100_000, year: 2, monthlyInterest: 3_000, monthlyMortgage: 8_000),
+            Bill(owed: 800_000, due: 100_000, year: 3, monthlyInterest: 2_500, monthlyMortgage: 8_000)
+        ]
+        let cost = Cost(bills: old + future, schedules: [old, future])
+        XCTAssertEqual(cost.remainingDebt(), 900_000)
+    }
+
+    func testRemainingDebtFlatBillsSkipsFinishedOldLoan() {
+        let cost = Cost(bills: [
+            Bill(owed: 0, due: 100_000, year: -1, monthlyInterest: 0, monthlyMortgage: 8_000),
+            Bill(owed: 900_000, due: 100_000, year: 2, monthlyInterest: 3_000, monthlyMortgage: 8_000)
+        ])
+        XCTAssertEqual(cost.remainingDebt(), 900_000)
+    }
+
+    func testTotalBillsEmptyCostReturnsNoYears() {
+        XCTAssertTrue(Cost(bills: []).totalBills().isEmpty)
+    }
+
     func testStartMonthProratesFirstYear() {
         var loan = makeLoan()  // 1M, 0 %, 25 years
         loan.startMonth = 7    // six months left in the first year
