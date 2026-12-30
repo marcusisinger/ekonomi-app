@@ -2,7 +2,7 @@ import XCTest
 @testable import BudgetFeature
 
 final class ImportCategoryTests: XCTestCase {
-    func testImportRemovesBlankPlaceholdersAndSortsLargestFirst() {
+    func testImportMovesBlankPlaceholdersToBottomAndSortsLargestFirst() {
         let category = BudgetFeature.Category(
             title: "Boende",
             subcategories: [
@@ -16,10 +16,10 @@ final class ImportCategoryTests: XCTestCase {
 
         let result = preparingImportedCategory(category)
 
-        XCTAssertEqual(result.subcategories.map(\.name), ["Ränta", "ICA", "CARDIF NORDI"])
+        XCTAssertEqual(result.subcategories.map(\.name), ["Ränta", "ICA", "CARDIF NORDI", ""])
     }
 
-    func testImportKeepsNamedZeroAndLinkedRows() {
+    func testImportKeepsNamedZeroLinkedAndBlankRows() {
         let category = BudgetFeature.Category(
             title: "Boende",
             subcategories: [
@@ -32,12 +32,13 @@ final class ImportCategoryTests: XCTestCase {
 
         let result = preparingImportedCategory(category)
 
-        XCTAssertEqual(result.subcategories.count, 2)
+        XCTAssertEqual(result.subcategories.count, 3)
         XCTAssertTrue(result.subcategories.contains { $0.name == "Zero" && $0.value == 0 })
         XCTAssertTrue(result.subcategories.contains { $0.source == .loan })
+        XCTAssertTrue(result.subcategories.contains { $0.name.isEmpty && $0.value == 0 && $0.source == nil })
     }
 
-    func testImportSortsEqualAmountsByNameAndCanLeaveCategoryEmpty() {
+    func testImportSortsEqualAmountsByNameAndKeepsBlankOnlyCategory() {
         let category = BudgetFeature.Category(
             title: "Mat",
             subcategories: [
@@ -53,6 +54,7 @@ final class ImportCategoryTests: XCTestCase {
             subcategories: [BudgetFeature.Subcategory(name: "", value: 0)],
             categoryType: .expense
         )
-        XCTAssertTrue(preparingImportedCategory(blankOnly).subcategories.isEmpty)
+        XCTAssertEqual(preparingImportedCategory(blankOnly).subcategories.count, 1)
+        XCTAssertTrue(preparingImportedCategory(blankOnly).subcategories[0].name.isEmpty)
     }
 }

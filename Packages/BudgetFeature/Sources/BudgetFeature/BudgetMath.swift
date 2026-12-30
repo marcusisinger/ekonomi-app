@@ -438,21 +438,25 @@ public func removingBlankSubcategories(_ category: Category) -> Category {
     return updated
 }
 
-/// Prepares a category after statement import. Blank zero placeholders are
-/// removed, and rows are ordered largest amount first so the imported
-/// category matches the import review's default ordering. Names break ties.
+/// Prepares a category after statement import. Real rows are ordered largest
+/// amount first, with names breaking ties. Blank zero placeholders are kept
+/// at the bottom so they do not look like imported transactions and manual
+/// blank rows are not lost.
 public func preparingImportedCategory(_ category: Category) -> Category {
-    var updated = category
-    updated.subcategories.removeAll {
-        $0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && $0.value == 0 && $0.source == nil
+    func isPlaceholder(_ row: Subcategory) -> Bool {
+        row.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && row.value == 0 && row.source == nil
     }
-    updated.subcategories.sort {
+
+    let placeholders = category.subcategories.filter(isPlaceholder)
+    let rows = category.subcategories.filter { !isPlaceholder($0) }.sorted {
         let left = abs($0.value)
         let right = abs($1.value)
         if left != right { return left > right }
         return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
     }
+    var updated = category
+    updated.subcategories = rows + placeholders
     return updated
 }
 
