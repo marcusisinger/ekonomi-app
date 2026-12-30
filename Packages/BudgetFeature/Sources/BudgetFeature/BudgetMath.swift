@@ -36,6 +36,62 @@ public struct RGBAColor: Codable, Hashable, Sendable {
     }
 }
 
+/// Colors for a single-category breakdown. Golden-ratio hue spacing keeps
+/// adjacent rows distinguishable, while the used-color check prevents
+/// collisions even when there are more rows than the old fixed palette.
+/// This is pure Swift so the color contract can be tested without SwiftUI.
+public enum BreakdownColorPalette {
+    private static let goldenRatioConjugate = 0.6180339887498949
+
+    public static func colors(count: Int) -> [RGBAColor] {
+        guard count > 0 else { return [] }
+        var result: [RGBAColor] = []
+        result.reserveCapacity(count)
+        var used = Set<RGBAColor>()
+
+        for index in 0..<count {
+            var hue = (Double(index) * goldenRatioConjugate)
+                .truncatingRemainder(dividingBy: 1)
+            var color = hsl(hue: hue)
+            var attempt = 0
+            while used.contains(color) {
+                attempt += 1
+                hue = (hue + 0.01 * Double(attempt))
+                    .truncatingRemainder(dividingBy: 1)
+                color = hsl(hue: hue)
+            }
+            used.insert(color)
+            result.append(color)
+        }
+        return result
+    }
+
+    private static func hsl(hue: Double) -> RGBAColor {
+        let saturation = 0.65
+        let lightness = 0.55
+        let chroma = (1 - abs(2 * lightness - 1)) * saturation
+        let sectorPosition = hue * 6
+        let x = chroma * (1 - abs(sectorPosition.truncatingRemainder(dividingBy: 2) - 1))
+        let m = lightness - chroma / 2
+        let rgb: (Double, Double, Double)
+
+        switch Int(sectorPosition) % 6 {
+        case 0: rgb = (chroma, x, 0)
+        case 1: rgb = (x, chroma, 0)
+        case 2: rgb = (0, chroma, x)
+        case 3: rgb = (0, x, chroma)
+        case 4: rgb = (x, 0, chroma)
+        default: rgb = (chroma, 0, x)
+        }
+        return RGBAColor(
+            r: CGFloat(rgb.0 + m),
+            g: CGFloat(rgb.1 + m),
+            b: CGFloat(rgb.2 + m),
+            a: 1
+        )
+    }
+}
+
 public struct Subcategory: Hashable, Codable, Sendable, Identifiable {
     public var id = UUID()
     public var name: String

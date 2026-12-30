@@ -333,7 +333,7 @@ struct BalanceView: View {
             .filter { $0.isPaused && $0.value != 0 }
             .reduce(0) { $0 + abs($1.value) }
         let total = subcats.reduce(0) { $0 + abs($1.value) }
-        let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .red, .indigo]
+        let colors = BreakdownColorPalette.colors(count: subcats.count)
 
         return VStack(spacing: 14) {
             Chart(subcats) { subcat in
@@ -345,8 +345,8 @@ struct BalanceView: View {
             }
             .chartForegroundStyleScale(
                 domain: subcats.map(\.name),
-                range: subcats.enumerated().map { _, subcat in
-                    palette[abs(subcat.name.hashValue) % palette.count]
+                range: subcats.indices.map { index in
+                    Color(colors[index])
                 }
             )
             .chartLegend(.hidden)
@@ -362,7 +362,7 @@ struct BalanceView: View {
                 ForEach(Array(subcats.enumerated()), id: \.element.id) { index, subcat in
                     HStack {
                         Circle()
-                            .fill(palette[abs(subcat.name.hashValue) % palette.count])
+                            .fill(Color(colors[index]))
                             .frame(width: 10, height: 10)
                         Text(subcat.name)
                         Spacer()
