@@ -70,9 +70,9 @@ edit the app container plist while the app is terminated:
 - Wording: **Skuldfri → Lån**, **F-kassan → föräldrapenning** in all
   user-facing strings. UI is bilingual (Swedish / English) via
   `EconomyLocale.isSwedish`.
-- The Income tab uses an inline navigation title (large titles are
-  swallowed by the top `safeAreaInset` bar background and leave an
-  empty block). Keep it inline.
+- The Income tab uses a large navigation title, matching the other tabs.
+  Keep the fetched-status inset background on the inner caption/control so
+  it does not paint over the large-title slot.
 - PlanningCalendar drag-painting is behind an off-by-default
   "Måla/Paint" toggle — it must stay off by default, or painting
   fires when scrolling.

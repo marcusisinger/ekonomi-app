@@ -42,10 +42,10 @@ public struct IncomeView: View {
             .safeAreaInset(edge: .bottom) {
                 lastFetchedCaption
             }
-            // Keep the title inline in both segments. A large title is
-            // swallowed by the safe-area bar and leaves an empty block.
+            // Use the same large title as the other tabs in both segments.
+            // Switching income types must not change the navigation layout.
             #if !os(macOS)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { incomeTypeMenu }

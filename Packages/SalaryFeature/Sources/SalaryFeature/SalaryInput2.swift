@@ -207,13 +207,19 @@ struct SalaryInput2 : View {
                             Text(settings.kommun).bold()
                             if let skatt {
                                 Text(":").foregroundStyle(.secondary)
-                                CircularProgressView(
-                                    count: skatt,
-                                    total: roundedSalary,
-                                    progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
-                                    fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
-                                    lineWidth: 7,
-                                    showText: false).frame(width: 40, height: 40)
+                                ZStack {
+                                    Capsule()
+                                        .fill(Color.secondary.opacity(0.12))
+                                    CircularProgressView(
+                                        count: skatt,
+                                        total: roundedSalary,
+                                        progress: roundedSalary > 0 ? Double(roundedSalary - skatt) / Double(roundedSalary) : 0,
+                                        fill: LinearGradient(gradient: Gradient(colors: [.green, .green]), startPoint: .leading, endPoint: .trailing),
+                                        lineWidth: 7,
+                                        showText: false)
+                                        .frame(width: 40, height: 40)
+                                }
+                                .frame(width: 48, height: 40)
                                 Text(":").foregroundStyle(.secondary)
                             }
                             Text(EconomyLocale.isSwedish
