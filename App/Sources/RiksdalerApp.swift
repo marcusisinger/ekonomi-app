@@ -25,6 +25,7 @@ struct RootTabView: View {
     @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
 
     init() {
+        EconomyStore.shared.restoreTipPreferences()
         EconomyStore.shared.selectHousehold(id: householdStore.selectedHouseholdID)
         EconomyStore.shared.setLanguage(languageCode)
 #if DEBUG
@@ -36,8 +37,7 @@ struct RootTabView: View {
             HouseholdDataFiles.deleteAllData()
             if let bundleID = Bundle.main.bundleIdentifier {
                 UserDefaults.standard.removePersistentDomain(forName: bundleID)
-                UserDefaults.standard.removeObject(forKey: "tipsEnabled")
-                UserDefaults.standard.removeObject(forKey: "amortizationTipDismissedAt")
+                EconomyStore.shared.resetTipPreferences()
             }
         }
         // `-EkSeed` fills the store with plausible values so simulator screenshots show

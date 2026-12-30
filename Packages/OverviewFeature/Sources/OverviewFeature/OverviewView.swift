@@ -12,8 +12,6 @@ public struct OverviewView: View {
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
     @State private var simulationSettings = SimulationSettings()
-    @AppStorage("tipsEnabled") private var tipsEnabled = true
-    @AppStorage("amortizationTipDismissedAt") private var amortizationTipDismissedAt: Double = 0
 
     private var swedish: Bool { EconomyLocale.isSwedish }
     private var values: EconomyValues { economy.values }
@@ -37,8 +35,8 @@ public struct OverviewView: View {
                     }
                 }
 
-                if tipsEnabled,
-                   TipSchedule.shouldShow(dismissedAt: amortizationTipDismissedAt),
+                if values.tipsEnabled,
+                   TipSchedule.shouldShow(dismissedAt: values.amortizationTipDismissedAt),
                    let suggestion = extraAmortizationSuggestion(
                     balance: values.budgetBalance,
                     loanPaymentMonthly: values.loanPaymentMonthly,
@@ -48,7 +46,7 @@ public struct OverviewView: View {
                         SurplusBanner(suggestion: suggestion, targetTab: .skuldfri,
                                       targetTitle: swedish ? "Lån" : "Loans",
                                       onDismiss: {
-                            amortizationTipDismissedAt = Date().timeIntervalSince1970
+                            economy.dismissAmortizationTip()
                         })
                     }
                 }

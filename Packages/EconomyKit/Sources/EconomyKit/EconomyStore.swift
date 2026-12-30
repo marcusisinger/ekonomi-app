@@ -32,6 +32,10 @@ public struct EconomyValues: Equatable, Sendable {
     /// Explicit app language, persisted by the app and shared by all views.
     /// The device language is only the initial fallback.
     public var languageCode: String = String(Locale.preferredLanguages.first?.prefix(2) ?? "en")
+    /// Global tip visibility, persisted in UserDefaults and shared by Settings and Home.
+    public var tipsEnabled: Bool = true
+    /// Unix timestamp of the last amortization-tip dismissal; zero means never dismissed.
+    public var amortizationTipDismissedAt: Double = 0
     /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
     /// link a single named loan instead of the aggregate).
     public struct LoanPayment: Equatable, Sendable, Identifiable {
@@ -215,8 +219,19 @@ public final class EconomyStore {
     private var activeHouseholdID: UUID?
     private var householdSnapshots: [UUID: HouseholdSnapshot] = [:]
     private var observers: [UUID: (EconomyValues, EconomyTab?) -> Void] = [:]
+    private var defaults: UserDefaults?
 
-    public init() {}
+    /// Independent stores start with defaults so tests do not depend on the
+    /// host environment. The app explicitly restores its shared preferences.
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        if let defaults {
+            if defaults.object(forKey: "tipsEnabled") != nil {
+                values.tipsEnabled = defaults.bool(forKey: "tipsEnabled")
+            }
+            values.amortizationTipDismissedAt = defaults.double(forKey: "amortizationTipDismissedAt")
+        }
+    }
 
     /// Register an observer; returns a token for `removeObserver`. The block runs
     /// immediately with the current values.
@@ -237,6 +252,12 @@ public final class EconomyStore {
         var newValues = values
         mutate(&newValues)
         guard newValues != values else { return }
+        if newValues.tipsEnabled != values.tipsEnabled {
+            tipDefaults().set(newValues.tipsEnabled, forKey: "tipsEnabled")
+        }
+        if newValues.amortizationTipDismissedAt != values.amortizationTipDismissedAt {
+            tipDefaults().set(newValues.amortizationTipDismissedAt, forKey: "amortizationTipDismissedAt")
+        }
         values = newValues
         cacheActiveHousehold()
         notify()
@@ -255,6 +276,35 @@ public final class EconomyStore {
         let normalized = languageCode.lowercased()
         guard normalized == "sv" || normalized == "en" else { return }
         update { $0.languageCode = normalized }
+    }
+
+    private func tipDefaults() -> UserDefaults {
+        defaults ?? .standard
+    }
+
+    /// Restores the app's persisted tip preferences after process launch.
+    public func restoreTipPreferences() {
+        let defaults = tipDefaults()
+        update {
+            $0.tipsEnabled = defaults.object(forKey: "tipsEnabled") == nil
+                ? true : defaults.bool(forKey: "tipsEnabled")
+            $0.amortizationTipDismissedAt = defaults.double(forKey: "amortizationTipDismissedAt")
+        }
+    }
+
+    public func setTipsEnabled(_ enabled: Bool) {
+        update { $0.tipsEnabled = enabled }
+    }
+
+    public func dismissAmortizationTip(at date: Date = Date()) {
+        update { $0.amortizationTipDismissedAt = date.timeIntervalSince1970 }
+    }
+
+    public func resetTipPreferences() {
+        update {
+            $0.tipsEnabled = true
+            $0.amortizationTipDismissedAt = 0
+        }
     }
 
     /// Switches the household-owned values without losing them when the user

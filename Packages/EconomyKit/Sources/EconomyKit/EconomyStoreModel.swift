@@ -29,6 +29,14 @@ public final class EconomyStoreModel: ObservableObject {
         if let token { store.removeObserver(token) }
     }
 
+    public func setTipsEnabled(_ enabled: Bool) {
+        store.setTipsEnabled(enabled)
+    }
+
+    public func dismissAmortizationTip() {
+        store.dismissAmortizationTip()
+    }
+
     private func apply(values: EconomyValues, tab: EconomyTab?) {
         self.values = values
         self.tabRequest = tab
