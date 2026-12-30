@@ -53,6 +53,7 @@ public struct ProSymbolPicker: View {
                             Image(systemName: item)
                                 .font(.title2)
                                 .foregroundStyle(tint)
+                                .opacity(store.isPro ? 1 : 0.5)
                                 .frame(width: 44, height: 44)
                             if !store.isPro {
                                 Image(systemName: "lock.fill")
