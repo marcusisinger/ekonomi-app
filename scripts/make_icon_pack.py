@@ -182,6 +182,28 @@ def draw_bill(palette, font_path):
     d.rounded_rectangle(inner, radius=S*.016, outline=(*note_ring, 190),
                         width=int(S*.004))
 
+    # Subtle non-text banknote details: corner ornaments, dotted
+    # security strips, and short rules. R remains the only text.
+    ornament = S*.035
+    for x in (box[0]+S*.055, box[2]-S*.055):
+        for y in (box[1]+S*.055, box[3]-S*.055):
+            sx = 1 if x < cx else -1
+            sy = 1 if y < cy else -1
+            d.line((x, y, x+sx*ornament, y),
+                   fill=(*note_rim, 180), width=int(S*.003))
+            d.line((x, y, x, y+sy*ornament),
+                   fill=(*note_rim, 180), width=int(S*.003))
+    for x in (box[0]+S*.12, box[2]-S*.12):
+        d.line((x, cy-S*.12, x, cy+S*.12),
+               fill=(*note_rim, 170), width=int(S*.002))
+        for offset in (-.09, -.045, 0, .045, .09):
+            y = cy + S*offset
+            d.ellipse((x-S*.005, y-S*.005, x+S*.005, y+S*.005),
+                      fill=(*note_rim, 180))
+    for y in (cy-S*.17, cy+S*.17):
+        d.line((cx-S*.10, y, cx+S*.10, y),
+               fill=(*note_rim, 170), width=int(S*.003))
+
     font = ImageFont.truetype(font_path, int(S*.30))
     centered_text(d, "R", font, (cx, cy), (*palette["ink"], 255))
     return bg
