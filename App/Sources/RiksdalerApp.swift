@@ -36,6 +36,8 @@ struct RootTabView: View {
             HouseholdDataFiles.deleteAllData()
             if let bundleID = Bundle.main.bundleIdentifier {
                 UserDefaults.standard.removePersistentDomain(forName: bundleID)
+                UserDefaults.standard.removeObject(forKey: "tipsEnabled")
+                UserDefaults.standard.removeObject(forKey: "amortizationTipDismissedAt")
             }
         }
         // `-EkSeed` fills the store with plausible values so simulator screenshots show

@@ -42,11 +42,13 @@ public struct SurplusBanner: View {
     /// Tab the button switches to.
     let targetTab: EconomyTab
     let targetTitle: String
+    public var onDismiss: (() -> Void)?
 
-    public init(suggestion: SurplusSuggestion, targetTab: EconomyTab, targetTitle: String) {
+    public init(suggestion: SurplusSuggestion, targetTab: EconomyTab, targetTitle: String, onDismiss: (() -> Void)? = nil) {
         self.suggestion = suggestion
         self.targetTab = targetTab
         self.targetTitle = targetTitle
+        self.onDismiss = onDismiss
     }
 
     private var swedish: Bool { EconomyLocale.isSwedish }
@@ -119,6 +121,15 @@ public struct SurplusBanner: View {
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
+                if let onDismiss {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(EconomyLocale.isSwedish ? "Stäng tipset" : "Dismiss tip")
+                    .accessibilityIdentifier("surplus-tip-dismiss")
+                }
             }
             Text(impactTitle)
                 .font(.footnote)

@@ -9,6 +9,7 @@ import EconomyKit
 struct SettingsView: View {
     @StateObject private var economy = EconomyStoreModel()
     @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
+    @AppStorage("tipsEnabled") private var tipsEnabled = true
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
     @ObservedObject private var store = StoreManager.shared
@@ -248,6 +249,18 @@ struct SettingsView: View {
                 Text(EconomyLocale.isSwedish
                      ? "Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
                      : "The app fetches tax rates, the base amount and the reference rate from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
+            }
+            Section {
+                Toggle(EconomyLocale.isSwedish ? "Visa tips" : "Show tips", isOn: $tipsEnabled)
+                    .accessibilityIdentifier("settings.tipsEnabled")
+                Text(EconomyLocale.isSwedish
+                     ? "Stäng av alla tips i appen. Tips är aktiverade som standard."
+                     : "Turn off all tips in the app. Tips are enabled by default.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Tips" : "Tips")
+                    .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
             }
             Section {
                 Button(EconomyLocale.isSwedish ? "Visa introduktionen igen" : "Show the tour again") {
