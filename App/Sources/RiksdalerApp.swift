@@ -50,7 +50,7 @@ struct RootTabView: View {
                 // UI tests have free loans to link.
                 let demoPayments = Loan.demoLoans.compactMap { Loan.loanPayment(for: $0) }
                 let demoManualExpenses = 28_800
-                let demoLinkedLoanPayment = demoPayments.first?.monthly ?? 0
+                let demoLinkedLoanPayment = Int((demoPayments.first?.monthly ?? 0).rounded())
                 let demoExpenses = -(demoManualExpenses + demoLinkedLoanPayment)
                 let demoBudgetBalance = 43_000 + demoExpenses
                 let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule),
