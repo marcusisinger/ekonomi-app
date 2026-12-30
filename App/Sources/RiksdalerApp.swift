@@ -57,6 +57,7 @@ struct RootTabView: View {
                                     schedules: Loan.demoLoans.map(\.paybackSchedule))
                 $0.loanPaymentMonthly = demoPayments.reduce(0) { $0 + $1.monthly }
                 $0.loanPayments = demoPayments
+                $0.loanAmortizationProfiles = Loan.demoLoans.compactMap(\.amortizationProfile)
                 $0.remainingDebt = demoCost.remainingDebt()
                 $0.budgetBalance = demoBudgetBalance
                 // Match BudgetView.addDemoRowsIfNeeded: 43 000 kr income,

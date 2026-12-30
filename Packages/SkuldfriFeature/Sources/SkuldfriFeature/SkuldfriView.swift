@@ -66,6 +66,7 @@ private func publishLoanTotals(loans: [Loan]) {
     EconomyStore.shared.update {
         $0.loanPaymentMonthly = payment > 0 ? payment : nil
         $0.loanPayments = payments
+        $0.loanAmortizationProfiles = loans.compactMap(\.amortizationProfile)
         $0.remainingDebt = cost.remainingDebt()
         $0.loanSchedule = Dictionary(uniqueKeysWithValues: Loan.simulationSchedule(for: loans).map {
             ($0.year, EconomyValues.LoanYear(

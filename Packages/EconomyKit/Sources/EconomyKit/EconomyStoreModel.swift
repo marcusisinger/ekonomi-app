@@ -36,7 +36,7 @@ public final class EconomyStoreModel: ObservableObject {
 }
 
 /// Cross-tab suggestion banner: "surplus — consider extra amortization".
-/// Shown on Budget and Skuldfri when the pure `surplusSuggestion` fires.
+/// Shown on Budget, Loans, and Home when the surplus suggestion fires.
 public struct SurplusBanner: View {
     let suggestion: SurplusSuggestion
     /// Tab the button switches to.
@@ -49,6 +49,58 @@ public struct SurplusBanner: View {
         self.targetTitle = targetTitle
     }
 
+    private var swedish: Bool { EconomyLocale.isSwedish }
+
+    private var impactTitle: String {
+        guard let impact = suggestion.impact else {
+            return swedish ? "Tänk på extra amortering" : "Consider extra mortgage payments"
+        }
+        return swedish
+            ? "Extra amortering: \(EconomyLocale.kr(impact.extraMonthly)) kr/mån"
+            : "Extra mortgage payment: \(EconomyLocale.kr(impact.extraMonthly)) kr/month"
+    }
+
+    private var impactDetail: String? {
+        guard let impact = suggestion.impact else { return nil }
+        var parts: [String] = []
+        if impact.interestSaved > 0 {
+            parts.append(swedish
+                         ? "Spara \(EconomyLocale.kr(impact.interestSaved)) kr i ränta"
+                         : "Save \(EconomyLocale.kr(impact.interestSaved)) kr in interest")
+        }
+        if impact.monthsSaved > 0 {
+            parts.append(swedish
+                         ? "upp till \(duration(impact.monthsSaved)) tidigare"
+                         : "up to \(duration(impact.monthsSaved)) earlier")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func duration(_ months: Int) -> String {
+        let years = months / 12
+        let remainingMonths = months % 12
+        if years > 0 {
+            let yearText: String
+            if swedish {
+                yearText = "\(years) år"
+            } else {
+                yearText = "\(years) \(years == 1 ? "year" : "years")"
+            }
+            if remainingMonths > 0 {
+                let monthText: String
+                if swedish {
+                    monthText = "\(remainingMonths) mån"
+                } else {
+                    monthText = "\(remainingMonths) \(remainingMonths == 1 ? "month" : "months")"
+                }
+                return "\(yearText) \(monthText)"
+            }
+            return yearText
+        }
+        if swedish { return "\(months) mån" }
+        return "\(months) \(months == 1 ? "month" : "months")"
+    }
+
     public var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "lightbulb.max.fill")
@@ -59,9 +111,15 @@ public struct SurplusBanner: View {
                      ? "Överskott \(suggestion.amount) kr"
                      : "Surplus \(suggestion.amount) kr")
                     .font(.subheadline.weight(.semibold))
-                Text(EconomyLocale.isSwedish ? "Tänk på extra amortering" : "Consider extra mortgage payments")
+                Text(impactTitle)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if let impactDetail {
+                    Text(impactDetail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("surplus-impact-detail")
+                }
             }
             Spacer()
             Button {

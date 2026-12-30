@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SkuldfriCore
 
 /// What the detail pane shows, mirroring budget-app's Selection enum.
 enum Selection: Hashable {
@@ -180,9 +181,10 @@ struct CategoryList: View {
                     BalanceRow(balance: categoryData.getBalance())
                         .tag(Selection.balance(id: categoryData.getBalance().id))
 
-                    if let suggestion = surplusSuggestion(
+                    if let suggestion = extraAmortizationSuggestion(
                         balance: categoryData.getBalance().afterSavings,
-                        loanPaymentMonthly: economy.values.loanPaymentMonthly
+                        loanPaymentMonthly: economy.values.loanPaymentMonthly,
+                        loanProfiles: economy.values.loanAmortizationProfiles
                     ) {
                         SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: EconomyLocale.isSwedish ? "Lån" : "Loans")
                     }

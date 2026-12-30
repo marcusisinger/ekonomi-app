@@ -2,6 +2,7 @@
 import SwiftUI
 import EconomyKit
 import BudgetFeature
+import SkuldfriCore
 
 /// The landing tab (Hem): one glance at the household — this month's
 /// projection from Budget, plus the shared totals published by each feature.
@@ -92,8 +93,11 @@ public struct OverviewView: View {
                         .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
                 }
 
-                if let suggestion = surplusSuggestion(balance: values.budgetBalance,
-                                                      loanPaymentMonthly: values.loanPaymentMonthly) {
+                if let suggestion = extraAmortizationSuggestion(
+                    balance: values.budgetBalance,
+                    loanPaymentMonthly: values.loanPaymentMonthly,
+                    loanProfiles: values.loanAmortizationProfiles
+                ) {
                     Section {
                         SurplusBanner(suggestion: suggestion, targetTab: .skuldfri,
                                       targetTitle: swedish ? "Lån" : "Loans")

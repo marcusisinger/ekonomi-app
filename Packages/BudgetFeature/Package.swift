@@ -9,10 +9,14 @@ let package = Package(
         .library(name: "BudgetFeature", targets: ["BudgetFeature"])
     ],
     dependencies: [
-        .package(path: "../EconomyKit")
+        .package(path: "../EconomyKit"),
+        .package(path: "../SkuldfriFeature")
     ],
     targets: [
-        .target(name: "BudgetFeature", dependencies: ["EconomyKit"]),
+        .target(name: "BudgetFeature", dependencies: [
+            "EconomyKit",
+            .product(name: "SkuldfriCore", package: "skuldfrifeature")
+        ]),
         .testTarget(name: "BudgetFeatureTests", dependencies: ["BudgetFeature"], resources: [.process("Fixtures")])
     ]
 )

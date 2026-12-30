@@ -5,7 +5,8 @@ let package = Package(
     name: "SkuldfriFeature",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "SkuldfriFeature", targets: ["SkuldfriFeature"])
+        .library(name: "SkuldfriFeature", targets: ["SkuldfriFeature"]),
+        .library(name: "SkuldfriCore", targets: ["SkuldfriCore"])
     ],
     dependencies: [
         .package(path: "../EconomyKit"),
@@ -14,6 +15,6 @@ let package = Package(
     targets: [
         .target(name: "SkuldfriCore", dependencies: ["EconomyKit"]),
         .target(name: "SkuldfriFeature", dependencies: ["SkuldfriCore", "EconomyKit", "SlidingRuler"]),
-        .testTarget(name: "SkuldfriCoreTests", dependencies: ["SkuldfriCore"])
+        .testTarget(name: "SkuldfriCoreTests", dependencies: ["SkuldfriCore", "EconomyKit"])
     ]
 )

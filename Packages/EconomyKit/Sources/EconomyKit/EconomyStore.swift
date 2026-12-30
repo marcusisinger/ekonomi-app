@@ -55,6 +55,9 @@ public struct EconomyValues: Equatable, Sendable {
     public var loanPaymentMonthly: Double?
     /// Per-loan monthly payments, from Skuldfri.
     public var loanPayments: [LoanPayment] = []
+    /// Remaining loan schedules used to calculate extra-amortization impact.
+    /// Published by SkuldfriCore; consumed by the shared surplus suggestion.
+    public var loanAmortizationProfiles: [LoanAmortizationProfile] = []
     /// One year's loan payments across all loans: the monthly average payment
     /// (the year's total due divided by 12) and the end-of-year remaining debt.
     /// Published by Skuldfri from the aggregated payback schedule, keyed by
@@ -171,10 +174,12 @@ public struct EconomyValues: Equatable, Sendable {
         budgetIncome: Int? = nil,
         budgetExpenses: Int? = nil,
         budgetExpensesExcludingLoans: Int? = nil,
-        loanSchedule: [Int: LoanYear] = [:]
+        loanSchedule: [Int: LoanYear] = [:],
+        loanAmortizationProfiles: [LoanAmortizationProfile] = []
     ) {
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
+        self.loanAmortizationProfiles = loanAmortizationProfiles
         self.remainingDebt = remainingDebt
         self.parentalLeaveMonthly = parentalLeaveMonthly
         self.parentalLeaveByPerson = parentalLeaveByPerson
