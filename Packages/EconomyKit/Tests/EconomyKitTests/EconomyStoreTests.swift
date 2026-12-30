@@ -119,6 +119,50 @@ final class EconomyStoreTests: XCTestCase {
         XCTAssertNil(values.parentalLeaveMonthly)
     }
 
+    func testHouseholdSnapshotsRestoreParentalBenefitsAndPension() {
+        let store = EconomyStore()
+        let householdA = UUID()
+        let householdB = UUID()
+        let memberA = UUID()
+        let memberB = UUID()
+
+        store.selectHousehold(id: householdA)
+        store.update { values in
+            values.upsertParentalBenefit(id: memberA, name: "A", monthly: 20_000)
+            values.pensionAccrualMonthly = 1_000
+        }
+        store.selectHousehold(id: householdB)
+        XCTAssertTrue(store.values.parentalLeaveByPerson.isEmpty)
+        XCTAssertNil(store.values.parentalLeaveMonthly)
+        XCTAssertNil(store.values.pensionAccrualMonthly)
+
+        store.update { values in
+            values.upsertParentalBenefit(id: memberB, name: "B", monthly: 30_000)
+            values.pensionAccrualMonthly = 2_000
+        }
+        store.selectHousehold(id: householdA)
+        XCTAssertEqual(store.values.parentalLeaveByPerson.map(\.id), [memberA])
+        XCTAssertEqual(store.values.parentalLeaveMonthly, 20_000)
+        XCTAssertEqual(store.values.pensionAccrualMonthly, 1_000)
+
+        store.selectHousehold(id: householdB)
+        XCTAssertEqual(store.values.parentalLeaveByPerson.map(\.id), [memberB])
+        XCTAssertEqual(store.values.parentalLeaveMonthly, 30_000)
+        XCTAssertEqual(store.values.pensionAccrualMonthly, 2_000)
+    }
+
+    func testHouseholdSnapshotKeepsAggregateWithoutMember() {
+        let store = EconomyStore()
+        let householdA = UUID()
+        let householdB = UUID()
+        store.selectHousehold(id: householdA)
+        store.update { $0.parentalLeaveMonthly = 12_000 }
+        store.selectHousehold(id: householdB)
+        XCTAssertNil(store.values.parentalLeaveMonthly)
+        store.selectHousehold(id: householdA)
+        XCTAssertEqual(store.values.parentalLeaveMonthly, 12_000)
+    }
+
     func testIncomeSnapshotsAreConsumedOnlyForSelectedHousehold() {
         let store = EconomyStore()
         let householdA = UUID()

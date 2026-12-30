@@ -32,6 +32,17 @@ final class HouseholdDataFilesTests: XCTestCase {
         XCTAssertEqual(HouseholdDataFiles.fileName(kind: .loans, householdID: id), "loans-\(id.uuidString).data")
     }
 
+    func testPreserveCorruptFileMovesOriginalAside() throws {
+        let id = UUID()
+        let url = HouseholdDataFiles.url(in: dir, kind: .categories, householdID: id)
+        try "not json".write(to: url, atomically: true, encoding: .utf8)
+
+        let backup = try HouseholdDataFiles.preserveCorruptFile(at: url)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "not json")
+    }
+
     func testMigrationClaimsLegacyFileForFirstHousehold() throws {
         try write("legacy", kind: .categories, householdID: nil)
         let first = UUID()

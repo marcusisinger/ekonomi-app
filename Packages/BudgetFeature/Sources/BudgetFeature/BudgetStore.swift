@@ -66,6 +66,7 @@ final class CategoryData: ObservableObject {
 
     /// The household this store currently holds, set by `load(householdID:)`. `save()` writes back to the same household's file.
     private var householdID: UUID?
+    private var loadError: Error?
 
     private static func fileURL(householdID: UUID?) -> URL {
         HouseholdDataFiles.url(in: HouseholdDataFiles.documentDirectory, kind: .categories, householdID: householdID)
@@ -76,6 +77,9 @@ final class CategoryData: ObservableObject {
     /// is claimed by this household (see HouseholdDataFiles).
     func load(householdID: UUID? = nil) {
         self.householdID = householdID
+        loadError = nil
+        // A household switch must not reuse rows from the previous load.
+        categories = []
         if let householdID {
             HouseholdDataFiles.migrateLegacyIfNeeded(kind: .categories, householdID: householdID, in: HouseholdDataFiles.documentDirectory)
         }
@@ -84,11 +88,24 @@ final class CategoryData: ObservableObject {
             categories = try JSONDecoder().decode([Category].self, from: data)
             print("Categories loaded: \(categories.count)")
         } catch {
+            let url = CategoryData.fileURL(householdID: householdID)
+            if FileManager.default.fileExists(atPath: url.path) {
+                do {
+                    let backup = try HouseholdDataFiles.preserveCorruptFile(at: url)
+                    print("Preserved corrupt categories at \(backup.path)")
+                } catch {
+                    loadError = error
+                }
+            }
             print("No saved categories; starting empty")
         }
     }
 
     func save() {
+        guard loadError == nil else {
+            print("Unable to save while the corrupt categories file is preserved")
+            return
+        }
         do {
             let data = try JSONEncoder().encode(categories)
             try data.write(to: CategoryData.fileURL(householdID: householdID), options: [.atomic, .completeFileProtection])

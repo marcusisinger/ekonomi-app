@@ -201,6 +201,14 @@ public final class EconomyStore {
     /// In-memory flag set by the `-EkSeed` launch arg (screenshot/UI-test hook).
     public private(set) var demoSeeded = false
 
+    private struct HouseholdSnapshot {
+        let parentalLeaveByPerson: [EconomyValues.PersonBenefit]
+        let parentalLeaveMonthly: Int?
+        let pensionAccrualMonthly: Int?
+    }
+
+    private var activeHouseholdID: UUID?
+    private var householdSnapshots: [UUID: HouseholdSnapshot] = [:]
     private var observers: [UUID: (EconomyValues, EconomyTab?) -> Void] = [:]
 
     public init() {}
@@ -225,7 +233,16 @@ public final class EconomyStore {
         mutate(&newValues)
         guard newValues != values else { return }
         values = newValues
+        cacheActiveHousehold()
         notify()
+    }
+
+    private func cacheActiveHousehold() {
+        guard let id = activeHouseholdID else { return }
+        householdSnapshots[id] = HouseholdSnapshot(
+            parentalLeaveByPerson: values.parentalLeaveByPerson,
+            parentalLeaveMonthly: values.parentalLeaveMonthly,
+            pensionAccrualMonthly: values.pensionAccrualMonthly)
     }
 
     /// Change the app language and notify all observing views.
@@ -233,6 +250,21 @@ public final class EconomyStore {
         let normalized = languageCode.lowercased()
         guard normalized == "sv" || normalized == "en" else { return }
         update { $0.languageCode = normalized }
+    }
+
+    /// Switches the household-owned values without losing them when the user
+    /// switches back. Other economy values remain shared across features.
+    public func selectHousehold(id: UUID?) {
+        guard id != activeHouseholdID else { return }
+        cacheActiveHousehold()
+        activeHouseholdID = id
+        let snapshot = id.flatMap { householdSnapshots[$0] }
+        var newValues = values
+        newValues.parentalLeaveByPerson = snapshot?.parentalLeaveByPerson ?? []
+        newValues.parentalLeaveMonthly = snapshot?.parentalLeaveMonthly
+        newValues.pensionAccrualMonthly = snapshot?.pensionAccrualMonthly
+        values = newValues
+        notify()
     }
 
     /// Marks the store as demo-seeded; Budget uses this to auto-add linked rows

@@ -25,6 +25,7 @@ struct RootTabView: View {
     @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
 
     init() {
+        EconomyStore.shared.selectHousehold(id: householdStore.selectedHouseholdID)
         EconomyStore.shared.setLanguage(languageCode)
 #if DEBUG
         // `-EkReset` wipes persisted data (household JSON files + all
@@ -148,6 +149,7 @@ struct RootTabView: View {
             set: { if !$0 { hasShownOnboarding = true } }
         )) { GuidedTour() }
         .onAppear {
+            EconomyStore.shared.selectHousehold(id: householdStore.selectedHouseholdID)
             // Hem reads budget totals from the shared store; publish them
             // now instead of waiting for the Budget tab to load.
             #if DEBUG
@@ -170,16 +172,11 @@ struct RootTabView: View {
             _ = EconomyStore.shared.consumeTabRequest()
         }
         .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
-            // Home must not retain totals from the previous household.
-            #if DEBUG
-            if !EconomyStore.shared.demoSeeded {
-                BudgetTotals.publish(householdID: householdID)
-                publishLoanTotals(householdID: householdID)
-            }
-            #else
+            // Switch household-owned values before publishing any totals.
+            EconomyStore.shared.selectHousehold(id: householdID)
             BudgetTotals.publish(householdID: householdID)
             publishLoanTotals(householdID: householdID)
-            #endif
+            publishPensionAccrual(settings: CalcSettings.shared, year: CalcSettings.shared.år)
         }
     }
 }

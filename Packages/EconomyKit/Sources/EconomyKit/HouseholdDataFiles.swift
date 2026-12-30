@@ -52,6 +52,14 @@ public enum HouseholdDataFiles {
         }
     }
 
+    /// Moves a corrupt data file aside so a later save cannot overwrite it.
+    /// The returned URL points to the preserved copy.
+    public static func preserveCorruptFile(at url: URL) throws -> URL {
+        let backup = url.appendingPathExtension("corrupt-\(UUID().uuidString)")
+        try FileManager.default.moveItem(at: url, to: backup)
+        return backup
+    }
+
     /// Deletes every per-household and legacy data file (categories/loans).
     /// DEBUG-only reset hook for UI tests and screenshots: persisted
     /// CategoryData survives between test launches otherwise, so loan
