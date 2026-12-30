@@ -115,8 +115,8 @@ public struct CurrentMonthCard: View {
             }
             if balance.savings > 0 {
                 Text(swedish
-                     ? "\(EconomyLocale.kr(balance.afterSavings)) kr kvar + \(EconomyLocale.kr(balance.savings)) kr sparande = \(EconomyLocale.kr(balance.absolute)) kr före sparande"
-                     : "\(EconomyLocale.kr(balance.afterSavings)) kr left + \(EconomyLocale.kr(balance.savings)) kr savings = \(EconomyLocale.kr(balance.absolute)) kr before savings")
+                     ? "\(EconomyLocale.kr(balance.absolute)) kr inkl. sparande"
+                     : "\(EconomyLocale.kr(balance.absolute)) kr incl. savings")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("current-month-balance-footnote")
@@ -179,8 +179,8 @@ struct BalanceRow: View {
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
                         Text(EconomyLocale.isSwedish
-                             ? "\(EconomyLocale.kr(balance.afterSavings)) kr kvar + \(EconomyLocale.kr(balance.savings)) kr sparande = \(EconomyLocale.kr(balance.absolute)) kr före sparande"
-                             : "\(EconomyLocale.kr(balance.afterSavings)) kr left + \(EconomyLocale.kr(balance.savings)) kr savings = \(EconomyLocale.kr(balance.absolute)) kr before savings")
+                             ? "\(EconomyLocale.kr(balance.absolute)) kr inkl. sparande"
+                             : "\(EconomyLocale.kr(balance.absolute)) kr incl. savings")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("budget-balance-footnote")
