@@ -181,6 +181,8 @@ public struct EconomyValues: Equatable, Sendable {
         loanSchedule: [Int: LoanYear] = [:],
         loanAmortizationProfiles: [LoanAmortizationProfile] = []
     ) {
+        self.tipsEnabled = true
+        self.amortizationTipDismissedAt = 0
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
         self.loanAmortizationProfiles = loanAmortizationProfiles
