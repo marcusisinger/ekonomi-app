@@ -125,17 +125,21 @@ public enum BudgetTotals {
     public static func publish(householdID: UUID?) {
         let data = CategoryData()
         data.load(householdID: householdID)
-        let normalized = normalizingSnapshotRows(decouplingSalaryRows(data.categories))
-        let linked = applyingLinkedValues(normalized, to: EconomyStore.shared.values)
-        let suppressed = applyingParentalLeaveSuppression(linked, to: EconomyStore.shared.values)
-        let balance = BudgetData.balance(of: suppressed)
+        publish(categories: data.categories)
+    }
+
+    /// Publish the same snapshot whether the caller loaded categories from
+    /// disk (Home) or is editing them (Budget).
+    public static func publish(categories: [Category]) {
+        let snapshot = budgetSnapshotRows(categories, values: EconomyStore.shared.values)
+        let balance = BudgetData.balance(of: snapshot)
         EconomyStore.shared.update {
             $0.budgetBalance = balance.absolute
             $0.budgetIncome = balance.income
             $0.budgetExpenses = balance.expenses
-            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: suppressed)
-            $0.budgetSavings = BudgetData.savings(of: suppressed)
-            $0.incomePersonIDs = incomePersonIDs(in: suppressed)
+            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: snapshot)
+            $0.budgetSavings = BudgetData.savings(of: snapshot)
+            $0.incomePersonIDs = incomePersonIDs(in: snapshot)
         }
     }
 }

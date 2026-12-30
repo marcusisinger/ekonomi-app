@@ -76,15 +76,7 @@ public struct BudgetView: View {
     }
 
     private func publishBalance() {
-        let balance = categoryData.getBalance()
-        EconomyStore.shared.update {
-            $0.budgetBalance = balance.absolute
-            $0.budgetIncome = balance.income
-            $0.budgetExpenses = balance.expenses
-            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: categoryData.categories)
-            $0.budgetSavings = BudgetData.savings(of: categoryData.categories)
-            $0.incomePersonIDs = incomePersonIDs(in: categoryData.categories)
-        }
+        BudgetTotals.publish(categories: categoryData.categories)
     }
 
     /// Screenshot/UI-test hook (`-EkSeed`): add one linked income and one linked

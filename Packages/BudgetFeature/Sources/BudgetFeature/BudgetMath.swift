@@ -344,6 +344,15 @@ public func applyingParentalLeaveSuppression(_ categories: [Category], to values
     }
 }
 
+/// Build the single budget snapshot used by every tab. The pipeline is
+/// intentionally shared so Home, Budget, and Loans cannot publish different
+/// linked amounts or parental-leave suppressions.
+public func budgetSnapshotRows(_ categories: [Category], values: EconomyValues) -> [Category] {
+    let normalized = normalizingSnapshotRows(decouplingSalaryRows(categories))
+    let linked = applyingLinkedValues(normalized, to: values)
+    return applyingParentalLeaveSuppression(linked, to: values)
+}
+
 /// The person part of a linked leave title ("Föräldrapenning — Eléni").
 private func personSuffix(of title: String) -> String? {
     let parts = title.components(separatedBy: " \u{2014} ")

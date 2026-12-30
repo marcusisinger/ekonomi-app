@@ -49,14 +49,21 @@ struct RootTabView: View {
                 // BudgetView.addDemoRowsIfNeeded; the rest stay unlinked so
                 // UI tests have free loans to link.
                 let demoPayments = Loan.demoLoans.compactMap { Loan.loanPayment(for: $0) }
+                let demoManualExpenses = 28_800
+                let demoLinkedLoanPayment = demoPayments.first?.monthly ?? 0
+                let demoExpenses = -(demoManualExpenses + demoLinkedLoanPayment)
+                let demoBudgetBalance = 43_000 + demoExpenses
+                let demoCost = Cost(bills: Loan.demoLoans.flatMap(\.paybackSchedule),
+                                    schedules: Loan.demoLoans.map(\.paybackSchedule))
                 $0.loanPaymentMonthly = demoPayments.reduce(0) { $0 + $1.monthly }
                 $0.loanPayments = demoPayments
-                $0.remainingDebt = Loan.demoLoans.reduce(0) { $0 + $1.owed }
-                $0.budgetBalance = 31_700
-                // Match BudgetView.addDemoRowsIfNeeded: 20 000 + 23 000 kr
-                // income, 28 800 kr expenses, all manual (no loan rows).
+                $0.remainingDebt = demoCost.remainingDebt()
+                $0.budgetBalance = demoBudgetBalance
+                // Match BudgetView.addDemoRowsIfNeeded: 43 000 kr income,
+                // 28 800 kr manual expenses, plus the first linked loan.
                 $0.budgetIncome = 43_000
-                $0.budgetExpensesExcludingLoans = -28_800
+                $0.budgetExpenses = demoExpenses
+                $0.budgetExpensesExcludingLoans = -demoManualExpenses
                 // Demo Sparande row (see BudgetView.addDemoRowsIfNeeded),
                 // so the Hem savings card is populated without visiting
                 // Budget first.

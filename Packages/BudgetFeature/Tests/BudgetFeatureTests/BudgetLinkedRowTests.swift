@@ -47,6 +47,27 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(updated[0].subcategories[1].value, 20_000)
     }
 
+    func testBudgetSnapshotRowsUsesTheSharedPipeline() {
+        let memberID = UUID()
+        let values = EconomyValues(parentalLeaveMonthly: 20_000,
+                                   parentalLeaveByPerson: [
+                                    .init(id: memberID, name: "Marcus", monthly: 20_000)
+                                   ])
+        let salary = Category(title: "Lön",
+                              subcategories: [Subcategory(name: "Marcus", value: 32_000,
+                                                          sourcePersonID: memberID)],
+                              categoryType: .income)
+        var leave = linkedCategory(for: .parentalLeave, values: values, memberID: memberID)
+        leave.subcategories.append(Subcategory(name: "Extra", value: 500))
+
+        let snapshot = budgetSnapshotRows([salary, leave], values: values)
+
+        XCTAssertTrue(snapshot[0].subcategories[0].onParentalLeave)
+        XCTAssertEqual(snapshot[1].subcategories.count, 2)
+        XCTAssertEqual(snapshot[1].subcategories[0].value, 20_000)
+        XCTAssertEqual(snapshot[1].subcategories[1].name, "Extra")
+    }
+
     func testApplyingLinkedValuesClearsToZeroWhenUnpublished() {
         let linked = linkedCategory(for: .loan, values: EconomyValues(loanPaymentMonthly: 14_550))
         let updated = applyingLinkedValues([linked], to: EconomyValues())
