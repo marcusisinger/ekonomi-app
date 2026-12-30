@@ -585,7 +585,8 @@ public struct Balance: Hashable, Codable, Sendable, Identifiable {
     public let expenses: Int   // negative by convention
     /// Monthly savings total (positive). Deliberately NOT part of
     /// `absolute`: moving money to savings is a transfer, not spending,
-    /// so the headline balance is net 0 with respect to savings.
+    /// so `absolute` is the pre-savings surplus. `afterSavings` is the
+    /// disposable headline used by the Budget overview.
     public let savings: Int
 
     public init(id: UUID = UUID(), income: Int, expenses: Int, savings: Int = 0) {
@@ -595,8 +596,8 @@ public struct Balance: Hashable, Codable, Sendable, Identifiable {
         self.savings = savings
     }
 
-    /// Leftover after also setting aside savings — the amount actually
-    /// left to spend, as opposed to the net-0 headline `absolute`.
+    /// Leftover after also setting aside savings — the disposable amount
+    /// highlighted by the Budget overview.
     public var afterSavings: Int { absolute - savings }
 
     public var absolute: Int { income + expenses }

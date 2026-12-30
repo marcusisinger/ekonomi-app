@@ -136,7 +136,7 @@ struct BalanceRow: View {
     @ScaledMetric var imageWidth: CGFloat = 40
     let balance: Balance
     var textColor: Color {
-        if balance.absolute < 0 {
+        if balance.afterSavings < 0 {
             return Color.red
         } else {
             return Color.primary
@@ -145,11 +145,11 @@ struct BalanceRow: View {
 
     private var headlineLabel: String {
         let sv = EconomyLocale.isSwedish
-        let label = balance.absolute < 0
+        let label = balance.afterSavings < 0
             ? (sv ? "Underskott" : "Deficit")
             : (sv ? "Överskott" : "Surplus")
         return balance.savings > 0
-            ? label + (sv ? " före sparande" : " before savings")
+            ? label + (sv ? " efter sparande" : " after savings")
             : label
     }
 
@@ -158,9 +158,10 @@ struct BalanceRow: View {
             Label {
                 VStack(alignment: .leading, spacing: 15) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(EconomyLocale.kr(balance.absolute)) kr")
+                        Text("\(EconomyLocale.kr(balance.afterSavings)) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
+                            .accessibilityIdentifier("budget-balance-amount")
                         Text(headlineLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -168,9 +169,12 @@ struct BalanceRow: View {
                     BalanceMeter(balance: balance)
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
-                        Text("\(EconomyLocale.isSwedish ? "Sparande (överföring, inte utgift)" : "Savings (transfer, not spending)"): \(EconomyLocale.kr(balance.savings)) kr  •  \(EconomyLocale.isSwedish ? "Kvar efter sparande" : "Left after savings"): \(EconomyLocale.kr(balance.afterSavings)) kr")
+                        Text(EconomyLocale.isSwedish
+                             ? "\(EconomyLocale.kr(balance.afterSavings)) kr kvar + \(EconomyLocale.kr(balance.savings)) kr sparande = \(EconomyLocale.kr(balance.absolute)) kr före sparande"
+                             : "\(EconomyLocale.kr(balance.afterSavings)) kr left + \(EconomyLocale.kr(balance.savings)) kr savings = \(EconomyLocale.kr(balance.absolute)) kr before savings")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("budget-balance-footnote")
                     }
                 }
             } icon: {

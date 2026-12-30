@@ -30,9 +30,9 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(category.sum, 3500)
     }
 
-    func testSavingsDoNotChangeHeadlineBalance() {
-        // Net 0: saving is a transfer, not spending, so `absolute`
-        // ignores savings; `afterSavings` shows what is left to spend.
+    func testSavingsAreSeparateFromDisposableBalance() {
+        // Saving is a transfer, not spending: `absolute` remains the
+        // pre-savings surplus, while `afterSavings` is the disposable headline.
         let categories: [BudgetFeature.Category] = [
             Category(title: "Inkomst", subcategories: [Subcategory(name: "Lön", value: 30_000)], categoryType: .income),
             Category(title: "Utgift", subcategories: [Subcategory(name: "Mat", value: 4_000)], categoryType: .expense),
@@ -42,6 +42,12 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(balance.absolute, 26_000)
         XCTAssertEqual(balance.savings, 3_000)
         XCTAssertEqual(balance.afterSavings, 23_000)
+    }
+
+    func testAfterSavingsCanBeNegative() {
+        let balance = Balance(income: 10_000, expenses: -8_000, savings: 3_000)
+        XCTAssertEqual(balance.absolute, 2_000)
+        XCTAssertEqual(balance.afterSavings, -1_000)
     }
 
     func testExpensesExcludingLoansExcludesSavingsRows() {

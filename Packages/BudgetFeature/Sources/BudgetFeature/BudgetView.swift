@@ -181,7 +181,7 @@ struct CategoryList: View {
                         .tag(Selection.balance(id: categoryData.getBalance().id))
 
                     if let suggestion = surplusSuggestion(
-                        balance: categoryData.getBalance().absolute,
+                        balance: categoryData.getBalance().afterSavings,
                         loanPaymentMonthly: economy.values.loanPaymentMonthly
                     ) {
                         SurplusBanner(suggestion: suggestion, targetTab: .skuldfri, targetTitle: EconomyLocale.isSwedish ? "Lån" : "Loans")

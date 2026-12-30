@@ -134,7 +134,7 @@ public enum BudgetTotals {
         let snapshot = budgetSnapshotRows(categories, values: EconomyStore.shared.values)
         let balance = BudgetData.balance(of: snapshot)
         EconomyStore.shared.update {
-            $0.budgetBalance = balance.absolute
+            $0.budgetBalance = balance.afterSavings
             $0.budgetIncome = balance.income
             $0.budgetExpenses = balance.expenses
             $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: snapshot)

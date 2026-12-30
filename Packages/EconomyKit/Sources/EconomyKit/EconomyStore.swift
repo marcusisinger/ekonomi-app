@@ -121,8 +121,8 @@ public struct EconomyValues: Equatable, Sendable {
             ? nil
             : parentalLeaveByPerson.reduce(0) { $0 + $1.monthly }
     }
-    /// Budget balance (income minus expenses), from the Budget tab.
-    /// Signed: negative means expenses exceed income.
+    /// Disposable budget balance from the Budget tab. Negative
+    /// means expenses and savings exceed income.
     public var budgetBalance: Int?
     /// Monthly income total, from the Budget tab (positive).
     public var budgetIncome: Int?
@@ -135,7 +135,7 @@ public struct EconomyValues: Equatable, Sendable {
     /// never double-counted or wrongly inflated.
     public var budgetExpensesExcludingLoans: Int?
     /// Monthly savings total from the Budget tab's Sparande section
-    /// (positive). Net 0 with respect to `budgetBalance`: savings are
+    /// (positive). Already subtracted in `budgetBalance`; savings are
     /// a transfer, not spending. The simulation grows this with
     /// inflation and the Hem savings card projects it.
     public var budgetSavings: Int = 0
