@@ -35,6 +35,17 @@ public struct OverviewView: View {
                     }
                 }
 
+                if let suggestion = extraAmortizationSuggestion(
+                    balance: values.budgetBalance,
+                    loanPaymentMonthly: values.loanPaymentMonthly,
+                    loanProfiles: values.loanAmortizationProfiles
+                ) {
+                    Section {
+                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri,
+                                      targetTitle: swedish ? "Lån" : "Loans")
+                    }
+                }
+
                 if hasHouseholdTotals {
                     Section {
                         if let income = values.budgetIncome {
@@ -91,17 +102,6 @@ public struct OverviewView: View {
                 } header: {
                     Text(swedish ? "Framtidsprognos" : "Future outlook")
                         .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
-                }
-
-                if let suggestion = extraAmortizationSuggestion(
-                    balance: values.budgetBalance,
-                    loanPaymentMonthly: values.loanPaymentMonthly,
-                    loanProfiles: values.loanAmortizationProfiles
-                ) {
-                    Section {
-                        SurplusBanner(suggestion: suggestion, targetTab: .skuldfri,
-                                      targetTitle: swedish ? "Lån" : "Loans")
-                    }
                 }
 
                 Section {
