@@ -8,9 +8,17 @@ final class RiksdalerAppIconTests: XCTestCase {
         ]
         app.launch()
 
-        // Open the GitHub-style list from the single Settings row.
-        let row = app.buttons["settings.appIconRow"]
+        // Open the GitHub-style list from the single Settings row. The row is
+        // now near About, so scroll the list and re-query while it animates.
+        var row = app.buttons["settings.appIconRow"]
+        for _ in 0..<20 {
+            if row.isHittable { break }
+            app.swipeUp()
+            row = app.buttons["settings.appIconRow"]
+            _ = row.waitForExistence(timeout: 0.2)
+        }
         XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertTrue(row.isHittable)
         row.tap()
 
         // Re-query fresh elements: navigation and system alerts invalidate old frames.
