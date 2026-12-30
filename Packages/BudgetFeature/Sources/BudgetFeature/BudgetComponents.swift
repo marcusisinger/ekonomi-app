@@ -559,10 +559,6 @@ struct SymbolPicker: View {
     @Binding var category: Category
     @State private var selectedColor: Color = ColorOptions.default
     @Environment(\.dismiss) private var dismiss
-    @State private var symbolNames = CategorySymbols.symbolNames
-    @State private var searchInput = ""
-
-    var columns = Array(repeating: GridItem(.flexible()), count: 6)
 
     var body: some View {
         VStack {
@@ -600,23 +596,7 @@ struct SymbolPicker: View {
 
             Divider()
 
-            ScrollView {
-                LazyVGrid(columns: columns) {
-                    ForEach(symbolNames, id: \.self) { symbolItem in
-                        Button {
-                            category.symbol = symbolItem
-                        } label: {
-                            Image(systemName: symbolItem)
-                                .imageScale(.large)
-                                .foregroundColor(selectedColor)
-                                .padding(5)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            ProSymbolPicker(symbol: $category.symbol, tint: selectedColor)
-                .padding(.top, 16)
+            SymbolCatalogView(symbol: $category.symbol, tint: selectedColor)
         }
         .onAppear {
             selectedColor = Color(category.color)

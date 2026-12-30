@@ -22,4 +22,19 @@ final class CategorySymbolsTests: XCTestCase {
         XCTAssertTrue(CategorySymbols.isProSymbol("chart.line.uptrend.xyaxis.circle.fill"))
         XCTAssertTrue(CategorySymbols.isProSymbol("wallet.pass.fill"))
     }
+
+    func testCategoriesCoverEverySymbolExactlyOnce() {
+        let allSymbols = CategorySymbols.symbolNames + CategorySymbols.proSymbolNames
+        let categorizedSymbols = SymbolCategory.allCases.flatMap(\.symbolNames)
+        XCTAssertEqual(Set(categorizedSymbols), Set(allSymbols))
+        XCTAssertEqual(categorizedSymbols.count, allSymbols.count)
+        XCTAssertEqual(Set(categorizedSymbols).count, categorizedSymbols.count)
+    }
+
+    func testCategoryTitlesAreExplicitlyLocalized() {
+        XCTAssertEqual(SymbolCategory.food.title(isSwedish: true), "Mat & dryck")
+        XCTAssertEqual(SymbolCategory.food.title(isSwedish: false), "Food & drink")
+        XCTAssertEqual(SymbolCategory.nature.title(isSwedish: true), "Natur & teknik")
+        XCTAssertEqual(SymbolCategory.nature.title(isSwedish: false), "Nature & tech")
+    }
 }
