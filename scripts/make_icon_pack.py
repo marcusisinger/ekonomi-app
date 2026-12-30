@@ -153,18 +153,20 @@ def draw_coin(palette, font_path, flat=False):
 
 def draw_bill(palette, font_path):
     bg = make_background(palette)
+    note_rim = palette["ink"]
+    note_ring = (225, 240, 214)
     cx = cy = S / 2
     w, h = S * .78, S * .46
     box = (cx-w/2, cy-h/2, cx+w/2, cy+h/2)
     bg = add_shadow(bg, box, S*.022)
 
-    # Matte paper rather than a metallic coin: a rectangular note with
-    # printed currency details stays readable even at small icon sizes.
+    # Pale green paper and a dark-green border keep the bill distinct
+    # from the gold coins while retaining small-size readability.
     x0, y0, x1, y1 = [int(v) for v in box]
     paper_w, paper_h = x1-x0, y1-y0
     paper = Image.linear_gradient("L").resize((paper_w, paper_h))
     paper = ImageOps.colorize(
-        paper, black=(255, 248, 214), white=(231, 193, 105)).convert("RGBA")
+        paper, black=(252, 252, 242), white=(198, 222, 190)).convert("RGBA")
     mask = Image.new("L", (paper_w, paper_h), 0)
     ImageDraw.Draw(mask).rounded_rectangle(
         (0, 0, paper_w-1, paper_h-1), radius=int(S*.022), fill=255)
@@ -173,11 +175,11 @@ def draw_bill(palette, font_path):
     bg = Image.alpha_composite(bg, layer)
 
     d = ImageDraw.Draw(bg)
-    d.rounded_rectangle(box, radius=S*.022, outline=(*palette["rim"], 240),
+    d.rounded_rectangle(box, radius=S*.022, outline=(*note_rim, 240),
                         width=int(S*.008))
     inner = (box[0]+S*.018, box[1]+S*.018,
              box[2]-S*.018, box[3]-S*.018)
-    d.rounded_rectangle(inner, radius=S*.016, outline=(*palette["ring"], 170),
+    d.rounded_rectangle(inner, radius=S*.016, outline=(*note_ring, 190),
                         width=int(S*.004))
 
     label_font = ImageFont.truetype(font_path, int(S*.047))
@@ -194,14 +196,14 @@ def draw_bill(palette, font_path):
     # Security strips and rules replace the old central coin/plate shape.
     for x in (box[0]+S*.12, box[2]-S*.12):
         d.line((x, cy-S*.13, x, cy+S*.13),
-               fill=(*palette["rim"], 190), width=int(S*.003))
+               fill=(*note_rim, 190), width=int(S*.003))
         for offset in (-.10, -.05, 0, .05, .10):
             y = cy + S*offset
             d.ellipse((x-S*.006, y-S*.006, x+S*.006, y+S*.006),
-                      fill=(*palette["rim"], 190))
+                      fill=(*note_rim, 190))
     for y in (cy-S*.19, cy+S*.19):
         d.line((cx-S*.18, y, cx+S*.18, y),
-               fill=(*palette["rim"], 190), width=int(S*.004))
+               fill=(*note_rim, 190), width=int(S*.004))
 
     font = ImageFont.truetype(font_path, int(S*.25))
     centered_text(d, "R", font, (cx, cy), (*palette["ink"], 255))
