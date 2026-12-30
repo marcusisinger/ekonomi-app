@@ -22,6 +22,7 @@ struct RootTabView: View {
     /// Shared economy state; also receives cross-tab requests from the surplus banners.
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @ObservedObject private var store = StoreManager.shared
     @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
 
     init() {
@@ -112,6 +113,9 @@ struct RootTabView: View {
             UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
         }
 #endif
+        Task { @MainActor in
+            AppIconSwitcher.shared.applySavedStyle(isPro: StoreManager.shared.isPro)
+        }
     }
     /// Launch argument `-EkTab N` preselects a tab (0=Hem, 1=Inkomst, 2=Budget, 3=Lån, 4=Inställningar).
     /// Used for screenshots/UI tests; harmless in normal use.
@@ -181,6 +185,9 @@ struct RootTabView: View {
             guard let tab else { return }
             selection = tab.rawValue
             _ = EconomyStore.shared.consumeTabRequest()
+        }
+        .onChange(of: store.isPro) { _, isPro in
+            AppIconSwitcher.shared.applySavedStyle(isPro: isPro)
         }
         .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
             // Switch household-owned values before publishing any totals.

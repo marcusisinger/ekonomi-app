@@ -40,6 +40,9 @@ targets:
         PRODUCT_NAME: Riksdaler
         PRODUCT_BUNDLE_IDENTIFIER: com.isinger.Riksdaler
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Alternate app icons are registered by actool and exposed through
+        # CFBundleIcons/CFBundleAlternateIcons in the generated Info.plist.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Lato AppIcon-Flat AppIcon-Ocean AppIcon-Bill AppIcon-Card"
         # iPhone only for v1.0: ASC then needs no iPad screenshots.
         TARGETED_DEVICE_FAMILY: "1"
     sources:
