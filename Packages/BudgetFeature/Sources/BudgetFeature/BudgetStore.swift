@@ -126,13 +126,16 @@ public enum BudgetTotals {
         let data = CategoryData()
         data.load(householdID: householdID)
         let normalized = normalizingSnapshotRows(decouplingSalaryRows(data.categories))
-        let balance = BudgetData.balance(of: normalized)
+        let linked = applyingLinkedValues(normalized, to: EconomyStore.shared.values)
+        let suppressed = applyingParentalLeaveSuppression(linked, to: EconomyStore.shared.values)
+        let balance = BudgetData.balance(of: suppressed)
         EconomyStore.shared.update {
             $0.budgetBalance = balance.absolute
             $0.budgetIncome = balance.income
             $0.budgetExpenses = balance.expenses
-            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: normalized)
-            $0.incomePersonIDs = incomePersonIDs(in: normalized)
+            $0.budgetExpensesExcludingLoans = BudgetData.expensesExcludingLoans(of: suppressed)
+            $0.budgetSavings = BudgetData.savings(of: suppressed)
+            $0.incomePersonIDs = incomePersonIDs(in: suppressed)
         }
     }
 }
