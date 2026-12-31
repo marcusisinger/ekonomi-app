@@ -36,17 +36,24 @@ public enum ApiStatus {
         UserDefaults.standard.bool(forKey: key(id, "ok"))
     }
 
-    /// Lightweight reachability probe used by the Settings screen.
-    /// Any HTTP response counts as reachable; a thrown error does not.
+    /// Lightweight reachability probe used by the Settings screen. It follows
+    /// the same reference-data consent gate as real data fetches, and only a
+    /// successful HTTP status counts as reachable.
     @discardableResult
     public static func probe(_ id: String, urlString: String) async -> Bool {
+        guard ReferenceDataSharing.allowsReferenceDataRequests else {
+            record(id, ok: false)
+            return false
+        }
         guard let url = URL(string: urlString) else {
             record(id, ok: false)
             return false
         }
         do {
             let (_, response) = try await URLSession.shared.data(from: url)
-            let ok = (response as? HTTPURLResponse) != nil
+            let ok = (response as? HTTPURLResponse).map {
+                (200..<400).contains($0.statusCode)
+            } ?? false
             record(id, ok: ok)
             return ok
         } catch {

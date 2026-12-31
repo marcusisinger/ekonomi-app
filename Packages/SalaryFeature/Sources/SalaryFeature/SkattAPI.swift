@@ -51,6 +51,11 @@ public class Skatt: ObservableObject {
     }
 
     private static let taxCachePrefix = "skattekolumnCache."
+    private static let taxCacheFallbackPrefix = "skattekolumnFallback."
+
+    private static func fallbackCacheKey(for key: String) -> String {
+        "\(taxCacheFallbackPrefix)\(key.dropFirst(taxCachePrefix.count))"
+    }
 
     private static func tabellCacheKey(kommun: String, kyrka: Bool, år: Int) -> String {
         let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -60,8 +65,10 @@ public class Skatt: ObservableObject {
         "\(taxCachePrefix)kolumner.\(tabell)-\(år)"
     }
 
-    /// Remove every cached tax-table and tax-row entry, leaving all other
-    /// settings and household data intact.
+    /// Remove every active cached tax-table and tax-row entry, leaving all
+    /// other settings and household data intact. Keep the previous entries as
+    /// a last-good fallback so a failed refresh cannot make salary or parental
+    /// benefit calculations disappear.
     @discardableResult
     public static func clearCache() -> Int {
         let defaults = UserDefaults.standard
@@ -69,6 +76,9 @@ public class Skatt: ObservableObject {
             $0.hasPrefix(taxCachePrefix)
         }
         for key in keys {
+            if let value = defaults.object(forKey: key) {
+                defaults.set(value, forKey: Self.fallbackCacheKey(for: key))
+            }
             defaults.removeObject(forKey: key)
         }
         return keys.count
@@ -80,37 +90,59 @@ public class Skatt: ObservableObject {
         }
     }
 
+    private static func cachedRow(tabell: Int, år: Int, includeFallback: Bool) -> Skattekolumn? {
+        let key = kolumnerCacheKey(tabell: tabell, år: år)
+        let candidates = includeFallback ? [key, fallbackCacheKey(for: key)] : [key]
+        for candidate in candidates {
+            guard let data = UserDefaults.standard.data(forKey: candidate),
+                  let row = try? JSONDecoder().decode(Skattekolumn.self, from: data) else {
+                continue
+            }
+            do {
+                try SalaryTax.validate(row)
+                return row
+            } catch {
+                // Try the fallback when the active row is malformed.
+            }
+        }
+        return nil
+    }
+
     /// Synchronous cache lookup for the Lön tab's first paint. Invalid cached
-    /// rows are not treated as usable tax data.
+    /// rows are not treated as usable tax data. The fallback is used only when
+    /// the active cache has been cleared or is malformed.
     static func cachedKolumner(kommun: String, kyrka: Bool, år: Int) -> Skattekolumn? {
         guard !kommun.isEmpty,
-              let tabellData = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
-              let tabell = try? JSONDecoder().decode(TabellCache.self, from: tabellData),
-              tabell.tabellnr > 0,
-              let kolData = UserDefaults.standard.data(forKey: kolumnerCacheKey(tabell: tabell.tabellnr, år: år)),
-              let row = try? JSONDecoder().decode(Skattekolumn.self, from: kolData) else {
+              let tabell = Self.cachedTabell(kommun: kommun, kyrka: kyrka, år: år,
+                                             includeFallback: true) else {
             return nil
         }
-        do {
-            try SalaryTax.validate(row)
-        } catch {
-            return nil
-        }
-        return row
+        return Self.cachedRow(tabell: tabell.0, år: år, includeFallback: true)
     }
 
     /// Cache for the Settings summary, so a failed refresh can retain it and
     /// explicitly mark it as possibly stale.
     public static func cachedTabell(kommun: String, kyrka: Bool, år: Int) -> (Int, Double, Double, Double, Double)? {
-        guard let data = UserDefaults.standard.data(forKey: tabellCacheKey(kommun: kommun, kyrka: kyrka, år: år)),
-              let cached = try? JSONDecoder().decode(TabellCache.self, from: data),
-              cached.tabellnr > 0,
-              [cached.sats, cached.kommunal, cached.landsting, cached.begravning].allSatisfy({
-                  $0.isFinite && $0 >= 0
-              }) else {
-            return nil
+        Self.cachedTabell(kommun: kommun, kyrka: kyrka, år: år, includeFallback: true)
+    }
+
+    private static func cachedTabell(kommun: String, kyrka: Bool, år: Int, includeFallback: Bool) -> (Int, Double, Double, Double, Double)? {
+        let municipality = kommun.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !municipality.isEmpty else { return nil }
+        let key = tabellCacheKey(kommun: municipality, kyrka: kyrka, år: år)
+        let candidates = includeFallback ? [key, fallbackCacheKey(for: key)] : [key]
+        for candidate in candidates {
+            guard let data = UserDefaults.standard.data(forKey: candidate),
+                  let cached = try? JSONDecoder().decode(TabellCache.self, from: data),
+                  cached.tabellnr > 0,
+                  [cached.sats, cached.kommunal, cached.landsting, cached.begravning].allSatisfy({
+                      $0.isFinite && $0 >= 0
+                  }) else {
+                continue
+            }
+            return (cached.tabellnr, cached.sats, cached.kommunal, cached.landsting, cached.begravning)
         }
-        return (cached.tabellnr, cached.sats, cached.kommunal, cached.landsting, cached.begravning)
+        return nil
     }
 
     func getSkattekolumner(tabell: Int, år: Int) async throws -> Skattekolumn {
@@ -118,14 +150,8 @@ public class Skatt: ObservableObject {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
             throw PublicAPIError.invalidResponse("Invalid tax-table request")
         }
-        if let data = UserDefaults.standard.data(forKey: Self.kolumnerCacheKey(tabell: tabell, år: år)),
-           let row = try? JSONDecoder().decode(Skattekolumn.self, from: data) {
-            do {
-                try SalaryTax.validate(row)
-                return row
-            } catch {
-                // A malformed cached row is ignored and fetched again.
-            }
+        if let row = Self.cachedRow(tabell: tabell, år: år, includeFallback: false) {
+            return row
         }
         guard let url = SalaryTax.url(tabell: tabell, år: år) else {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
@@ -142,6 +168,9 @@ public class Skatt: ObservableObject {
             return row
         } catch {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            if let row = Self.cachedRow(tabell: tabell, år: år, includeFallback: true) {
+                return row
+            }
             throw error
         }
     }
@@ -171,7 +200,8 @@ public class Skatt: ObservableObject {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
             throw PublicAPIError.invalidResponse("Invalid tax-rate request")
         }
-        if let cached = Self.cachedTabell(kommun: municipality, kyrka: kyrka, år: år) {
+        if let cached = Self.cachedTabell(kommun: municipality, kyrka: kyrka, år: år,
+                                          includeFallback: false) {
             return cached
         }
         var components = URLComponents(string:
@@ -214,6 +244,10 @@ public class Skatt: ObservableObject {
             return (tableNumber, withChurch, municipal, regional, burial)
         } catch {
             ApiStatus.record(ApiStatus.skatteverket, ok: false)
+            if let cached = Self.cachedTabell(kommun: municipality, kyrka: kyrka, år: år,
+                                              includeFallback: true) {
+                return cached
+            }
             throw error
         }
     }

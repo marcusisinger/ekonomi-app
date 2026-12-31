@@ -51,10 +51,27 @@ struct Response: Codable {
 
 
 class Fkassa: ObservableObject {
+    private static let pbbCachePrefix = "fkassa.pbb."
+
+    private static func pbbCacheKey(år: Int) -> String {
+        "\(pbbCachePrefix)\(år)"
+    }
+
+    private static func cachedPBB(år: Int) -> Int? {
+        let value = UserDefaults.standard.integer(forKey: pbbCacheKey(år: år))
+        return value > 0 ? value : nil
+    }
     
-    func getPBB(år: Int) async throws -> Int {        
-        guard år > 0,
-              var components = URLComponents(string: "https://api.scb.se") else {
+    func getPBB(år: Int) async throws -> Int {
+        guard år > 0 else {
+            ApiStatus.record(ApiStatus.scb, ok: false)
+            throw PublicAPIError.invalidResponse("Invalid price-base request")
+        }
+        let cached = Self.cachedPBB(år: år)
+        if !ReferenceDataSharing.allowsReferenceDataRequests, let cached {
+            return cached
+        }
+        guard var components = URLComponents(string: "https://api.scb.se") else {
             ApiStatus.record(ApiStatus.scb, ok: false)
             throw PublicAPIError.invalidResponse("Invalid price-base request")
         }
@@ -81,10 +98,14 @@ class Fkassa: ObservableObject {
                   let prisbasbelopp = Int(raw), prisbasbelopp > 0 else {
                 throw PublicAPIError.invalidResponse("Missing price base amount")
             }
+            UserDefaults.standard.set(prisbasbelopp, forKey: Self.pbbCacheKey(år: år))
             ApiStatus.record(ApiStatus.scb, ok: true)
             return prisbasbelopp
         } catch {
             ApiStatus.record(ApiStatus.scb, ok: false)
+            if let cached {
+                return cached
+            }
             throw error
         }
     }
