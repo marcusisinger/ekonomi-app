@@ -14,15 +14,6 @@ struct SettingsView: View {
     @ObservedObject private var store = StoreManager.shared
     @ObservedObject private var iconSwitcher = AppIconSwitcher.shared
     @State private var showPaywall = false
-    @State private var testing: Set<String> = []
-
-    // Public data APIs only — the app is not affiliated with any of them.
-    // The ids stay the same internally; only the user-facing names are neutral.
-    private let endpoints: [(id: String, name: String, url: String)] = [
-        (ApiStatus.skatteverket, "Public API — skattetabeller", "https://skatteverket.entryscape.net"),
-        (ApiStatus.scb, "Public API — prisbasbelopp m.m.", "https://api.scb.se"),
-        (ApiStatus.riksbank, "Public API — referensränta", "https://api.riksbank.se"),
-    ]
 
     private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
@@ -71,35 +62,15 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.taxRow")
-            }
-
-            Section {
-                ForEach(endpoints, id: \.id) { endpoint in
+                NavigationLink(destination: ApiSettingsView()) {
                     HStack {
-                        statusDot(endpoint.id)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(endpoint.name)
-                            lastFetchedText(endpoint.id)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(EconomyLocale.isSwedish ? "API:er" : "APIs")
                         Spacer()
-                        Button(EconomyLocale.isSwedish ? "Testa" : "Test") {
-                            testing.insert(endpoint.id)
-                            Task {
-                                _ = await ApiStatus.probe(endpoint.id, urlString: endpoint.url)
-                                testing.remove(endpoint.id)
-                            }
-                        }
-                        .disabled(testing.contains(endpoint.id))
+                        Text("\(ApiCatalog.endpoints.count)")
+                            .foregroundStyle(.secondary)
                     }
                 }
-            } header: {
-                Text(EconomyLocale.isSwedish ? "Anslutningar" : "Connections")
-            } footer: {
-                Text(EconomyLocale.isSwedish
-                     ? "Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
-                     : "The app fetches tax rates, the base amount and the reference rate from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
+                .accessibilityIdentifier("settings.apiRow")
             }
             Section {
                 Toggle(EconomyLocale.isSwedish ? "Visa tips" : "Show tips", isOn: Binding(
@@ -157,27 +128,6 @@ struct SettingsView: View {
         .sheet(isPresented: $showPaywall) { PaywallView() }
     }
 
-    @ViewBuilder
-    private func statusDot(_ id: String) -> some View {
-        Circle()
-            .fill(dotColor(id))
-            .frame(width: 10, height: 10)
-    }
-
-    private func dotColor(_ id: String) -> Color {
-        if ApiStatus.isOk(id) { return .green }
-        if ApiStatus.lastSuccess(id) != nil { return .red }
-        return .gray
-    }
-
-    @ViewBuilder
-    private func lastFetchedText(_ id: String) -> some View {
-        if let last = ApiStatus.lastSuccess(id) {
-            Text((EconomyLocale.isSwedish ? "Senast hämtad " : "Last fetched ") + last.formatted(.relative(presentation: .named)))
-        } else {
-            Text(EconomyLocale.isSwedish ? "Aldrig hämtad" : "Never fetched")
-        }
-    }
 }
 
 struct SettingsView_Previews: PreviewProvider {

@@ -17,6 +17,15 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
     }
 
+    func testApiDetailOpens() {
+        let app = launchSettings()
+        tapSettingsRow("settings.apiRow", in: app)
+        tapSettingsRow("api-row-skatteverket", in: app)
+
+        let testButton = app.buttons["api.testButton"]
+        XCTAssertTrue(testButton.waitForExistence(timeout: 15))
+    }
+
     private func launchSettings() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
