@@ -268,14 +268,16 @@ def write_icon_set(name, master):
     folder = os.path.join(ASSETS, name + ".appiconset")
     os.makedirs(folder, exist_ok=True)
     entries = []
+    # App Store marketing icons must be opaque RGB, without an alpha channel.
+    opaque_master = master.convert("RGB")
     for suffix, px, idiom, scale in ICON_SIZES:
         size = suffix.split("@")[0]
         filename = f"{name}-{suffix}.png"
-        master.resize((px, px), Image.Resampling.LANCZOS).save(os.path.join(folder, filename))
+        opaque_master.resize((px, px), Image.Resampling.LANCZOS).save(os.path.join(folder, filename))
         entries.append({"filename": filename, "idiom": idiom, "scale": scale, "size": size})
     entries.append({"filename": f"{name}-1024x1024.png", "idiom": "ios-marketing",
                     "scale": "1x", "size": "1024x1024"})
-    master.resize((1024, 1024), Image.Resampling.LANCZOS).save(
+    opaque_master.resize((1024, 1024), Image.Resampling.LANCZOS).save(
         os.path.join(folder, f"{name}-1024x1024.png"))
     contents = {"images": entries, "info": {"author": "xcode", "version": 1}}
     with open(os.path.join(folder, "Contents.json"), "w") as f:
