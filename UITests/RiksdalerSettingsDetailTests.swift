@@ -60,11 +60,10 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         }
         XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
         XCTAssertTrue(clearCache.isHittable)
-        clearCache.tap()
+        let freshClearCache = app.buttons["settings.clearTaxCache"]
+        freshClearCache.tap()
 
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        let ok = alert.buttons["OK"]
+        let ok = app.buttons["OK"]
         XCTAssertTrue(ok.waitForExistence(timeout: 5))
         ok.tap()
         app.terminate()
@@ -72,6 +71,7 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
 
     func testApiDetailOpens() {
         let app = launchSettings()
+        tapSettingsRow("settings.taxRow", in: app)
         tapSettingsRow("settings.apiRow", in: app)
         tapSettingsRow("api-row-skatteverket", in: app)
 

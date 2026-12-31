@@ -109,6 +109,15 @@ struct TaxSettingsView: View {
                      : "Try this if salary data is not working correctly. The saved tax tables are removed and fetched again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                NavigationLink(destination: ApiSettingsView()) {
+                    HStack {
+                        Text(EconomyLocale.isSwedish ? "API:er" : "APIs")
+                        Spacer()
+                        Text("\(ApiCatalog.endpoints.count)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("settings.apiRow")
             }
         }
         .alert(

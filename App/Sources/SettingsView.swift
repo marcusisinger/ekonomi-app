@@ -5,7 +5,7 @@ import EconomyKit
 
 /// Global settings screen, its own tab in the bottom tab bar.
 /// Holds the user-configurable parameters that used to live inside the Lön tab
-/// (CalcSettings) plus connectivity status for the external APIs the app uses.
+/// (CalcSettings). API connectivity status lives under Lön & skatt.
 struct SettingsView: View {
     @StateObject private var economy = EconomyStoreModel()
     @AppStorage("languageCode") private var languageCode = EconomyLocale.isSwedish ? "sv" : "en"
@@ -66,15 +66,6 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.taxRow")
-                NavigationLink(destination: ApiSettingsView()) {
-                    HStack {
-                        Text(EconomyLocale.isSwedish ? "API:er" : "APIs")
-                        Spacer()
-                        Text("\(ApiCatalog.endpoints.count)")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityIdentifier("settings.apiRow")
             }
             Section {
                 Toggle(EconomyLocale.isSwedish ? "Visa tips" : "Show tips", isOn: Binding(

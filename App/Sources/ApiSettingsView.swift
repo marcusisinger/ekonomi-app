@@ -13,11 +13,12 @@ enum ApiCatalog {
     static let endpoints: [ApiEndpoint] = [
         ApiEndpoint(id: ApiStatus.skatteverket, name: "Public API — skattetabeller", url: "https://skatteverket.entryscape.net"),
         ApiEndpoint(id: ApiStatus.scb, name: "Public API — prisbasbelopp m.m.", url: "https://api.scb.se"),
-        ApiEndpoint(id: ApiStatus.riksbank, name: "Public API — referensränta", url: "https://api.riksbank.se"),
     ]
 }
 
 struct ApiSettingsView: View {
+    @State private var statusRevision = 0
+
     var body: some View {
         List {
             Section {
@@ -36,14 +37,16 @@ struct ApiSettingsView: View {
                     }
                     .accessibilityIdentifier("api-row-\(endpoint.id)")
                 }
+                .id(statusRevision)
             } header: {
                 Text(EconomyLocale.isSwedish ? "API:er" : "APIs")
             } footer: {
                 Text(EconomyLocale.isSwedish
-                     ? "Appen hämtar skattesatser, prisbasbelopp och referensränta från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
-                     : "The app fetches tax rates, the base amount and the reference rate from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
+                     ? "Appen hämtar skattesatser och prisbasbelopp från dessa offentliga API:er. Vi är inte anslutna till någon av dem. Status uppdateras vid varje anrop."
+                     : "The app fetches tax rates and the base amount from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
             }
         }
+        .onAppear { statusRevision += 1 }
         .navigationTitle(EconomyLocale.isSwedish ? "API:er" : "APIs")
         .navigationBarTitleDisplayMode(.inline)
     }

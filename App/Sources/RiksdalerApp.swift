@@ -112,6 +112,9 @@ struct RootTabView: View {
         // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
         if CommandLine.arguments.contains("-EkSkipOnboarding") {
             UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
+            if ReferenceDataSharing.current == .undecided {
+                ReferenceDataSharing.set(.declined)
+            }
         }
 #endif
         Task { @MainActor in
@@ -140,6 +143,7 @@ struct RootTabView: View {
 #endif
     /// First-launch guided tour (over the Hem tab). Settings can show it again.
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
+    @AppStorage(ReferenceDataSharing.storageKey) private var referenceDataSharing = ReferenceDataSharing.undecided.rawValue
 
     var body: some View {
         TabView(selection: $selection) {
@@ -161,7 +165,7 @@ struct RootTabView: View {
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .fullScreenCover(isPresented: Binding(
-            get: { !hasShownOnboarding },
+            get: { !hasShownOnboarding || referenceDataSharing == ReferenceDataSharing.undecided.rawValue },
             set: { if !$0 { hasShownOnboarding = true } }
         )) { GuidedTour() }
         .onAppear {

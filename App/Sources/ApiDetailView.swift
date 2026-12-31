@@ -36,8 +36,8 @@ struct ApiDetailView: View {
                 Text("Status")
             } footer: {
                 Text(EconomyLocale.isSwedish
-                     ? "Testa om API:et svarar. Status sparas på enheten."
-                     : "Test whether the API responds. Status is stored on this device.")
+                     ? "Testa om API:et svarar. Testet kräver att delning av kommun och år är aktiverad. Status sparas på enheten."
+                     : "Test whether the API responds. Testing requires sharing municipality and year. Status is stored on this device.")
             }
         }
         .navigationTitle(endpoint.name)
