@@ -493,6 +493,18 @@ struct LoanEditor: View {
                         .accessibilityIdentifier("loan-extra-amortization")
                     Text(EconomyLocale.isSwedish ? "kr/mån" : "kr/month")
                 }.padding(5)
+                if loan.extraAmortization > 0 {
+                    HStack {
+                        Spacer()
+                        Button(EconomyLocale.isSwedish ? "Ta bort" : "Remove") {
+                            loan.clearExtraAmortization()
+                        }
+                        .font(.footnote)
+                        .accessibilityLabel(EconomyLocale.isSwedish ? "Ta bort extra amortering" : "Remove extra amortization")
+                        .accessibilityIdentifier("loan-remove-extra-amortization")
+                    }
+                    .padding(.horizontal, 5)
+                }
                 if !loan.mortgageFraction.isNaN {
                     HStack {
                         HStack(spacing: 4) {

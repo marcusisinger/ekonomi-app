@@ -102,6 +102,15 @@ final class ExtraAmortizationTests: XCTestCase {
         XCTAssertGreaterThan(loan.totalInterestCost, 0)
     }
 
+    func testClearExtraAmortizationResetsValueAndStartYear() {
+        var loan = makeLoan()
+
+        loan.clearExtraAmortization()
+
+        XCTAssertEqual(loan.extraAmortization, 0)
+        XCTAssertNil(loan.extraAmortizationStartYear)
+    }
+
     func testExtraAmortizationRoundTripsThroughCodable() throws {
         let loan = makeLoan()
         let decoded = try JSONDecoder().decode(Loan.self, from: JSONEncoder().encode(loan))

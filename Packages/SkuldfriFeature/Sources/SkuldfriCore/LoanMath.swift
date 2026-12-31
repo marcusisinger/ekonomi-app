@@ -260,6 +260,12 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         self.interestByYear = interestByYear
     }
 
+    /// Remove the optional extra monthly principal payment and its start year.
+    public mutating func clearExtraAmortization() {
+        extraAmortization = 0
+        extraAmortizationStartYear = nil
+    }
+
     // Custom Codable: synthesized decoding rejects old saves that predate
     // `interestByYear` (missing key), so every field decodes with a fallback.
     private enum CodingKeys: String, CodingKey {
