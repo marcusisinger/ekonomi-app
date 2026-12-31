@@ -36,7 +36,7 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section(EconomyLocale.isSwedish ? "Pro" : "Pro") {
+            Section {
                 if store.hasPurchased {
                     Label(EconomyLocale.isSwedish ? "Pro aktivt (köpt)" : "Pro active (purchased)", systemImage: "crown.fill")
                 } else if store.isTrialActive {
@@ -47,8 +47,6 @@ struct SettingsView: View {
                 } else {
                     Button(EconomyLocale.isSwedish ? "Lås upp Pro" : "Unlock Pro") { showPaywall = true }
                 }
-            }
-            Section {
                 NavigationLink(destination: HouseholdSettingsView()) {
                     HStack {
                         Text(EconomyLocale.isSwedish ? "Hushåll" : "Household")
@@ -60,9 +58,6 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.householdRow")
-            }
-
-            Section {
                 NavigationLink(destination: TaxSettingsView()) {
                     HStack {
                         Text(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax")
@@ -117,11 +112,6 @@ struct SettingsView: View {
                      : "Turn off all tips in the app. Tips are enabled by default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            } header: {
-                Text(EconomyLocale.isSwedish ? "Tips" : "Tips")
-                    .font(.callout).foregroundColor(.secondary).fontWeight(.bold)
-            }
-            Section {
                 NavigationLink(destination: AppIconPickerView()) {
                     HStack(spacing: 6) {
                         Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
@@ -143,10 +133,6 @@ struct SettingsView: View {
                 Button(EconomyLocale.isSwedish ? "Visa introduktionen igen" : "Show the tour again") {
                     UserDefaults.standard.set(false, forKey: "hasShownOnboarding")
                 }
-            } header: {
-                Text(EconomyLocale.isSwedish ? "Om appen" : "About")
-            }
-            Section {
                 Picker(EconomyLocale.isSwedish ? "Språk" : "Language", selection: Binding(
                     get: { economy.values.languageCode },
                     set: { code in
@@ -160,6 +146,8 @@ struct SettingsView: View {
                      ? "Språket gäller hela appen."
                      : "The language applies to the whole app.")
                     .font(.caption)
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Om appen" : "About")
             }
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
