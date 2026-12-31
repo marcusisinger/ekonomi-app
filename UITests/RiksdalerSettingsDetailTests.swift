@@ -48,6 +48,28 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
     }
 
+    func testClearTaxCacheExplainsConsentRequirement() {
+        let app = launchSettings()
+        tapSettingsRow("settings.taxRow", in: app)
+
+        var clearCache = app.buttons["settings.clearTaxCache"]
+        for _ in 0..<20 where !clearCache.isHittable {
+            app.swipeUp()
+            clearCache = app.buttons["settings.clearTaxCache"]
+            _ = clearCache.waitForExistence(timeout: 0.2)
+        }
+        XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
+        XCTAssertTrue(clearCache.isHittable)
+        clearCache.tap()
+
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let ok = alert.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 5))
+        ok.tap()
+        app.terminate()
+    }
+
     func testApiDetailOpens() {
         let app = launchSettings()
         tapSettingsRow("settings.apiRow", in: app)
