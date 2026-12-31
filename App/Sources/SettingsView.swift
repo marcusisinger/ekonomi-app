@@ -16,6 +16,8 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var showPrivacy = false
     @State private var showSupport = false
+    @State private var showEULA = false
+    @AppStorage(ReferenceDataSharing.storageKey) private var referenceDataSharing = ReferenceDataSharing.undecided.rawValue
 
     private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
@@ -148,6 +150,27 @@ struct SettingsView: View {
                     showSupport = true
                 }
                 .accessibilityIdentifier("settings.support")
+                Button(EconomyLocale.isSwedish ? "Användarvillkor" : "Terms of use") {
+                    showEULA = true
+                }
+                .accessibilityIdentifier("settings.eula")
+                Toggle(EconomyLocale.isSwedish
+                       ? "Dela kommun och år med offentliga API:er"
+                       : "Share municipality and year with public APIs",
+                       isOn: Binding(
+                        get: { referenceDataSharing == ReferenceDataSharing.allowed.rawValue },
+                        set: { allowed in
+                            referenceDataSharing = allowed
+                                ? ReferenceDataSharing.allowed.rawValue
+                                : ReferenceDataSharing.declined.rawValue
+                        }
+                       ))
+                    .accessibilityIdentifier("settings.referenceDataSharing")
+                Text(EconomyLocale.isSwedish
+                     ? "Används endast för att hämta skattetabeller. Dina ekonomiska uppgifter stannar på enheten."
+                     : "Only used to fetch tax tables. Your household financial data stays on this device.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } header: {
                 Text(EconomyLocale.isSwedish ? "Support och integritet" : "Support & privacy")
             }
@@ -162,6 +185,9 @@ struct SettingsView: View {
         }
         .fullScreenCover(isPresented: $showSupport) {
             SafariView(url: URL(string: "https://marcusisinger.github.io/ekonomi-app/support/")!)
+        }
+        .fullScreenCover(isPresented: $showEULA) {
+            SafariView(url: URL(string: "https://marcusisinger.github.io/ekonomi-app/support/#terms")!)
         }
     }
 

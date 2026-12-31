@@ -1,4 +1,5 @@
 import Foundation
+import EconomyKit
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -32,6 +33,9 @@ public enum PublicAPIClient {
         as type: T.Type,
         context: String
     ) async throws -> T {
+        guard ReferenceDataSharing.allowsReferenceDataRequests else {
+            throw PublicAPIError.invalidResponse("Reference-data sharing has not been allowed")
+        }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw PublicAPIError.invalidResponse("\(context): missing HTTP response")

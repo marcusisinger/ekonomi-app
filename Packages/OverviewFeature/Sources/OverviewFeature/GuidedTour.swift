@@ -1,6 +1,21 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+#if os(iOS)
+import SafariServices
+#endif
+
+#if os(iOS)
+private struct TourSafariView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+#endif
 
 /// One step of the guided tour: a tab, what it does, and how to get there.
 private struct TourStep {
@@ -17,6 +32,8 @@ private struct TourStep {
 /// skipping) marks `hasShownOnboarding`, and Settings can show it again.
 public struct GuidedTour: View {
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
+    @AppStorage(EconomyKit.ReferenceDataSharing.storageKey) private var sharingChoice = EconomyKit.ReferenceDataSharing.undecided.rawValue
+    @State private var showPrivacy = false
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
 
@@ -58,6 +75,10 @@ public struct GuidedTour: View {
     private var step: TourStep { steps[stepIndex] }
     private var isLast: Bool { stepIndex == steps.count - 1 }
 
+    private var privacyURL: URL {
+        URL(string: "https://marcusisinger.github.io/ekonomi-app/")!
+    }
+
     public var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
@@ -76,7 +97,37 @@ public struct GuidedTour: View {
                     .padding(.horizontal, 32)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if let tab = step.tab {
+                if stepIndex == 0 {
+                    VStack(spacing: 16) {
+                        Text(swedish
+                             ? "Får Riksdaler skicka kommun och år till Skatteverket och SCB för att hämta offentliga skattetabeller? Dina ekonomiska uppgifter stannar kvar på enheten."
+                             : "May Riksdaler send municipality and year to Skatteverket and SCB to fetch public tax tables? Your household financial data stays on this device.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
+                            showPrivacy = true
+                        }
+                        .accessibilityIdentifier("tour.privacyPolicy")
+                        HStack(spacing: 12) {
+                            Button {
+                                sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
+                            } label: {
+                                Text(swedish ? "Nej tack" : "No thanks")
+                                    .accessibilityIdentifier("tour.sharingDeclined")
+                            }
+                            .buttonStyle(.bordered)
+                            Button {
+                                sharingChoice = EconomyKit.ReferenceDataSharing.allowed.rawValue
+                            } label: {
+                                Text(swedish ? "Ja, hämta tabeller" : "Yes, fetch tables")
+                                    .accessibilityIdentifier("tour.sharingAllowed")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding(.horizontal, 32)
+                } else if let tab = step.tab {
                     Button {
                         finish(jumpTo: tab)
                     } label: {
@@ -98,18 +149,33 @@ public struct GuidedTour: View {
                 }
 
                 HStack {
-                    Button(swedish ? "Hoppa över" : "Skip") { finish() }
-                        .tint(.secondary)
+                    Button(swedish ? "Hoppa över" : "Skip") {
+                        // Skipping the tour must not silently grant consent.
+                        if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                            sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
+                        }
+                        finish()
+                    }
+                    .tint(.secondary)
+                    .accessibilityIdentifier("tour.skip")
                     Spacer()
                     if stepIndex > 0 {
                         Button(swedish ? "Tillbaka" : "Back") {
                             stepIndex -= 1
                         }
                     }
-                    Button(isLast ? (swedish ? "Börja" : "Get started") : (swedish ? "Nästa" : "Next")) {
+                    Button {
+                        if stepIndex == 0 && sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                            // Require an explicit choice before continuing.
+                            return
+                        }
                         if isLast { finish() } else { stepIndex += 1 }
+                    } label: {
+                        Text(isLast ? (swedish ? "Börja" : "Get started") : (swedish ? "Nästa" : "Next"))
+                            .accessibilityIdentifier("tour.next")
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(stepIndex == 0 && sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
@@ -120,6 +186,9 @@ public struct GuidedTour: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .principal) { EmptyView() }
+            }
+            .fullScreenCover(isPresented: $showPrivacy) {
+                TourSafariView(url: privacyURL)
             }
         }
     }

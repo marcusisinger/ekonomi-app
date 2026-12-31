@@ -59,7 +59,7 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
 
     func testPrivacyAndSupportLinksArePresent() {
         let app = launchSettings()
-        for identifier in ["settings.privacyPolicy", "settings.support"] {
+        for identifier in ["settings.privacyPolicy", "settings.support", "settings.eula"] {
             var row = app.buttons[identifier]
             for _ in 0..<20 where !row.isHittable {
                 app.swipeUp()
@@ -69,6 +69,8 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 15), "Missing link: \(identifier)")
             XCTAssertTrue(row.isHittable, "Link is not hittable: \(identifier)")
         }
+        let sharing = app.switches["settings.referenceDataSharing"]
+        XCTAssertTrue(sharing.waitForExistence(timeout: 15))
         app.terminate()
     }
 

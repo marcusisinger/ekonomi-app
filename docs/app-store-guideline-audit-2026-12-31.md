@@ -23,12 +23,14 @@ Before You Submit, 1.5, 2.1, 2.3, 2.4, 2.5, 3.1.1, 4.2, 5.1.1, 5.2, and 5.6.
 - Changed the debug demo members to fictional Alex/Sam.
 - Replaced the automatic first-launch timer with a free StoreKit trial product ID `com.isinger.Riksdaler.pro.trial`; the paywall has a trial button and explains the 7-day duration, feature lockout, and subsequent one-time charge.
 - Added the local StoreKit trial product and updated Pro-dependent UI-test launch arguments.
-- Corrected the hosted privacy policy in the `gh-pages` worktree `/tmp/ekonomi-gh-pages-review/index.html`.
+- Corrected and published the hosted privacy policy and added hosted terms of use on `gh-pages`.
+- Added first-launch consent for municipality/year API sharing, a Settings toggle for withdrawing or changing consent, and an in-app Terms of Use link.
+- Blocked new reference-data API requests unless consent is explicitly allowed; cached data remains available locally.
 
 ## Remaining audit findings and decisions
 
-1. **Guideline 5.1.1(i), in-app privacy policy link:** fixed in code with Settings links;
-   the public Pages branch still needs to be pushed for the URLs to work.
+1. **Guideline 5.1.1(i), in-app privacy policy link:** fixed in code with Settings
+   links; the hosted privacy policy and terms are pushed on `gh-pages`.
 2. **Guideline 3.1.1, trial implementation:** code now uses a free trial IAP and
    receipt purchase dates. ASC still needs the actual Non-Consumable IAP at Price
    Tier 0 named `7-day Trial`; ASC writes require Marcus's confirmation.
@@ -60,9 +62,10 @@ Before You Submit, 1.5, 2.1, 2.3, 2.4, 2.5, 3.1.1, 4.2, 5.1.1, 5.2, and 5.6.
    processed only on device is not "collected," so the empty manifest collected-
    data array is appropriate; do not add local-only household data. Municipality
    and year are still transmitted to Skatteverket/SCB and are disclosed in the
-   hosted policy. Onboarding lacks an explicit privacy-consent step required by
-   guideline 5.1.1(ii); add a consent choice or obtain Marcus's decision before
-   submission.
+   hosted policy. Onboarding now requires an explicit allow/decline choice;
+   skipping declines consent, and Settings provides an easy way to change it.
+   The app still transmits municipality/year after consent, so the ASC privacy
+   questionnaire must describe those transmissions and their purposes.
 
 ## Verified repository state before this audit pass
 
