@@ -270,6 +270,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedExtraAmortization = try c.decodeIfPresent(Double.self, forKey: .extraAmortization) ?? 0
+        let decodedExtraAmortizationStartYear = try c.decodeIfPresent(Int.self, forKey: .extraAmortizationStartYear)
         self.init(
             id: try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
             symbol: try c.decodeIfPresent(String.self, forKey: .symbol) ?? CategorySymbols.randomName(),
@@ -279,9 +281,9 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             size: c.contains(.size) ? try c.decodeIfPresent(Int.self, forKey: .size) : 600_000,
             interest: try c.decodeIfPresent(Double.self, forKey: .interest) ?? 2.0,
             years: try c.decodeIfPresent(Int.self, forKey: .years) ?? 25,
-            extraAmortization: max(0, c.decodeIfPresent(Double.self, forKey: .extraAmortization) ?? 0),
-            extraAmortizationStartYear: c.decodeIfPresent(Int.self, forKey: .extraAmortizationStartYear)
-                ?? (((c.decodeIfPresent(Double.self, forKey: .extraAmortization) ?? 0) > 0) ? loanReferenceYear : nil),
+            extraAmortization: max(0, decodedExtraAmortization),
+            extraAmortizationStartYear: decodedExtraAmortizationStartYear
+                ?? (decodedExtraAmortization > 0 ? loanReferenceYear : nil),
             deductible: try c.decodeIfPresent(Bool.self, forKey: .deductible) ?? false,
             showSchema: try c.decodeIfPresent(Bool.self, forKey: .showSchema) ?? false,
             includeDownPayment: try c.decodeIfPresent(Bool.self, forKey: .includeDownPayment) ?? false,
