@@ -85,13 +85,13 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                 Toggle(EconomyLocale.isSwedish ? "Avrunda belopp på Hem" : "Round amounts on Home",
                        isOn: Binding(
-                        get: { economy.values.roundHomeAmounts },
+                        get: { EconomyStore.shared.values.roundHomeAmounts },
                         set: { EconomyStore.shared.setRoundHomeAmounts($0) }
                        ))
                     .accessibilityIdentifier("settings.roundHomeAmounts")
                 Toggle(EconomyLocale.isSwedish ? "Förkorta tusental på Hem" : "Abbreviate thousands on Home",
                        isOn: Binding(
-                        get: { economy.values.abbreviateHomeAmounts },
+                        get: { EconomyStore.shared.values.abbreviateHomeAmounts },
                         set: { EconomyStore.shared.setAbbreviateHomeAmounts($0) }
                        ))
                     .accessibilityIdentifier("settings.abbreviateHomeAmounts")

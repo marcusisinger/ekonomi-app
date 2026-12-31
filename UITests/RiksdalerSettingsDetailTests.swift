@@ -6,25 +6,29 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         let round = app.switches["settings.roundHomeAmounts"]
         XCTAssertTrue(round.waitForExistence(timeout: 15))
         XCTAssertTrue(round.isHittable)
-        XCTAssertEqual(UserDefaults.standard.object(forKey: "roundHomeAmounts") as? Bool, true)
-        XCTAssertEqual(UserDefaults.standard.object(forKey: "abbreviateHomeAmounts") as? Bool, nil)
-        round.tap()
-        wait(for: [XCTestExpectation(description: "round preference saved")], timeout: 2)
-        XCTAssertEqual(UserDefaults.standard.bool(forKey: "roundHomeAmounts"), false)
+        XCTAssertEqual(round.value as? String, "1")
+        round.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).tap()
+        let updatedRound = app.switches["settings.roundHomeAmounts"]
+        XCTAssertTrue(updatedRound.waitForExistence(timeout: 5))
+        XCTAssertEqual(updatedRound.value as? String, "0")
 
         let abbreviate = app.switches["settings.abbreviateHomeAmounts"]
         XCTAssertTrue(abbreviate.waitForExistence(timeout: 5))
         XCTAssertTrue(abbreviate.isHittable)
-        abbreviate.tap()
-        wait(for: [XCTestExpectation(description: "abbreviation preference saved")], timeout: 2)
-        XCTAssertEqual(UserDefaults.standard.bool(forKey: "abbreviateHomeAmounts"), true)
+        XCTAssertEqual(abbreviate.value as? String, "0")
+        abbreviate.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).tap()
+        let updatedAbbreviate = app.switches["settings.abbreviateHomeAmounts"]
+        XCTAssertTrue(updatedAbbreviate.waitForExistence(timeout: 5))
+        XCTAssertEqual(updatedAbbreviate.value as? String, "1")
 
         app.terminate()
-        UserDefaults.standard.set(true, forKey: "roundHomeAmounts")
-        UserDefaults.standard.set(true, forKey: "abbreviateHomeAmounts")
-        let restored = launchSettings()
-        XCTAssertTrue(restored.switches["settings.roundHomeAmounts"].waitForExistence(timeout: 15))
-        XCTAssertTrue(restored.switches["settings.abbreviateHomeAmounts"].waitForExistence(timeout: 5))
+        let restored = launchSettings(reset: false)
+        let restoredRound = restored.switches["settings.roundHomeAmounts"]
+        let restoredAbbreviate = restored.switches["settings.abbreviateHomeAmounts"]
+        XCTAssertTrue(restoredRound.waitForExistence(timeout: 15))
+        XCTAssertTrue(restoredAbbreviate.waitForExistence(timeout: 5))
+        XCTAssertEqual(restoredRound.value as? String, "0")
+        XCTAssertEqual(restoredAbbreviate.value as? String, "1")
         restored.terminate()
     }
 
@@ -53,11 +57,14 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(testButton.waitForExistence(timeout: 15))
     }
 
-    private func launchSettings() -> XCUIApplication {
+    private func launchSettings(reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro", "-EkTab", "4",
+            "-EkSkipOnboarding", "-EkSeed", "-EkPro", "-EkTab", "4",
         ]
+        if reset {
+            app.launchArguments.insert("-EkReset", at: 0)
+        }
         app.launch()
         return app
     }
