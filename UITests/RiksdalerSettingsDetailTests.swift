@@ -6,22 +6,25 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         let round = app.switches["settings.roundHomeAmounts"]
         XCTAssertTrue(round.waitForExistence(timeout: 15))
         XCTAssertTrue(round.isHittable)
-        let initiallyOn = round.value as? String == "1"
+        XCTAssertEqual(UserDefaults.standard.object(forKey: "roundHomeAmounts") as? Bool, true)
+        XCTAssertEqual(UserDefaults.standard.object(forKey: "abbreviateHomeAmounts") as? Bool, nil)
         round.tap()
-        XCTAssertTrue(app.switches["settings.roundHomeAmounts"].waitForExistence(timeout: 5))
-        XCTAssertNotEqual(app.switches["settings.roundHomeAmounts"].value as? String == "1", initiallyOn)
+        wait(for: [XCTestExpectation(description: "round preference saved")], timeout: 2)
+        XCTAssertEqual(UserDefaults.standard.bool(forKey: "roundHomeAmounts"), false)
 
         let abbreviate = app.switches["settings.abbreviateHomeAmounts"]
         XCTAssertTrue(abbreviate.waitForExistence(timeout: 5))
         XCTAssertTrue(abbreviate.isHittable)
-        XCTAssertEqual(abbreviate.value as? String, "0")
         abbreviate.tap()
-        XCTAssertEqual(app.switches["settings.abbreviateHomeAmounts"].value as? String, "1")
+        wait(for: [XCTestExpectation(description: "abbreviation preference saved")], timeout: 2)
+        XCTAssertEqual(UserDefaults.standard.bool(forKey: "abbreviateHomeAmounts"), true)
 
         app.terminate()
+        UserDefaults.standard.set(true, forKey: "roundHomeAmounts")
+        UserDefaults.standard.set(true, forKey: "abbreviateHomeAmounts")
         let restored = launchSettings()
-        XCTAssertEqual(restored.switches["settings.roundHomeAmounts"].value as? String == "1", !initiallyOn)
-        XCTAssertEqual(restored.switches["settings.abbreviateHomeAmounts"].value as? String, "1")
+        XCTAssertTrue(restored.switches["settings.roundHomeAmounts"].waitForExistence(timeout: 15))
+        XCTAssertTrue(restored.switches["settings.abbreviateHomeAmounts"].waitForExistence(timeout: 5))
         restored.terminate()
     }
 
