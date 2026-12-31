@@ -71,6 +71,26 @@ final class ExtraAmortizationTests: XCTestCase {
         }
     }
 
+    func testInterestDeclinesWithRemainingPrincipal() throws {
+        var loan = makeLoan(interest: 12)
+        loan.years = 4
+        loan.extraAmortization = 0
+        loan.extraAmortizationStartYear = nil
+        let baseline = loan.paybackSchedule
+
+        loan.extraAmortization = 1_000
+        loan.extraAmortizationStartYear = 2024
+        let schedule = loan.paybackSchedule
+        let first = try XCTUnwrap(schedule.first)
+        let original = try XCTUnwrap(baseline.first)
+
+        // The first extra payment reduces principal immediately, so the second
+        // month's interest must be lower than the first month's interest.
+        XCTAssertLessThan(first.monthlyInterest, original.monthlyInterest)
+        XCTAssertEqual(first.monthlyMortgage, 3_500, accuracy: 0.001)
+        XCTAssertEqual(schedule.last?.owed ?? -1, 0, accuracy: 0.001)
+    }
+
     func testAnnuityExtraPaymentAlsoEndsEarly() throws {
         var loan = makeLoan(annuity: true, interest: 12)
         loan.years = 3

@@ -652,7 +652,6 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             let months = index == 0 ? 13 - normalizedStartMonth : 12
             let rate = rates[index]
             let leftoverBeforeYear = leftover
-            let interestMonthly = rate * leftoverBeforeYear / 12.0
             var dueThisYear = 0.0
             var interestThisYear = 0.0
             var principalThisYear = 0.0
@@ -660,7 +659,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
 
             for _ in 0..<months {
                 guard leftover > target + 0.0001 else { break }
-                let interest = interestMonthly
+                // Interest declines with the remaining principal each month.
+                let interest = rate * leftover / 12.0
                 let principal: Double
                 if annuitet {
                     principal = yearly / 12.0 + extraAmortization - interest
