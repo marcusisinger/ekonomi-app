@@ -115,8 +115,8 @@ public struct CurrentMonthCard: View {
             }
             if balance.savings > 0 {
                 Text(swedish
-                     ? "\(EconomyLocale.approximateKr(balance.absolute)) kr inkl. sparande"
-                     : "\(EconomyLocale.approximateKr(balance.absolute)) kr incl. savings")
+                     ? "Inkl. sparande: \(EconomyLocale.overviewAmount(balance.absolute))"
+                     : "Incl. savings: \(EconomyLocale.overviewAmount(balance.absolute))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("current-month-balance-footnote")
@@ -133,7 +133,7 @@ public struct CurrentMonthCard: View {
         HStack {
             Text(title).foregroundStyle(.secondary)
             Spacer()
-            Text("\(EconomyLocale.approximateKr(value)) kr").foregroundColor(color).fontWeight(bold ? .bold : .regular)
+            Text(EconomyLocale.overviewAmount(value)).foregroundColor(color).fontWeight(bold ? .bold : .regular)
         }
     }
 }

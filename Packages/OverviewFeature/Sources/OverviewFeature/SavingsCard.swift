@@ -59,7 +59,7 @@ public struct SavingsCard: View {
                 HStack {
                     Text(swedish ? "Sparande" : "Savings").font(.headline)
                     Spacer()
-                    Text("\(EconomyLocale.approximateKr(total)) \(swedish ? "kr/mån" : "kr/mo")")
+                    Text(EconomyLocale.overviewAmount(total, suffix: swedish ? "kr/mån" : "kr/mo"))
                         .font(.subheadline.weight(.semibold))
                 }
                 ForEach(rows, id: \.label) { row in
@@ -67,7 +67,7 @@ public struct SavingsCard: View {
                         Text(row.label)
                             .font(.footnote).foregroundStyle(.secondary)
                         Spacer()
-                        Text("\(EconomyLocale.approximateKr(row.value)) kr")
+                        Text(EconomyLocale.overviewAmount(row.value))
                             .font(.subheadline.weight(.semibold))
                     }
                 }

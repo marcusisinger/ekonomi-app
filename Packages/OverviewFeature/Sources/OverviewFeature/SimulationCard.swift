@@ -134,11 +134,11 @@ public struct FutureSimulationCard: View {
                  ? "Om \(settings.horizonYears) år (\(currentYear + settings.horizonYears)):"
                  : "In \(settings.horizonYears) years (\(currentYear + settings.horizonYears)):")
                 .font(.subheadline).foregroundStyle(.secondary)
-            Text("\(EconomyLocale.approximateKr(last.surplus)) kr \(swedish ? "i månadsöverskott" : "monthly surplus")")
+            Text(EconomyLocale.overviewAmount(last.surplus, suffix: swedish ? "kr i månadsöverskott" : "kr monthly surplus"))
                 .font(.title3.bold())
             Text(swedish
-                 ? "Sparat totalt: \(EconomyLocale.approximateKr(last.cumulativeSavings)) kr"
-                 : "Saved in total: \(EconomyLocale.approximateKr(last.cumulativeSavings)) kr")
+                 ? "Sparat totalt: \(EconomyLocale.overviewAmount(last.cumulativeSavings))"
+                 : "Saved in total: \(EconomyLocale.overviewAmount(last.cumulativeSavings))")
                 .font(.subheadline).foregroundStyle(.secondary)
             if let debtFree = FutureSimulation.debtFreeOffset(in: years) {
                 Text(swedish
@@ -163,7 +163,7 @@ public struct FutureSimulationCard: View {
             Text(yearLabel(year.offset))
                 .font(.subheadline).foregroundStyle(.secondary)
             Spacer()
-            Text("\(EconomyLocale.approximateKr(year.surplus)) kr \(swedish ? "/mån" : "/mo")")
+            Text(EconomyLocale.overviewAmount(year.surplus, suffix: swedish ? "kr/mån" : "kr/mo"))
                 .font(.subheadline)
                 .foregroundColor(year.surplus >= 0 ? .green : .red)
                 .fontWeight(.semibold)

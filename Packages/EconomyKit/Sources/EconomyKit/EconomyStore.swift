@@ -34,6 +34,10 @@ public struct EconomyValues: Equatable, Sendable {
     public var languageCode: String = String(Locale.preferredLanguages.first?.prefix(2) ?? "en")
     /// Global tip visibility, persisted in UserDefaults and shared by Settings and Home.
     public var tipsEnabled: Bool = true
+    /// Home amounts are rounded for a quick overview; Budget and Loans stay exact.
+    public var roundHomeAmounts: Bool = true
+    /// Use compact thousands on Home ("1 tkr" / "1k kr") instead of full amounts.
+    public var abbreviateHomeAmounts: Bool = false
     /// Unix timestamp of the last amortization-tip dismissal; zero means never dismissed.
     public var amortizationTipDismissedAt: Double = 0
     /// A tip the user asked to prepare in the Loans tab. Cleared after apply/dismiss.
@@ -184,6 +188,8 @@ public struct EconomyValues: Equatable, Sendable {
         loanAmortizationProfiles: [LoanAmortizationProfile] = []
     ) {
         self.tipsEnabled = true
+        self.roundHomeAmounts = true
+        self.abbreviateHomeAmounts = false
         self.amortizationTipDismissedAt = 0
         self.pendingAmortizationSuggestion = nil
         self.loanPaymentMonthly = loanPaymentMonthly
@@ -234,6 +240,12 @@ public final class EconomyStore {
             if defaults.object(forKey: "tipsEnabled") != nil {
                 values.tipsEnabled = defaults.bool(forKey: "tipsEnabled")
             }
+            if defaults.object(forKey: "roundHomeAmounts") != nil {
+                values.roundHomeAmounts = defaults.bool(forKey: "roundHomeAmounts")
+            }
+            if defaults.object(forKey: "abbreviateHomeAmounts") != nil {
+                values.abbreviateHomeAmounts = defaults.bool(forKey: "abbreviateHomeAmounts")
+            }
             values.amortizationTipDismissedAt = defaults.double(forKey: "amortizationTipDismissedAt")
         }
     }
@@ -259,6 +271,12 @@ public final class EconomyStore {
         guard newValues != values else { return }
         if newValues.tipsEnabled != values.tipsEnabled {
             tipDefaults().set(newValues.tipsEnabled, forKey: "tipsEnabled")
+        }
+        if newValues.roundHomeAmounts != values.roundHomeAmounts {
+            tipDefaults().set(newValues.roundHomeAmounts, forKey: "roundHomeAmounts")
+        }
+        if newValues.abbreviateHomeAmounts != values.abbreviateHomeAmounts {
+            tipDefaults().set(newValues.abbreviateHomeAmounts, forKey: "abbreviateHomeAmounts")
         }
         if newValues.amortizationTipDismissedAt != values.amortizationTipDismissedAt {
             tipDefaults().set(newValues.amortizationTipDismissedAt, forKey: "amortizationTipDismissedAt")
@@ -293,12 +311,24 @@ public final class EconomyStore {
         update {
             $0.tipsEnabled = defaults.object(forKey: "tipsEnabled") == nil
                 ? true : defaults.bool(forKey: "tipsEnabled")
+            $0.roundHomeAmounts = defaults.object(forKey: "roundHomeAmounts") == nil
+                ? true : defaults.bool(forKey: "roundHomeAmounts")
+            $0.abbreviateHomeAmounts = defaults.object(forKey: "abbreviateHomeAmounts") == nil
+                ? false : defaults.bool(forKey: "abbreviateHomeAmounts")
             $0.amortizationTipDismissedAt = defaults.double(forKey: "amortizationTipDismissedAt")
         }
     }
 
     public func setTipsEnabled(_ enabled: Bool) {
         update { $0.tipsEnabled = enabled }
+    }
+
+    public func setRoundHomeAmounts(_ rounded: Bool) {
+        update { $0.roundHomeAmounts = rounded }
+    }
+
+    public func setAbbreviateHomeAmounts(_ abbreviated: Bool) {
+        update { $0.abbreviateHomeAmounts = abbreviated }
     }
 
     public func dismissAmortizationTip(at date: Date = Date()) {
@@ -321,6 +351,8 @@ public final class EconomyStore {
     public func resetTipPreferences() {
         update {
             $0.tipsEnabled = true
+            $0.roundHomeAmounts = true
+            $0.abbreviateHomeAmounts = false
             $0.amortizationTipDismissedAt = 0
             $0.pendingAmortizationSuggestion = nil
         }

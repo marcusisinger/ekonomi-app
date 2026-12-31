@@ -43,6 +43,52 @@ public enum EconomyLocale {
     public static func approximateKr(_ value: Double) -> String {
         approximateKr(Int(value.rounded()))
     }
+
+    /// Format a Home amount using the shared display preferences. Keeping the
+    /// currency unit in this helper avoids "1 tkr kr" when compact form is on.
+    public static func overviewAmount(
+        _ value: Int,
+        rounded: Bool,
+        abbreviated: Bool,
+        swedish: Bool,
+        suffix: String = "kr"
+    ) -> String {
+        let amount = rounded ? roundedToThousand(value) : value
+        let prefix = rounded ? "≈ " : ""
+        guard abbreviated else {
+            return "\(prefix)\(kr(amount)) \(suffix)"
+        }
+
+        let thousands = Double(amount) / 1_000
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: swedish ? "sv_SE" : "en_US")
+        formatter.maximumFractionDigits = rounded ? 0 : 3
+        formatter.groupingSeparator = " "
+        let number = formatter.string(from: NSNumber(value: thousands)) ?? kr(amount)
+        if swedish {
+            return "\(prefix)\(number) \(suffix.replacingOccurrences(of: "kr", with: "tkr"))"
+        }
+        if suffix == "kr" {
+            return "\(prefix)\(number)k kr"
+        }
+        return "\(prefix)\(number)\(suffix.replacingOccurrences(of: "kr", with: "k kr"))"
+    }
+
+    public static func overviewAmount(_ value: Int, suffix: String = "kr") -> String {
+        let values = EconomyStore.shared.values
+        return overviewAmount(
+            value,
+            rounded: values.roundHomeAmounts,
+            abbreviated: values.abbreviateHomeAmounts,
+            swedish: isSwedish,
+            suffix: suffix
+        )
+    }
+
+    public static func overviewAmount(_ value: Double, suffix: String = "kr") -> String {
+        overviewAmount(Int(value.rounded()), suffix: suffix)
+    }
 }
 
 

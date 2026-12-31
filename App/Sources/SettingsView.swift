@@ -83,6 +83,23 @@ struct SettingsView: View {
                      : "Turn off all tips in the app. Tips are enabled by default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle(EconomyLocale.isSwedish ? "Avrunda belopp på Hem" : "Round amounts on Home",
+                       isOn: Binding(
+                        get: { economy.values.roundHomeAmounts },
+                        set: { economy.setRoundHomeAmounts($0) }
+                       ))
+                    .accessibilityIdentifier("settings.roundHomeAmounts")
+                Toggle(EconomyLocale.isSwedish ? "Förkorta tusental på Hem" : "Abbreviate thousands on Home",
+                       isOn: Binding(
+                        get: { economy.values.abbreviateHomeAmounts },
+                        set: { economy.setAbbreviateHomeAmounts($0) }
+                       ))
+                    .accessibilityIdentifier("settings.abbreviateHomeAmounts")
+                Text(EconomyLocale.isSwedish
+                     ? "Exempel: 1 000 kr visas som 1 tkr. Engelska: 1k kr."
+                     : "Example: 1,000 kr is shown as 1k kr.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 NavigationLink(destination: AppIconPickerView()) {
                     HStack(spacing: 6) {
                         Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
