@@ -56,7 +56,8 @@ public enum EconomyLocale {
         let amount = rounded ? roundedToThousand(value) : value
         let prefix = rounded ? "≈ " : ""
         guard abbreviated else {
-            return "\(prefix)\(kr(amount)) \(suffix)"
+            let formatted = kr(amount).replacingOccurrences(of: "-", with: "−")
+            return "\(prefix)\(formatted) \(suffix)"
         }
 
         let thousands = Double(amount) / 1_000
@@ -65,7 +66,8 @@ public enum EconomyLocale {
         formatter.locale = Locale(identifier: swedish ? "sv_SE" : "en_US")
         formatter.maximumFractionDigits = rounded ? 0 : 3
         formatter.groupingSeparator = " "
-        let number = formatter.string(from: NSNumber(value: thousands)) ?? kr(amount)
+        let number = (formatter.string(from: NSNumber(value: thousands)) ?? kr(amount))
+            .replacingOccurrences(of: "-", with: "−")
         if swedish {
             return "\(prefix)\(number) \(suffix.replacingOccurrences(of: "kr", with: "tkr"))"
         }

@@ -1,6 +1,30 @@
 import XCTest
 
 final class RiksdalerSettingsDetailTests: XCTestCase {
+    func testHomeDisplayTogglesPersist() {
+        let app = launchSettings()
+        let round = app.switches["settings.roundHomeAmounts"]
+        XCTAssertTrue(round.waitForExistence(timeout: 15))
+        XCTAssertTrue(round.isHittable)
+        let initiallyOn = round.value as? String == "1"
+        round.tap()
+        XCTAssertTrue(app.switches["settings.roundHomeAmounts"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(app.switches["settings.roundHomeAmounts"].value as? String == "1", initiallyOn)
+
+        let abbreviate = app.switches["settings.abbreviateHomeAmounts"]
+        XCTAssertTrue(abbreviate.waitForExistence(timeout: 5))
+        XCTAssertTrue(abbreviate.isHittable)
+        XCTAssertEqual(abbreviate.value as? String, "0")
+        abbreviate.tap()
+        XCTAssertEqual(app.switches["settings.abbreviateHomeAmounts"].value as? String, "1")
+
+        app.terminate()
+        let restored = launchSettings()
+        XCTAssertEqual(restored.switches["settings.roundHomeAmounts"].value as? String == "1", !initiallyOn)
+        XCTAssertEqual(restored.switches["settings.abbreviateHomeAmounts"].value as? String, "1")
+        restored.terminate()
+    }
+
     func testHouseholdDetailOpens() {
         let app = launchSettings()
         tapSettingsRow("settings.householdRow", in: app)

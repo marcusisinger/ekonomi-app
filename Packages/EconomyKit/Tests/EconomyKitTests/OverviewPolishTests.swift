@@ -25,7 +25,7 @@ final class OverviewPolishTests: XCTestCase {
             "≈ 66 000 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(-43_509, rounded: true, abbreviated: false, swedish: true),
-            "≈ -44 000 kr")
+            "≈ −44 000 kr")
     }
 
     func testOverviewAmountAbbreviatesThousandsInBothLanguages() {
