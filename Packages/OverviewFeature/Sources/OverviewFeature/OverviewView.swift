@@ -55,23 +55,23 @@ public struct OverviewView: View {
                     Section {
                         if let income = values.budgetIncome {
                             householdRow(swedish ? "Inkomster" : "Income",
-                                         value: "\(EconomyLocale.kr(income)) kr", color: .green)
+                                         value: "\(EconomyLocale.approximateKr(income)) kr", color: .green)
                         }
                         if let expenses = values.budgetExpenses {
                             householdRow(swedish ? "Utgifter" : "Expenses",
-                                         value: "\(EconomyLocale.kr(-expenses)) kr", color: .red)
+                                         value: "\(EconomyLocale.approximateKr(-expenses)) kr", color: .red)
                         }
                         if let loans = values.loanPaymentMonthly, loans > 0 {
                             householdRow(swedish ? "Lånebetalningar" : "Loan payments",
-                                         value: "\(EconomyLocale.kr(Int(loans.rounded()))) kr", color: .primary)
+                                         value: "\(EconomyLocale.approximateKr(loans)) kr", color: .primary)
                         }
                         if let benefit = values.parentalLeaveMonthly {
                             householdRow(swedish ? "Föräldrapenning" : "Parental leave",
-                                         value: "\(EconomyLocale.kr(benefit)) kr", color: .green)
+                                         value: "\(EconomyLocale.approximateKr(benefit)) kr", color: .green)
                         }
                         if let debt = values.remainingDebt {
                             householdRow(swedish ? "Kvarvarande skuld" : "Remaining debt",
-                                         value: "\(EconomyLocale.kr(debt)) kr", color: .primary)
+                                         value: "\(EconomyLocale.approximateKr(debt)) kr", color: .primary)
                         }
                     } header: {
                         Text(swedish ? "Hushållet" : "Household")

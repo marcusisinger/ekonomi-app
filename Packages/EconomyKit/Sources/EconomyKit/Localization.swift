@@ -27,6 +27,22 @@ public enum EconomyLocale {
     public static func kr(_ value: Double) -> String {
         krFormatter.string(from: NSNumber(value: value)) ?? "0"
     }
+
+    /// Round an overview amount to the nearest 1 000 kr without changing
+    /// the underlying budget or loan calculation.
+    public static func roundedToThousand(_ value: Int) -> Int {
+        Int((Double(value) / 1_000).rounded() * 1_000)
+    }
+
+    /// Home overview amounts are approximate; the approximation marker keeps
+    /// them distinct from exact figures in Budget and Loans.
+    public static func approximateKr(_ value: Int) -> String {
+        "≈ \(kr(roundedToThousand(value)))"
+    }
+
+    public static func approximateKr(_ value: Double) -> String {
+        approximateKr(Int(value.rounded()))
+    }
 }
 
 
