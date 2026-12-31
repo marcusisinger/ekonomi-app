@@ -27,7 +27,7 @@ struct SettingsView: View {
     private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
         return name.isEmpty
-            ? (EconomyLocale.isSwedish ? "Hushåll" : "Household") : name
+            ? (EconomyLocale.isSwedish ? "Välj hushåll" : "Choose household") : name
     }
 
     private var currentAppIconStyle: AppIconStyle {
