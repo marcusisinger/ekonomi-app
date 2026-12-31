@@ -96,10 +96,12 @@ struct TaxSettingsView: View {
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
                 Button(EconomyLocale.isSwedish ? "Rensa skattcache" : "Clear tax cache") {
+                    NSLog("Clear tax cache tapped; sharing=\(ReferenceDataSharing.current.rawValue)")
                     if ReferenceDataSharing.allowsReferenceDataRequests {
                         Skatt.clearCache()
                         settings.taxCacheRevision += 1
                     } else {
+                        NSLog("Clear tax cache showing consent alert")
                         showCacheClearNotice = true
                     }
                 }
