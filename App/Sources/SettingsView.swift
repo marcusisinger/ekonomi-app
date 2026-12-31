@@ -50,40 +50,30 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink(destination: HouseholdSettingsView()) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "house.fill")
-                            .font(.title2)
-                            .foregroundStyle(.blue)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(EconomyLocale.isSwedish ? "Hushåll" : "Household")
-                            Text(householdSubtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                    HStack {
+                        Text(EconomyLocale.isSwedish ? "Hushåll" : "Household")
                         Spacer()
+                        Text(householdSubtitle)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                    .padding(.vertical, 6)
                 }
                 .accessibilityIdentifier("settings.householdRow")
             }
 
             Section {
                 NavigationLink(destination: TaxSettingsView()) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "percent")
-                            .font(.title2)
-                            .foregroundStyle(.blue)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax")
-                            Text(settings.kommun.isEmpty
-                                 ? (EconomyLocale.isSwedish ? "Välj kommun" : "Choose municipality")
-                                 : settings.kommun)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                    HStack {
+                        Text(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax")
                         Spacer()
+                        Text(settings.kommun.isEmpty
+                             ? (EconomyLocale.isSwedish ? "Välj kommun" : "Choose municipality")
+                             : settings.kommun)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                    .padding(.vertical, 6)
                 }
                 .accessibilityIdentifier("settings.taxRow")
             }
@@ -133,25 +123,19 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink(destination: AppIconPickerView()) {
-                    HStack(spacing: 12) {
-                        Image(currentAppIconStyle.previewName)
-                            .resizable()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 11))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
-                            Text(currentAppIconStyle.displayName)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                    HStack(spacing: 6) {
+                        Text(EconomyLocale.isSwedish ? "App-ikon" : "App icon")
                         Spacer()
                         if !store.isPro {
                             Image(systemName: "lock.fill")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        Text(currentAppIconStyle.displayName)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                    .padding(.vertical, 6)
                 }
                 .accessibilityIdentifier("settings.appIconRow")
             }
