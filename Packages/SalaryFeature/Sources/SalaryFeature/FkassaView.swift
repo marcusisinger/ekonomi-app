@@ -554,9 +554,16 @@ public struct FkassaView: View {
         } catch {
             guard !Task.isCancelled, calculationGeneration == generation,
                   currentFingerprint == fingerprintAtStart else { return }
-            errorMessage = EconomyLocale.isSwedish
-                ? "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
-                : "Could not reach the public APIs. Check your connection and try again."
+            if let apiError = error as? PublicAPIError,
+               apiError == .invalidResponse("Reference-data sharing has not been allowed") {
+                errorMessage = EconomyLocale.isSwedish
+                    ? "Aktivera delning av kommun och år i Inställningar för att hämta nya data. Sparad data används om den finns."
+                    : "Enable sharing municipality and year in Settings to fetch new data. Saved data is used if available."
+            } else {
+                errorMessage = EconomyLocale.isSwedish
+                    ? "Kunde inte nå de offentliga API:erna. Kontrollera din uppkoppling och försök igen."
+                    : "Could not reach the public APIs. Check your connection and try again."
+            }
             showError = true
             isCalculating = false
         }

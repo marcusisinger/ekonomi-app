@@ -13,6 +13,7 @@ struct TaxSettingsView: View {
     @State private var taxFootnote: String = ""
     @State private var taxError: String? = nil
     @State private var taxDataPossibleStale = false
+    @State private var showCacheClearNotice = false
     private let skatteverket = Skatt()
 
     private var currentYear: Int {
@@ -95,8 +96,12 @@ struct TaxSettingsView: View {
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
                 Button(EconomyLocale.isSwedish ? "Rensa skattcache" : "Clear tax cache") {
-                    Skatt.clearCache()
-                    settings.taxCacheRevision += 1
+                    if ReferenceDataSharing.allowsReferenceDataRequests {
+                        Skatt.clearCache()
+                        settings.taxCacheRevision += 1
+                    } else {
+                        showCacheClearNotice = true
+                    }
                 }
                 .accessibilityIdentifier("settings.clearTaxCache")
                 Text(EconomyLocale.isSwedish
@@ -105,6 +110,16 @@ struct TaxSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+        .alert(
+            EconomyLocale.isSwedish ? "Aktivera delning för att hämta skattdata" : "Enable sharing to fetch tax data",
+            isPresented: $showCacheClearNotice
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(EconomyLocale.isSwedish
+                 ? "Lön och föräldrapenning kan bara använda sparad data när delning är avstängd. Aktivera delning av kommun och år för att rensa cachen och hämta nya tabeller."
+                 : "Salary and parental benefit can only use saved data while sharing is off. Enable sharing municipality and year to clear the cache and fetch new tables.")
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax")
         .navigationBarTitleDisplayMode(.inline)

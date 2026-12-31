@@ -42,6 +42,16 @@ struct NewContentView: View {
         // long footnote texts stayed on one line and got clipped, and
         // the bottom overflowed under the tab bar.
         ScrollView {
+            if !settings.kommun.isEmpty,
+               skattekolumner == nil,
+               !ReferenceDataSharing.allowsReferenceDataRequests {
+                Text(EconomyLocale.isSwedish
+                     ? "Aktivera delning av kommun och år för att hämta skattdata. Lön kan bara använda sparad data när delning är avstängd."
+                     : "Enable sharing municipality and year to fetch tax data. Salary can only use saved data while sharing is off.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 16)
+            }
             if kolumnerPossibleStale {
                 Text(EconomyLocale.isSwedish
                      ? "Skattdata kan vara föråldrade. Rensa skattcachen i Inställningar."
