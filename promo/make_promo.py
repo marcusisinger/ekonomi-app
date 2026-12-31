@@ -56,9 +56,9 @@ SCREENS = {
           [("att du ska ", False), ("veta", True)]],
          "Ränta, amortering och när skulden är borta."),
         ("fkassa.png", "5-trial",
-         [[("Testa ", False), ("Pro gratis", True)],
-          [("i 7 dagar", False)]],
-         "Planeringskalendern och månadsöversikten ingår."),
+         [[("Planera din ", False), ("föräldrapenning", True)],
+          [("i en kalender", False)]],
+         "Planeringskalender och månadsöversikt på ett ställe."),
     ],
     "en": [
         ("tab0.png", "1-home",
@@ -76,9 +76,9 @@ SCREENS = {
           [("you to ", False), ("know", True)]],
          "Interest, amortization and when the debt is gone."),
         ("fkassa.png", "5-trial",
-         [[("Try ", False), ("Pro free", True)],
-          [("for 7 days", False)]],
-         "Planning calendar and monthly breakdown included."),
+         [[("Plan your ", False), ("parental leave", True)],
+          [("in one place", False)]],
+         "Planning calendar and monthly breakdown in one place."),
     ],
 }
 
