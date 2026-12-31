@@ -57,6 +57,21 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(testButton.waitForExistence(timeout: 15))
     }
 
+    func testPrivacyAndSupportLinksArePresent() {
+        let app = launchSettings()
+        for identifier in ["settings.privacyPolicy", "settings.support"] {
+            var row = app.buttons[identifier]
+            for _ in 0..<20 where !row.isHittable {
+                app.swipeUp()
+                row = app.buttons[identifier]
+                _ = row.waitForExistence(timeout: 0.2)
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: 15), "Missing link: \(identifier)")
+            XCTAssertTrue(row.isHittable, "Link is not hittable: \(identifier)")
+        }
+        app.terminate()
+    }
+
     private func launchSettings(reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

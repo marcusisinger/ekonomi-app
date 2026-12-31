@@ -1,37 +1,23 @@
 import Foundation
 
-/// Pro entitlement logic that needs no StoreKit/Combine, so it can be
-/// unit-tested on Linux. `StoreManager` wraps this with purchase handling.
+/// Date calculations for the free 7-day Pro trial.
 ///
-/// One-time purchase + a 7-day in-app trial from first launch. StoreKit has
-/// no free trials for one-time purchases, so the trial is tracked locally
-/// (UserDefaults); it can be reset by reinstalling — acceptable here.
+/// The trial starts only after the user purchases the free, non-consumable
+/// "7-day Trial" IAP. StoreKit's verified transaction purchase date is the
+/// receipt-based source of truth; UserDefaults is only a local cache so the
+/// paywall can show the remaining time immediately after a purchase.
 public enum ProTrial {
     public static let duration: TimeInterval = 7 * 24 * 60 * 60
 
-    private static let trialStartKey = "proTrialStart"
-
-    /// Starts the trial on first launch; a no-op afterwards.
-    public static func startIfNeeded(in defaults: UserDefaults) {
-        if defaults.object(forKey: trialStartKey) == nil {
-            defaults.set(Date(), forKey: trialStartKey)
-        }
-    }
-
-    public static func isActive(in defaults: UserDefaults, now: Date = Date()) -> Bool {
-        guard let start = defaults.object(forKey: trialStartKey) as? Date else { return false }
-        return now.timeIntervalSince(start) < duration
+    public static func isActive(startDate: Date?, now: Date = Date()) -> Bool {
+        guard let startDate else { return false }
+        return now.timeIntervalSince(startDate) < duration
     }
 
     /// Days left in the trial, 0 when expired or never started.
-    public static func daysRemaining(in defaults: UserDefaults, now: Date = Date()) -> Int {
-        guard let start = defaults.object(forKey: trialStartKey) as? Date else { return 0 }
-        let remaining = duration - now.timeIntervalSince(start)
+    public static func daysRemaining(startDate: Date?, now: Date = Date()) -> Int {
+        guard let startDate else { return 0 }
+        let remaining = duration - now.timeIntervalSince(startDate)
         return remaining > 0 ? Int(ceil(remaining / (24 * 60 * 60))) : 0
-    }
-
-    /// Test-only: forget the trial start.
-    static func reset(in defaults: UserDefaults) {
-        defaults.removeObject(forKey: trialStartKey)
     }
 }

@@ -102,8 +102,9 @@ struct RootTabView: View {
             // Members so the member picker in the Inkomst nav bar shows up
             // in screenshots/UI tests.
             if HouseholdStore.shared.household.members.isEmpty {
-                _ = HouseholdStore.shared.addMember(named: "Marcus")
-                _ = HouseholdStore.shared.addMember(named: "Eleni")
+                // Fictional names keep App Store screenshots free of real people's data.
+                _ = HouseholdStore.shared.addMember(named: "Alex")
+                _ = HouseholdStore.shared.addMember(named: "Sam")
             }
         }
 #endif

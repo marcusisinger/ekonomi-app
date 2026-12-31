@@ -8,7 +8,7 @@ final class RiksdalerHomePolishTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed"]
+        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro"]
         app.launch()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15))
     }

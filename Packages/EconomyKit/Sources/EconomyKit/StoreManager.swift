@@ -5,25 +5,29 @@ import Combine
 import StoreKit
 #endif
 
-/// Pro entitlement: one-time non-consumable purchase plus the in-app trial
-/// in `ProTrial`. Observed by the paywall and the gated views.
+/// Pro entitlement: one paid non-consumable purchase plus a free 7-day trial
+/// IAP. Observed by the paywall and the gated views.
 public final class StoreManager: ObservableObject {
     public static let shared = StoreManager()
 
     public static let productID = "com.isinger.Riksdaler.pro"
+    public static let trialProductID = "com.isinger.Riksdaler.pro.trial"
+    private static let trialStartKey = "proTrialIAPStart"
 
     private let defaults: UserDefaults
 
     @Published public private(set) var hasPurchased = false
     @Published public private(set) var isLoadingProducts = false
     @Published public private(set) var purchaseError: String?
+    @Published public private(set) var trialStartDate: Date?
     #if canImport(StoreKit)
     @Published public private(set) var product: Product?
+    @Published public private(set) var trialProduct: Product?
     #endif
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        ProTrial.startIfNeeded(in: defaults)
+        trialStartDate = defaults.object(forKey: Self.trialStartKey) as? Date
         #if canImport(StoreKit)
         Task { [weak self] in await self?.refreshEntitlements() }
         Task.detached { [weak self] in
@@ -37,8 +41,8 @@ public final class StoreManager: ObservableObject {
         #endif
     }
 
-    public var isTrialActive: Bool { ProTrial.isActive(in: defaults) }
-    public var trialDaysRemaining: Int { ProTrial.daysRemaining(in: defaults) }
+    public var isTrialActive: Bool { ProTrial.isActive(startDate: trialStartDate) }
+    public var trialDaysRemaining: Int { ProTrial.daysRemaining(startDate: trialStartDate) }
 
     public var isPro: Bool {
         #if DEBUG
@@ -56,15 +60,15 @@ public final class StoreManager: ObservableObject {
         defer { isLoadingProducts = false }
         purchaseError = nil
         do {
-            product = try await Product.products(for: [Self.productID]).first
-            if product == nil {
-                // Empty result (not an error) means the product is not
-                // available: usually the StoreKit config is not attached
-                // to the scheme, or the product is not live in App Store
-                // Connect. Say so instead of leaving a silently dead button.
+            let products = try await Product.products(for: [Self.productID, Self.trialProductID])
+            product = products.first { $0.id == Self.productID }
+            trialProduct = products.first { $0.id == Self.trialProductID }
+            if product == nil || trialProduct == nil {
+                // Empty results mean a product is not available in ASC or the
+                // StoreKit configuration is not attached to the scheme.
                 purchaseError = EconomyLocale.isSwedish
-                    ? "Kunde inte hämta produkten. Kontrollera att StoreKit-konfigurationen är vald i schemat."
-                    : "Could not fetch the product. Check that the StoreKit configuration is selected in the scheme."
+                    ? "Kunde inte hämta Pro-produkterna. Kontrollera att båda IAP:erna finns i App Store Connect och att StoreKit-konfigurationen är vald i schemat."
+                    : "Could not fetch the Pro products. Check that both IAPs exist in App Store Connect and that the StoreKit configuration is selected in the scheme."
             }
         } catch {
             purchaseError = error.localizedDescription
@@ -73,19 +77,40 @@ public final class StoreManager: ObservableObject {
 
     @MainActor
     public func purchase() async {
-        purchaseError = nil
         guard let product else {
             purchaseError = "Product not loaded"
             return
         }
+        await purchase(product)
+    }
+
+    @MainActor
+    public func purchaseTrial() async {
+        guard let trialProduct else {
+            purchaseError = EconomyLocale.isSwedish
+                ? "Provperioden kunde inte hämtas."
+                : "The trial could not be loaded."
+            return
+        }
+        await purchase(trialProduct)
+    }
+
+    @MainActor
+    private func purchase(_ product: Product) async {
+        purchaseError = nil
         do {
             let result = try await product.purchase()
             switch result {
             case .success(let verification):
                 switch verification {
                 case .verified(let transaction):
-                    hasPurchased = true
+                    if transaction.productID == Self.trialProductID {
+                        recordTrialStart(transaction.purchaseDate)
+                    } else if transaction.productID == Self.productID {
+                        hasPurchased = true
+                    }
                     await transaction.finish()
+                    await refreshEntitlements()
                 case .unverified:
                     purchaseError = "Purchase could not be verified"
                 }
@@ -113,14 +138,35 @@ public final class StoreManager: ObservableObject {
     @MainActor
     public func refreshEntitlements() async {
         var owned = false
+        var trialDate: Date?
+        var sawTrialTransaction = false
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result,
-               transaction.productID == Self.productID,
-               transaction.revocationDate == nil {
-                owned = true
+            guard case .verified(let transaction) = result else { continue }
+            if transaction.productID == Self.productID {
+                if transaction.revocationDate == nil { owned = true }
+            } else if transaction.productID == Self.trialProductID {
+                sawTrialTransaction = true
+                guard transaction.revocationDate == nil else { continue }
+                if let trialDate, trialDate <= transaction.purchaseDate { continue }
+                trialDate = transaction.purchaseDate
             }
         }
         hasPurchased = owned
+        if let trialDate {
+            recordTrialStart(trialDate)
+        } else if sawTrialTransaction {
+            // A revoked trial must not remain active from the local cache.
+            trialStartDate = nil
+            defaults.removeObject(forKey: Self.trialStartKey)
+        }
+    }
+
+    private func recordTrialStart(_ date: Date) {
+        // Keep the earliest purchase date so restoring an old transaction can
+        // never extend the trial. The receipt date survives app reinstalls.
+        if let trialStartDate, trialStartDate < date { return }
+        trialStartDate = date
+        defaults.set(date, forKey: Self.trialStartKey)
     }
     #endif
 }

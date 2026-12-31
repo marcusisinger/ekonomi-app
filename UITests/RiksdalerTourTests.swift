@@ -17,7 +17,7 @@ final class RiksdalerTourTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed"]
+        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro"]
         app.launch()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15),
                       "tab bar should appear after launch")

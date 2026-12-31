@@ -33,6 +33,28 @@ public struct PaywallView: View {
                     .listRowBackground(Color.clear)
                 }
 
+                if !store.isTrialActive && !store.hasPurchased {
+                    Section {
+                        Button {
+                            Task { await store.purchaseTrial() }
+                        } label: {
+                            Text(EconomyLocale.isSwedish
+                                 ? "Starta 7-dagars provperiod"
+                                 : "Start 7-day trial")
+                            .bold()
+                        }
+                        .disabled(store.trialProduct == nil || store.isLoadingProducts)
+                        .accessibilityIdentifier("paywall.startTrial")
+                        Text(EconomyLocale.isSwedish
+                             ? "Prova alla Pro-funktioner gratis i 7 dagar. Därefter låses funktionerna igen. För fortsatt åtkomst krävs ett engångsköp för \(store.product?.displayPrice ?? "99 kr")."
+                             : "Try all Pro features free for 7 days. After the trial, they lock again. A one-time purchase of \(store.product?.displayPrice ?? "99 SEK") is required to keep using them.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    } header: {
+                        Text(EconomyLocale.isSwedish ? "Provperiod" : "Free trial")
+                    }
+                }
+
                 Section(EconomyLocale.isSwedish ? "Med Pro" : "With Pro") {
                     feature("house.fill", EconomyLocale.isSwedish ? "Obegränsat med hushåll och medlemmar" : "Unlimited households and members")
                     feature("link", EconomyLocale.isSwedish ? "Länkade rader i budgeten (lån, föräldralön)" : "Linked budget rows (loans, parental leave)")
@@ -67,8 +89,8 @@ public struct PaywallView: View {
                     }
                 } footer: {
                     Text(EconomyLocale.isSwedish
-                         ? "En engångsköp. Inga prenumerationer. Köpet återställs automatiskt på dina enheter."
-                         : "A one-time purchase. No subscriptions. Your purchase restores automatically on your devices.")
+                         ? "Provperioden varar 7 dagar och är gratis. Därefter krävs ett engångsköp för att fortsätta använda Pro. Inga prenumerationer. Köpet återställs automatiskt på dina enheter."
+                         : "The trial lasts 7 days and is free. Afterwards, a one-time purchase is required to keep using Pro. No subscriptions. Your purchase restores automatically on your devices.")
                 }
             }
             .navigationTitle(EconomyLocale.isSwedish ? "Pro" : "Pro")

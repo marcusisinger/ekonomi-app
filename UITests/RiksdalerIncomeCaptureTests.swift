@@ -21,7 +21,7 @@ final class RiksdalerIncomeCaptureTests: XCTestCase {
 
     func testCaptureIncomeWhenReady() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkTab", "1"]
+        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro", "-EkTab", "1"]
         app.launch()
 
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 30),

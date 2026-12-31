@@ -14,6 +14,8 @@ struct SettingsView: View {
     @ObservedObject private var store = StoreManager.shared
     @ObservedObject private var iconSwitcher = AppIconSwitcher.shared
     @State private var showPaywall = false
+    @State private var showPrivacy = false
+    @State private var showSupport = false
 
     private var householdSubtitle: String {
         let name = householdStore.household.name.trimmingCharacters(in: .whitespaces)
@@ -137,12 +139,30 @@ struct SettingsView: View {
             } header: {
                 Text(EconomyLocale.isSwedish ? "Om appen" : "About")
             }
+            Section {
+                Button(EconomyLocale.isSwedish ? "Integritetspolicy" : "Privacy policy") {
+                    showPrivacy = true
+                }
+                .accessibilityIdentifier("settings.privacyPolicy")
+                Button(EconomyLocale.isSwedish ? "Support" : "Support") {
+                    showSupport = true
+                }
+                .accessibilityIdentifier("settings.support")
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Support och integritet" : "Support & privacy")
+            }
         }
         .navigationTitle(EconomyLocale.isSwedish ? "Inställningar" : "Settings")
         .navSubtitle(householdSubtitle)
         // Sheet on the root view, not on a Section: a Section-hosted sheet
         // dismisses itself when @ObservedObject updates re-render the List.
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .fullScreenCover(isPresented: $showPrivacy) {
+            SafariView(url: URL(string: "https://marcusisinger.github.io/ekonomi-app/")!)
+        }
+        .fullScreenCover(isPresented: $showSupport) {
+            SafariView(url: URL(string: "https://marcusisinger.github.io/ekonomi-app/support/")!)
+        }
     }
 
 }

@@ -33,6 +33,26 @@
       "productID" : "com.isinger.Riksdaler.pro",
       "referenceName" : "Riksdaler Pro",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "Free",
+      "familyShareable" : false,
+      "internalID" : "7DA7TR01",
+      "localizations" : [
+        {
+          "description" : "Prova alla Pro-funktioner gratis i 7 dagar. Därefter krävs ett engångsköp för att fortsätta använda Pro.",
+          "displayName" : "7-dagars provperiod",
+          "locale" : "sv"
+        },
+        {
+          "description" : "Try all Pro features free for 7 days. After the trial, a one-time purchase is required to keep using Pro.",
+          "displayName" : "7-day Trial",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.isinger.Riksdaler.pro.trial",
+      "referenceName" : "7-day Trial",
+      "type" : "NonConsumable"
     }
   ],
   "settings" : {

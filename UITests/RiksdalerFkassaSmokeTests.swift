@@ -9,7 +9,7 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed"]
+        app.launchArguments = ["-EkReset", "-EkSkipOnboarding", "-EkSeed", "-EkPro"]
         app.launch()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15))
     }
@@ -53,7 +53,7 @@ final class RiksdalerFkassaSmokeTests: XCTestCase {
     func testFkassaLargeTitleAndDayTapCycles() throws {
         try openParentalLeave()
 
-        // Trial auto-starts on first launch, so the Pro calendar shows.
+        // -EkPro unlocks the Pro calendar for this demo/smoke-test launch.
         // Both Income segments use the same large navigation title below
         // the toolbar; the tab bar also has an Income label.
         let title = app.staticTexts["Inkomst"].exists
