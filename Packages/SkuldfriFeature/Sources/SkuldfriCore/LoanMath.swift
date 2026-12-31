@@ -651,7 +651,6 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             let year = start + index
             let months = index == 0 ? 13 - normalizedStartMonth : 12
             let rate = rates[index]
-            let leftoverBeforeYear = leftover
             var dueThisYear = 0.0
             var interestThisYear = 0.0
             var principalThisYear = 0.0
