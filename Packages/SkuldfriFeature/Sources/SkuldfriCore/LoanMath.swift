@@ -200,6 +200,11 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     }
     public var interest: Double = 2.0          // percent per year
     public var years: Int = 25
+    /// Additional principal paid every month, on top of the scheduled payment.
+    /// Zero preserves the original loan schedule.
+    public var extraAmortization: Double = 0
+    /// Absolute calendar year in which extra amortization starts.
+    public var extraAmortizationStartYear: Int?
     public var deductible: Bool = false        // räntavdrag (interest tax deduction)
     public var showSchema: Bool = false
     public var includeDownPayment: Bool = false
@@ -222,6 +227,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
                 size: Int? = 600_000,
                 interest: Double = 2.0,
                 years: Int = 25,
+                extraAmortization: Double = 0,
+                extraAmortizationStartYear: Int? = nil,
                 deductible: Bool = false,
                 showSchema: Bool = false,
                 includeDownPayment: Bool = false,
@@ -239,6 +246,9 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         self.size = size
         self.interest = interest
         self.years = years
+        self.extraAmortization = max(0, extraAmortization)
+        self.extraAmortizationStartYear = extraAmortizationStartYear
+            ?? (self.extraAmortization > 0 ? loanReferenceYear : nil)
         self.deductible = deductible
         self.showSchema = showSchema
         self.includeDownPayment = includeDownPayment
@@ -253,8 +263,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     // Custom Codable: synthesized decoding rejects old saves that predate
     // `interestByYear` (missing key), so every field decodes with a fallback.
     private enum CodingKeys: String, CodingKey {
-        case id, symbol, color, title, annuitet, size, interest, years, deductible,
-             showSchema, includeDownPayment, downPayment, includeRest, restPercent,
+        case id, symbol, color, title, annuitet, size, interest, years, extraAmortization,
+             extraAmortizationStartYear, deductible, showSchema, includeDownPayment, downPayment, includeRest, restPercent,
              startYear, startMonth, interestByYear
     }
 
@@ -269,6 +279,9 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
             size: c.contains(.size) ? try c.decodeIfPresent(Int.self, forKey: .size) : 600_000,
             interest: try c.decodeIfPresent(Double.self, forKey: .interest) ?? 2.0,
             years: try c.decodeIfPresent(Int.self, forKey: .years) ?? 25,
+            extraAmortization: max(0, c.decodeIfPresent(Double.self, forKey: .extraAmortization) ?? 0),
+            extraAmortizationStartYear: c.decodeIfPresent(Int.self, forKey: .extraAmortizationStartYear)
+                ?? (((c.decodeIfPresent(Double.self, forKey: .extraAmortization) ?? 0) > 0) ? loanReferenceYear : nil),
             deductible: try c.decodeIfPresent(Bool.self, forKey: .deductible) ?? false,
             showSchema: try c.decodeIfPresent(Bool.self, forKey: .showSchema) ?? false,
             includeDownPayment: try c.decodeIfPresent(Bool.self, forKey: .includeDownPayment) ?? false,
@@ -291,6 +304,8 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         try c.encodeIfPresent(size, forKey: .size)
         try c.encode(interest, forKey: .interest)
         try c.encode(years, forKey: .years)
+        try c.encode(extraAmortization, forKey: .extraAmortization)
+        try c.encodeIfPresent(extraAmortizationStartYear, forKey: .extraAmortizationStartYear)
         try c.encode(deductible, forKey: .deductible)
         try c.encode(showSchema, forKey: .showSchema)
         try c.encode(includeDownPayment, forKey: .includeDownPayment)
@@ -474,7 +489,15 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
 
     public var totalInterestCost: Double {
         paybackSchedule.reduce(0) { result, bill in
-            let fraction = bill.year == start ? scheduleFractions[0] : 1.0
+            let monthlyTotal = bill.monthlyInterest + bill.monthlyMortgage
+            let fraction: Double
+            if extraAmortization > 0, monthlyTotal > 0 {
+                // Extra-payment bills contain averages over the months actually
+                // paid, so due / annual payment also prorates a short final year.
+                fraction = min(1.0, max(0.0, bill.due / (monthlyTotal * 12.0)))
+            } else {
+                fraction = bill.year == start ? scheduleFractions[0] : 1.0
+            }
             return result + bill.monthlyInterest * 12.0 * fraction
         }
     }
@@ -550,6 +573,13 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
     /// the first year's due and debt change are prorated.
     public var paybackSchedule: [Bill] {
         guard years > 0, owed > 0 else { return [] }
+        if extraAmortization > 0 {
+            return paybackScheduleWithExtraAmortization
+        }
+        return paybackScheduleWithoutExtraAmortization
+    }
+
+    private var paybackScheduleWithoutExtraAmortization: [Bill] {
         let fractions = scheduleFractions
         let rates = scheduleRates
         let yearly = annuitet ? annuityYearlyPayment : 0.0
@@ -590,6 +620,77 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         return bills
     }
 
+    /// Simulates the extra monthly principal payment from the current schedule
+    /// year onward. Earlier bills remain unchanged, so applying a tip now does
+    /// not rewrite the loan's history. The final year can be partial when the
+    /// extra payment pays the loan off early.
+    private var paybackScheduleWithExtraAmortization: [Bill] {
+        let baseline = paybackScheduleWithoutExtraAmortization
+        let extraStartOffset = (extraAmortizationStartYear ?? loanReferenceYear) - loanReferenceYear
+        let firstExtraYear = max(start, extraStartOffset)
+        guard firstExtraYear <= start + years - 1 else { return baseline }
+        var bills = baseline.filter { $0.year < firstExtraYear }
+        let leftoverAtExtraStart: Double
+        if firstExtraYear == start {
+            leftoverAtExtraStart = Double(owed)
+        } else if let previous = baseline.first(where: { $0.year == firstExtraYear - 1 }) {
+            leftoverAtExtraStart = previous.owed
+        } else {
+            return baseline
+        }
+
+        let rates = scheduleRates
+        let yearly = annuitet ? annuityYearlyPayment : 0.0
+        let principalMonthly = flatPrincipalMonthly
+        let target = Double(restOwed)
+        var leftover = leftoverAtExtraStart
+
+        for index in (firstExtraYear - start)..<years {
+            let year = start + index
+            let months = index == 0 ? 13 - normalizedStartMonth : 12
+            let rate = rates[index]
+            let leftoverBeforeYear = leftover
+            let interestMonthly = rate * leftoverBeforeYear / 12.0
+            var dueThisYear = 0.0
+            var interestThisYear = 0.0
+            var principalThisYear = 0.0
+            var monthsPaid = 0
+
+            for _ in 0..<months {
+                guard leftover > target + 0.0001 else { break }
+                let interest = interestMonthly
+                let principal: Double
+                if annuitet {
+                    principal = yearly / 12.0 + extraAmortization - interest
+                } else {
+                    principal = principalMonthly + extraAmortization
+                }
+                guard principal > 0 else { return baseline }
+
+                let actualPrincipal = min(principal, leftover - target)
+                leftover -= actualPrincipal
+                if leftover < target { leftover = target }
+                dueThisYear += interest + actualPrincipal
+                interestThisYear += interest
+                principalThisYear += actualPrincipal
+                monthsPaid += 1
+                if leftover <= target + 0.0001 { break }
+            }
+
+            guard monthsPaid > 0 else { break }
+            if index == years - 1 { leftover = target }
+            bills.append(Bill(
+                owed: leftover,
+                due: dueThisYear,
+                year: year,
+                monthlyInterest: interestThisYear / Double(monthsPaid),
+                monthlyMortgage: principalThisYear / Double(monthsPaid),
+                interestRate: rate * 100.0))
+            if leftover <= target + 0.0001 { break }
+        }
+        return bills
+    }
+
     /// Debt left after the selected calendar year's payments.
     public func owedAtYear(_ year: Int) -> Int {
         Int(round(paybackSchedule.first(where: { $0.year == year })?.owed ?? 0.0))
@@ -597,6 +698,10 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
 
     public func monthlyAtYear(year: Int) -> Double {
         if year == start { return firstMonthly }
-        return (paybackSchedule.first(where: { $0.year == year })?.due ?? 0.0) / 12.0
+        guard let bill = paybackSchedule.first(where: { $0.year == year }) else { return 0 }
+        // Extra-payment schedules can contain a partial final year. Their
+        // monthly fields are averages over the months actually paid.
+        if extraAmortization > 0 { return bill.monthlyInterest + bill.monthlyMortgage }
+        return bill.due / 12.0
     }
 }

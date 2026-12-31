@@ -55,6 +55,8 @@ public struct SurplusSuggestion: Equatable, Sendable {
     public let amount: Int
     /// The monthly loan payment that makes extra amortization relevant.
     public let loanPaymentMonthly: Double
+    /// Suggested extra payment even when detailed loan profiles are unavailable.
+    public let extraMonthly: Int?
     /// Calculated benefit of the suggested extra payment, when loan schedules
     /// are available. The banner falls back to the generic tip otherwise.
     public let impact: AmortizationImpact?
@@ -62,11 +64,13 @@ public struct SurplusSuggestion: Equatable, Sendable {
     public init(
         amount: Int,
         loanPaymentMonthly: Double,
-        impact: AmortizationImpact? = nil
+        impact: AmortizationImpact? = nil,
+        extraMonthly: Int? = nil
     ) {
         self.amount = amount
         self.loanPaymentMonthly = loanPaymentMonthly
         self.impact = impact
+        self.extraMonthly = extraMonthly ?? impact?.extraMonthly
     }
 }
 

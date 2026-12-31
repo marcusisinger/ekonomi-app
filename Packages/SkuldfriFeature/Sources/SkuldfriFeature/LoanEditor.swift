@@ -95,6 +95,24 @@ struct LoanEditor: View {
     @State private var simDelta: Double = 0
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
+    @ObservedObject private var economy = EconomyStoreModel()
+
+    private var preparedExtraMonthly: Int? {
+        guard let suggestion = economy.values.pendingAmortizationSuggestion else { return nil }
+        return suggestion.extraMonthly ?? suggestion.impact?.extraMonthly
+    }
+
+    private var extraAmortizationBinding: Binding<Double> {
+        Binding(
+            get: { loan.extraAmortization },
+            set: {
+                loan.extraAmortization = max(0, $0)
+                if loan.extraAmortization > 0, loan.extraAmortizationStartYear == nil {
+                    loan.extraAmortizationStartYear = loanReferenceYear
+                }
+            }
+        )
+    }
 
     private var validInterestYears: [Int] {
         guard loan.years > 0 else { return [] }
@@ -224,6 +242,20 @@ struct LoanEditor: View {
     
     var body: some View {
         List {
+            if let preparedExtraMonthly, preparedExtraMonthly > 0 {
+                Section(header: Text(EconomyLocale.isSwedish ? "Förslag från tipset" : "Tip suggestion")) {
+                    Text(EconomyLocale.isSwedish
+                         ? "Extra amortering: \(EconomyLocale.kr(preparedExtraMonthly)) kr/mån"
+                         : "Extra mortgage payment: \(EconomyLocale.kr(preparedExtraMonthly)) kr/month")
+                    Button(EconomyLocale.isSwedish ? "Använd förslaget" : "Apply suggestion") {
+                        loan.extraAmortization = Double(preparedExtraMonthly)
+                        loan.extraAmortizationStartYear = loanReferenceYear
+                        economy.dismissAmortizationTip()
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("loan-apply-tip")
+                }
+            }
             HStack {
                 Button {
                     isPickingSymbol.toggle()
@@ -450,6 +482,16 @@ struct LoanEditor: View {
                     Text(String(format: EconomyLocale.isSwedish ? "%.0f kr/mån" : "%.0f kr/month", loan.mortgage / 12)
                     ).bold().font(.title2)
                         .frame(maxWidth: .infinity, alignment: .trailing).bold().padding(.trailing, 5)
+                }.padding(5)
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Extra amortering:" : "Extra amortization:")
+                    TextField("0", value: extraAmortizationBinding, format: .number.precision(.fractionLength(0)))
+                        .multilineTextAlignment(.trailing)
+                        #if canImport(UIKit)
+                        .keyboardType(.numbersAndPunctuation)
+                        #endif
+                        .accessibilityIdentifier("loan-extra-amortization")
+                    Text(EconomyLocale.isSwedish ? "kr/mån" : "kr/month")
                 }.padding(5)
                 if !loan.mortgageFraction.isNaN {
                     HStack {

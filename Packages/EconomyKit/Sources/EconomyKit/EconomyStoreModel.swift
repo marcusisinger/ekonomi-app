@@ -62,12 +62,12 @@ public struct SurplusBanner: View {
     private var swedish: Bool { EconomyLocale.isSwedish }
 
     private var impactTitle: String {
-        guard let impact = suggestion.impact else {
+        guard let extraMonthly = suggestion.extraMonthly ?? suggestion.impact?.extraMonthly else {
             return swedish ? "Tänk på extra amortering" : "Consider extra mortgage payments"
         }
         return swedish
-            ? "Extra amortering: \(EconomyLocale.kr(impact.extraMonthly)) kr/mån"
-            : "Extra mortgage payment: \(EconomyLocale.kr(impact.extraMonthly)) kr/month"
+            ? "Extra amortering: \(EconomyLocale.kr(extraMonthly)) kr/mån"
+            : "Extra mortgage payment: \(EconomyLocale.kr(extraMonthly)) kr/month"
     }
 
     private var impactDetail: String? {
@@ -123,12 +123,14 @@ public struct SurplusBanner: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
+                    EconomyStore.shared.prepareAmortizationSuggestion(suggestion)
                     EconomyStore.shared.requestTab(targetTab)
                 } label: {
                     Text(targetTitle)
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("surplus-tip-loans")
                 if let onDismiss {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark.circle.fill")

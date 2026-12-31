@@ -36,6 +36,8 @@ public struct EconomyValues: Equatable, Sendable {
     public var tipsEnabled: Bool = true
     /// Unix timestamp of the last amortization-tip dismissal; zero means never dismissed.
     public var amortizationTipDismissedAt: Double = 0
+    /// A tip the user asked to prepare in the Loans tab. Cleared after apply/dismiss.
+    public var pendingAmortizationSuggestion: SurplusSuggestion? = nil
     /// One loan's monthly payment, from Skuldfri (per-loan, so Budget can
     /// link a single named loan instead of the aggregate).
     public struct LoanPayment: Equatable, Sendable, Identifiable {
@@ -183,6 +185,7 @@ public struct EconomyValues: Equatable, Sendable {
     ) {
         self.tipsEnabled = true
         self.amortizationTipDismissedAt = 0
+        self.pendingAmortizationSuggestion = nil
         self.loanPaymentMonthly = loanPaymentMonthly
         self.loanPayments = loanPayments
         self.loanAmortizationProfiles = loanAmortizationProfiles
@@ -299,13 +302,27 @@ public final class EconomyStore {
     }
 
     public func dismissAmortizationTip(at date: Date = Date()) {
-        update { $0.amortizationTipDismissedAt = date.timeIntervalSince1970 }
+        update {
+            $0.amortizationTipDismissedAt = date.timeIntervalSince1970
+            $0.pendingAmortizationSuggestion = nil
+        }
+    }
+
+    /// Prepare a tip without changing any loan. LoanList opens the suggested
+    /// extra-amortization value in the editor for explicit user confirmation.
+    public func prepareAmortizationSuggestion(_ suggestion: SurplusSuggestion) {
+        update { $0.pendingAmortizationSuggestion = suggestion }
+    }
+
+    public func clearAmortizationSuggestion() {
+        update { $0.pendingAmortizationSuggestion = nil }
     }
 
     public func resetTipPreferences() {
         update {
             $0.tipsEnabled = true
             $0.amortizationTipDismissedAt = 0
+            $0.pendingAmortizationSuggestion = nil
         }
     }
 

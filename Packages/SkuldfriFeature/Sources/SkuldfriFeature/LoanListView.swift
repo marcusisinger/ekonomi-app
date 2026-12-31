@@ -31,6 +31,7 @@ struct LoanList: View {
     @ObservedObject var economy: EconomyStoreModel
     @State private var selection: Loan?
     @State var newSelection: Selection?
+    @State private var preparedTipSuggestion: SurplusSuggestion?
     @State private var isAddingNewLoan = false
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
@@ -193,6 +194,24 @@ struct LoanList: View {
                 }
             }
         }.navigationSplitViewStyle(.balanced)
+        .onAppear { prepareLoanFromTip() }
+        .onChange(of: loanData.loans) { _, _ in prepareLoanFromTip() }
+        .onChange(of: economy.values.pendingAmortizationSuggestion) { _, _ in prepareLoanFromTip() }
+        .onChange(of: householdStore.selectedHouseholdID) { _, _ in
+            preparedTipSuggestion = nil
+            prepareLoanFromTip()
+        }
+    }
+
+    private func prepareLoanFromTip() {
+        guard let suggestion = economy.values.pendingAmortizationSuggestion else {
+            preparedTipSuggestion = nil
+            return
+        }
+        guard preparedTipSuggestion != suggestion,
+              let loan = loanData.loans.first else { return }
+        preparedTipSuggestion = suggestion
+        newSelection = .loan(id: loan.id)
     }
 
     private var householdSubtitle: String {

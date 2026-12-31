@@ -194,6 +194,7 @@ public func extraAmortizationSuggestion(
     return SurplusSuggestion(
         amount: base.amount,
         loanPaymentMonthly: base.loanPaymentMonthly,
-        impact: impact
+        impact: impact,
+        extraMonthly: extraMonthly
     )
 }
