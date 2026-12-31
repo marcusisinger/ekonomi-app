@@ -11,6 +11,7 @@ public enum ApiStatus {
     public static let skatteverket = "skatteverket"
     public static let scb = "scb"
     public static let riksbank = "riksbank"
+    public static let didChangeNotification = Notification.Name("EkApiStatusDidChange")
 
     private static func key(_ id: String, _ suffix: String) -> String {
         "apistatus.\(id).\(suffix)"
@@ -24,6 +25,7 @@ public enum ApiStatus {
         if ok {
             defaults.set(date, forKey: key(id, "lastok"))
         }
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
     }
 
     /// Date of the last successful data fetch, or nil if there never was one.

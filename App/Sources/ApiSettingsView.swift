@@ -46,7 +46,9 @@ struct ApiSettingsView: View {
                      : "The app fetches tax rates and the base amount from these public APIs. We are not affiliated with any of them. Status is updated on every request.")
             }
         }
-        .onAppear { statusRevision += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: ApiStatus.didChangeNotification)) { _ in
+            statusRevision += 1
+        }
         .navigationTitle(EconomyLocale.isSwedish ? "API:er" : "APIs")
         .navigationBarTitleDisplayMode(.inline)
     }

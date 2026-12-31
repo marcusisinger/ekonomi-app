@@ -111,10 +111,8 @@ struct RootTabView: View {
 #if DEBUG
         // `-EkSkipOnboarding` pre-marks onboarding as seen (screenshots/UI tests).
         if CommandLine.arguments.contains("-EkSkipOnboarding") {
-            UserDefaults.standard.set(true, forKey: "hasShownOnboarding")
-            if ReferenceDataSharing.current == .undecided {
-                ReferenceDataSharing.set(.declined)
-            }
+            hasShownOnboarding = true
+            referenceDataSharing = ReferenceDataSharing.declined.rawValue
         }
 #endif
         Task { @MainActor in

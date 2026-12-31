@@ -27,7 +27,6 @@ struct ApiDetailView: View {
                     Task {
                         _ = await ApiStatus.probe(endpoint.id, urlString: endpoint.url)
                         testing = false
-                        statusRevision += 1
                     }
                 }
                 .disabled(testing)
@@ -42,6 +41,9 @@ struct ApiDetailView: View {
         }
         .navigationTitle(endpoint.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(NotificationCenter.default.publisher(for: ApiStatus.didChangeNotification)) { _ in
+            statusRevision += 1
+        }
         .id(statusRevision)
     }
 
