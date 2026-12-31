@@ -30,6 +30,18 @@ final class ReferenceDataSharingTests: XCTestCase {
         }
     }
 
+    func testTaxTableFetcherAlsoRequiresConsent() async {
+        ReferenceDataSharing.set(.declined)
+        do {
+            _ = try await SkattService.kolumner(tabell: 29, år: 2026)
+            XCTFail("Declined consent must prevent the tax-table request")
+        } catch SkattError.badResponse(let status) {
+            XCTAssertEqual(status, -1)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     func testAllowedChoicePermitsRequest() {
         ReferenceDataSharing.set(.allowed)
         XCTAssertTrue(ReferenceDataSharing.allowsReferenceDataRequests)

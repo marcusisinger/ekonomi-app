@@ -12,6 +12,11 @@ public enum PublicAPIError: Error, Equatable {
     case emptyResponse
     case invalidJSON(String)
     case invalidResponse(String)
+
+    var httpStatusValue: Int {
+        if case .httpStatus(let status) = self { return status }
+        return -1
+    }
 }
 
 public enum PublicAPIClient {
@@ -33,9 +38,7 @@ public enum PublicAPIClient {
         as type: T.Type,
         context: String
     ) async throws -> T {
-        guard ReferenceDataSharing.allowsReferenceDataRequests else {
-            throw PublicAPIError.invalidResponse("Reference-data sharing has not been allowed")
-        }
+        try requireReferenceDataSharing()
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw PublicAPIError.invalidResponse("\(context): missing HTTP response")
@@ -44,5 +47,11 @@ public enum PublicAPIClient {
             throw PublicAPIError.httpStatus(http.statusCode)
         }
         return try decode(data, as: type, context: context)
+    }
+
+    static func requireReferenceDataSharing() throws {
+        guard ReferenceDataSharing.allowsReferenceDataRequests else {
+            throw PublicAPIError.invalidResponse("Reference-data sharing has not been allowed")
+        }
     }
 }
