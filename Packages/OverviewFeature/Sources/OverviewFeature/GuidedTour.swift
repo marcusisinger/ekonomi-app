@@ -4,6 +4,8 @@ import EconomyKit
 import SalaryFeature
 #if os(iOS)
 import SafariServices
+#elseif os(macOS)
+import AppKit
 #endif
 
 #if os(iOS)
@@ -129,7 +131,11 @@ public struct GuidedTour: View {
                                 sharingToggleTouched = true
                             }
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
+                            #if os(iOS)
                             showPrivacy = true
+                            #else
+                            NSWorkspace.shared.open(privacyURL)
+                            #endif
                         }
                         .accessibilityIdentifier("tour.privacyPolicy")
                     }
@@ -229,9 +235,11 @@ public struct GuidedTour: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { EmptyView() }
             }
+            #if os(iOS)
             .fullScreenCover(isPresented: $showPrivacy) {
                 TourSafariView(url: privacyURL)
             }
+            #endif
         }
     }
 
