@@ -587,6 +587,25 @@ public struct Loan: Hashable, Codable, Sendable, Identifiable {
         return paybackScheduleWithoutExtraAmortization
     }
 
+    /// Number of monthly payments in the current schedule. A final calendar
+    /// year can be partial, so derive months from each bill's payment ratio.
+    public var paybackMonths: Int {
+        paybackSchedule.reduce(0) { total, bill in
+            let monthlyPayment = bill.monthlyInterest + bill.monthlyMortgage
+            guard monthlyPayment > 0 else { return total }
+            return total + max(0, Int((bill.due / monthlyPayment).rounded()))
+        }
+    }
+
+    /// Months removed from the payoff schedule by the current extra payment.
+    public var monthsSavedByExtraAmortization: Int {
+        guard extraAmortization > 0 else { return 0 }
+        var baseline = self
+        baseline.extraAmortization = 0
+        baseline.extraAmortizationStartYear = nil
+        return max(0, baseline.paybackMonths - paybackMonths)
+    }
+
     private var paybackScheduleWithoutExtraAmortization: [Bill] {
         let fractions = scheduleFractions
         let rates = scheduleRates

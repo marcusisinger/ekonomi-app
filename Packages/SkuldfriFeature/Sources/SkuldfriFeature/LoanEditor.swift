@@ -106,12 +106,26 @@ struct LoanEditor: View {
         Binding(
             get: { loan.extraAmortization },
             set: {
-                loan.extraAmortization = max(0, $0)
-                if loan.extraAmortization > 0, loan.extraAmortizationStartYear == nil {
-                    loan.extraAmortizationStartYear = loanReferenceYear
+                let amount = max(0, $0)
+                if amount == 0 {
+                    loan.clearExtraAmortization()
+                } else {
+                    loan.extraAmortization = amount
+                    if loan.extraAmortizationStartYear == nil {
+                        loan.extraAmortizationStartYear = loanReferenceYear
+                    }
                 }
             }
         )
+    }
+
+    private var payoffSavingText: String? {
+        let months = loan.monthsSavedByExtraAmortization
+        guard months > 0 else { return nil }
+        if EconomyLocale.isSwedish {
+            return "Lånet betalas av \(months) mån tidigare."
+        }
+        return "The loan is paid off \(months) \(months == 1 ? "month" : "months") earlier."
     }
 
     private var validInterestYears: [Int] {
@@ -504,6 +518,12 @@ struct LoanEditor: View {
                         .accessibilityIdentifier("loan-remove-extra-amortization")
                     }
                     .padding(.horizontal, 5)
+                }
+                if let payoffSavingText {
+                    Text(payoffSavingText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("loan-payoff-saving")
                 }
                 if !loan.mortgageFraction.isNaN {
                     HStack {
