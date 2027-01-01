@@ -164,16 +164,29 @@ public struct GuidedTour: View {
                             icon: "location",
                             title: swedish ? "Kommun" : "Municipality"
                         ) {
-                            Picker(selection: $settings.kommun,
-                                   label: Text(swedish ? "Kommun" : "Municipality")) {
-                                Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
-                                ForEach(CalcSettings.kommunlista(), id: \.self) { municipality in
-                                    Text(municipality).tag(municipality)
+                            Menu {
+                                Picker(selection: $settings.kommun,
+                                       label: Text(swedish ? "Kommun" : "Municipality")) {
+                                    Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
+                                    ForEach(CalcSettings.kommunlista(), id: \.self) { municipality in
+                                        Text(municipality).tag(municipality)
+                                    }
                                 }
+                                .pickerStyle(.inline)
+                                .labelsHidden()
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text(settings.kommun.isEmpty
+                                         ? (swedish ? "Välj kommun" : "Choose municipality")
+                                         : settings.kommun)
+                                        .foregroundStyle(settings.kommun.isEmpty ? .secondary : .primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
                             }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                            .foregroundStyle(.primary)
                             .accessibilityIdentifier("tour.municipality")
                         }
 
