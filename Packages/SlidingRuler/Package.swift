@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SlidingRuler",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "SlidingRuler", targets: ["SlidingRuler"])
     ],

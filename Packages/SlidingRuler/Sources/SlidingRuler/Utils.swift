@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if canImport(UIKit) || canImport(AppKit)
 //
 //  Utils.swift
 //
@@ -28,6 +28,23 @@
 //
 
 import SwiftUI
+
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+enum SlidingRulerPlatform {
+    static var screenScale: CGFloat {
+        #if canImport(UIKit)
+        return UIScreen.main.scale
+        #else
+        guard let scale = NSScreen.main?.backingScaleFactor else { return 1 }
+        return scale
+        #endif
+    }
+}
 
 func NextLoop(_ perform: @escaping () -> ()) {
     DispatchQueue.main.async(execute: perform)

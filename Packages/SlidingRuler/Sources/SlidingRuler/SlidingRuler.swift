@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if canImport(UIKit) || canImport(AppKit)
 //
 //  SlidingRuler.swift
 //
@@ -29,6 +29,10 @@
 
 
 import SwiftUI
+
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @available(iOS 13.0, *)
 public struct SlidingRuler<V>: View where V: BinaryFloatingPoint, V.Stride: BinaryFloatingPoint {
@@ -403,10 +407,6 @@ extension SlidingRuler {
     }
 }
 
-extension UIScrollView.DecelerationRate {
-    static var ruler: Self { Self.init(rawValue: 0.9972) }
-}
-
 // MARK: Mechanic Simulation
 extension SlidingRuler {
 
@@ -425,7 +425,7 @@ extension SlidingRuler {
 
         referenceOffset = dragOffset
 
-        let rate = UIScrollView.DecelerationRate.ruler
+        let rate: CGFloat = 0.9972
         let totalDistance = Mechanic.Inertia.totalDistance(forVelocity: initialVelocity, decelerationRate: rate)
         let finalOffset = self.referenceOffset + .init(horizontal: totalDistance)
 
@@ -535,8 +535,10 @@ extension SlidingRuler {
 // MARK: Tick Management
 extension SlidingRuler {
     private func boundaryMet() {
+        #if canImport(UIKit)
         let fg = UIImpactFeedbackGenerator(style: .rigid)
         fg.impactOccurred(intensity: 0.667)
+        #endif
     }
 
     private func tickIfNeeded(_ offset0: CGSize, _ offset1: CGSize) {
@@ -562,8 +564,10 @@ extension SlidingRuler {
     }
     
     private func valueTick() {
+        #if canImport(UIKit)
         let fg = UIImpactFeedbackGenerator(style: .light)
         fg.impactOccurred(intensity: 0.5)
+        #endif
     }
 }
 

@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if canImport(UIKit) || canImport(AppKit)
 //
 //  VSynchedTimer.swift
 //
@@ -27,14 +27,18 @@
 //  SOFTWARE.
 //
 
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct VSynchedTimer {
     typealias Animations = (TimeInterval, TimeInterval) -> ()
     typealias Completion = (Bool) -> ()
 
     private let timer: SynchedTimer
-    
+
     init(duration: TimeInterval, animations: @escaping Animations, completion: Completion? = nil) {
         self.timer = .init(duration, animations, completion)
     }
@@ -43,31 +47,33 @@ struct VSynchedTimer {
 }
 
 
+#if canImport(UIKit)
+
 private final class SynchedTimer {
     private let duration: TimeInterval
     private let animationBlock: VSynchedTimer.Animations
     private let completionBlock: VSynchedTimer.Completion?
     private weak var displayLink: CADisplayLink?
-    
+
     private var isRunning: Bool
     private let startTimeStamp: TimeInterval
     private var lastTimeStamp: TimeInterval
-    
+
     deinit {
         self.displayLink?.invalidate()
     }
-    
+
     init(_ duration: TimeInterval, _ animations: @escaping VSynchedTimer.Animations, _ completion: VSynchedTimer.Completion? = nil) {
         self.duration = duration
         self.animationBlock = animations
         self.completionBlock = completion
-        
+
         self.isRunning = true
         self.startTimeStamp = CACurrentMediaTime()
         self.lastTimeStamp = startTimeStamp
         self.displayLink = self.createDisplayLink()
     }
-    
+
     func cancel() {
         guard isRunning else { return }
 
@@ -83,7 +89,7 @@ private final class SynchedTimer {
         displayLink?.invalidate()
         self.completionBlock?(true)
     }
-    
+
     @objc private func displayLinkTick(_ displayLink: CADisplayLink) {
         guard isRunning else { return }
 
@@ -98,13 +104,81 @@ private final class SynchedTimer {
             complete()
         }
     }
-    
+
     private func createDisplayLink() -> CADisplayLink {
         let dl = CADisplayLink(target: self, selector: #selector(displayLinkTick(_:)))
         dl.add(to: .main, forMode: .common)
-        
+
         return dl
     }
 }
+
+#elseif canImport(AppKit)
+
+private final class SynchedTimer {
+    private let duration: TimeInterval
+    private let animationBlock: VSynchedTimer.Animations
+    private let completionBlock: VSynchedTimer.Completion?
+    private var timer: Timer?
+
+    private var isRunning: Bool
+    private let startTimeStamp: TimeInterval
+    private var lastTimeStamp: TimeInterval
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    init(_ duration: TimeInterval, _ animations: @escaping VSynchedTimer.Animations, _ completion: VSynchedTimer.Completion? = nil) {
+        self.duration = duration
+        self.animationBlock = animations
+        self.completionBlock = completion
+
+        self.isRunning = true
+        self.startTimeStamp = ProcessInfo.processInfo.systemUptime
+        self.lastTimeStamp = startTimeStamp
+
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func cancel() {
+        guard isRunning else { return }
+
+        isRunning = false
+        timer?.invalidate()
+        timer = nil
+        completionBlock?(false)
+    }
+
+    private func complete() {
+        guard isRunning else { return }
+
+        isRunning = false
+        timer?.invalidate()
+        timer = nil
+        completionBlock?(true)
+    }
+
+    private func tick() {
+        guard isRunning else { return }
+
+        let currentTimeStamp = ProcessInfo.processInfo.systemUptime
+        let progress = currentTimeStamp - startTimeStamp
+        let elapsed = currentTimeStamp - lastTimeStamp
+        lastTimeStamp = currentTimeStamp
+
+        if progress < duration {
+            animationBlock(progress, elapsed)
+        } else {
+            complete()
+        }
+    }
+}
+
+#endif
 
 #endif
