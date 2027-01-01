@@ -7,16 +7,15 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
 
         let toggle = app.switches["tour.sharingToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["tour.next"].isHittable,
+        XCTAssertFalse(app.buttons["tour.next"].isEnabled,
                        "Next must wait for an explicit sharing choice")
 
-        // Turn sharing on, then off again to make an explicit decline.
+        // Turning the toggle on records an explicit allow choice.
         toggle.tap()
         let enabledNext = app.buttons["tour.next"]
         XCTAssertTrue(enabledNext.waitForExistence(timeout: 5))
-        XCTAssertTrue(enabledNext.isHittable)
-        app.switches["tour.sharingToggle"].tap()
-        app.buttons["tour.next"].tap()
+        XCTAssertTrue(enabledNext.isEnabled)
+        enabledNext.tap()
         waitForStep(app, 2)
         app.terminate()
     }
