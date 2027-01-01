@@ -7,11 +7,6 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
 
         let toggle = app.switches["tour.sharingToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        print("TOUR DEBUG toggle hittable=\(toggle.isHittable) frame=\(toggle.frame) nextEnabled=\(app.buttons["tour.next"].isEnabled)")
-        let debugAttachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        debugAttachment.lifetime = .keepAlways
-        debugAttachment.name = "income-consent-debug"
-        add(debugAttachment)
         XCTAssertFalse(app.buttons["tour.next"].isEnabled,
                        "Next must wait for an explicit sharing choice")
 
