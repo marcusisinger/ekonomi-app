@@ -11,12 +11,14 @@ let package = Package(
     dependencies: [
         .package(path: "../EconomyKit"),
         .package(path: "../BudgetFeature"),
+        .package(path: "../SalaryFeature"),
         .package(path: "../SkuldfriFeature")
     ],
     targets: [
         .target(name: "OverviewFeature", dependencies: [
             "EconomyKit",
             "BudgetFeature",
+            .product(name: "SalaryFeature", package: "salaryfeature"),
             .product(name: "SkuldfriCore", package: "skuldfrifeature")
         ]),
         .testTarget(name: "OverviewFeatureTests", dependencies: ["OverviewFeature"])

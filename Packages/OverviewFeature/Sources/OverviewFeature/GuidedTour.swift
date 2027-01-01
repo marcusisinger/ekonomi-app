@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+import SalaryFeature
 #if os(iOS)
 import SafariServices
 #endif
@@ -33,6 +34,9 @@ private struct TourStep {
 public struct GuidedTour: View {
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
     @AppStorage(EconomyKit.ReferenceDataSharing.storageKey) private var sharingChoice = EconomyKit.ReferenceDataSharing.undecided.rawValue
+    @Bindable private var settings = CalcSettings.shared
+    @ObservedObject private var householdStore = HouseholdStore.shared
+    @State private var sharingToggleTouched = false
     @State private var showPrivacy = false
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
@@ -65,15 +69,30 @@ public struct GuidedTour: View {
                          ? "Räkna på lån med amortering och ränta, se när skulden är borta — och få förslag på extra amortering när budgeten har ett överskott."
                          : "Work on loans with amortization and interest, see when the debt is gone — and get suggestions for extra amortization when the budget has a surplus."),
             TourStep(tab: nil, systemImage: "gearshape",
-                     title: sv ? "Inställningar" : "Settings",
+                     title: sv ? "Kom igång" : "Get started",
                      body: sv
-                         ? "Välj kommun och kyrkoavgift för skatteräkningen, hantera hushåll och se var taxetabeller hämtas från. Appen gör anrop till offentliga API:er och behöver internet för att hämta nya tabeller."
-                         : "Choose municipality and church tax for the tax calculation, manage households, and see where tax tables are fetched from. The app calls public APIs and needs internet to fetch new tables."),
+                         ? "Välj kommun för skatteräkningen och ge hushållet ett namn. Du kan också lägga till ditt första lån direkt."
+                         : "Choose a municipality for tax calculations and give your household a name. You can also add your first loan directly."),
         ]
     }
 
     private var step: TourStep { steps[stepIndex] }
     private var isLast: Bool { stepIndex == steps.count - 1 }
+    private var isIncomeStep: Bool { step.tab == .salary }
+    private var isSharingChoiceRequired: Bool {
+        isIncomeStep &&
+        sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue &&
+        !sharingToggleTouched
+    }
+    private var sharingAllowed: Bool {
+        get { sharingChoice == EconomyKit.ReferenceDataSharing.allowed.rawValue }
+        set {
+            sharingChoice = newValue
+                ? EconomyKit.ReferenceDataSharing.allowed.rawValue
+                : EconomyKit.ReferenceDataSharing.declined.rawValue
+            sharingToggleTouched = true
+        }
+    }
 
     private var privacyURL: URL {
         URL(string: "https://marcusisinger.github.io/ekonomi-app/")!
@@ -90,6 +109,7 @@ public struct GuidedTour: View {
                     .background(Circle().fill(Color(.secondarySystemFill)))
                 Text(step.title)
                     .font(.largeTitle.bold())
+                    .accessibilityIdentifier("tour.step.\(stepIndex)")
                 Text(step.body)
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -97,37 +117,60 @@ public struct GuidedTour: View {
                     .padding(.horizontal, 32)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if stepIndex == 0 {
+                if isIncomeStep {
                     VStack(spacing: 16) {
                         Text(swedish
-                             ? "Får Riksdaler skicka kommun och år till Skatteverket och SCB för att hämta offentliga skattetabeller? Dina ekonomiska uppgifter stannar kvar på enheten."
-                             : "May Riksdaler send municipality and year to Skatteverket and SCB to fetch public tax tables? Your household financial data stays on this device.")
+                             ? "Skicka kommun och år till Skatteverket och SCB för att hämta offentliga skattetabeller. Dina ekonomiska uppgifter stannar på enheten."
+                             : "Send municipality and year to Skatteverket and SCB to fetch public tax tables. Your household financial data stays on this device.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
+                        Toggle(swedish
+                               ? "Dela kommun och år för skattetabeller"
+                               : "Share municipality and year for tax tables",
+                               isOn: $sharingAllowed)
+                            .accessibilityIdentifier("tour.sharingToggle")
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
                             showPrivacy = true
                         }
                         .accessibilityIdentifier("tour.privacyPolicy")
-                        HStack(spacing: 12) {
-                            Button {
-                                sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
-                            } label: {
-                                Text(swedish ? "Nej tack" : "No thanks")
-                                    .accessibilityIdentifier("tour.sharingDeclined")
-                            }
-                            .buttonStyle(.bordered)
-                            Button {
-                                sharingChoice = EconomyKit.ReferenceDataSharing.allowed.rawValue
-                            } label: {
-                                Text(swedish ? "Ja, hämta tabeller" : "Yes, fetch tables")
-                                    .accessibilityIdentifier("tour.sharingAllowed")
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
                     }
                     .padding(.horizontal, 32)
-                } else if let tab = step.tab {
+                }
+
+                if isLast {
+                    VStack(spacing: 16) {
+                        Picker(selection: $settings.kommun,
+                               label: Text(swedish ? "Kommun" : "Municipality")) {
+                            Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
+                            ForEach(CalcSettings.kommunlista(), id: \.self) { municipality in
+                                Text(municipality).tag(municipality)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("tour.municipality")
+
+                        TextField(swedish ? "Hushållsnamn (valfritt)" : "Household name (optional)",
+                                  text: Binding(
+                                    get: { householdStore.household.name },
+                                    set: { householdStore.renameHousehold(to: $0) }))
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("tour.householdName")
+
+                        Button {
+                            finish(jumpTo: .skuldfri)
+                        } label: {
+                            Label(swedish ? "Lägg till första lån" : "Add a first loan",
+                                  systemImage: "plus")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("tour.addFirstLoan")
+                    }
+                    .padding(.horizontal, 32)
+                }
+
+                if let tab = step.tab, tab != .overview {
                     Button {
                         finish(jumpTo: tab)
                     } label: {
@@ -135,6 +178,7 @@ public struct GuidedTour: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
+                    .disabled(isSharingChoiceRequired)
                     .padding(.horizontal, 32)
                 }
 
@@ -165,7 +209,7 @@ public struct GuidedTour: View {
                         }
                     }
                     Button {
-                        if stepIndex == 0 && sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                        if isSharingChoiceRequired {
                             // Require an explicit choice before continuing.
                             return
                         }
@@ -175,7 +219,7 @@ public struct GuidedTour: View {
                             .accessibilityIdentifier("tour.next")
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(stepIndex == 0 && sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue)
+                    .disabled(isSharingChoiceRequired)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
@@ -194,6 +238,10 @@ public struct GuidedTour: View {
     }
 
     private func finish(jumpTo tab: EconomyTab? = nil) {
+        // Skipping or finishing without an explicit choice must not grant consent.
+        if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+            sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
+        }
         hasShownOnboarding = true
         if let tab { EconomyStore.shared.requestTab(tab) }
     }
