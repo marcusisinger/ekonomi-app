@@ -144,6 +144,9 @@ public struct GuidedTour: View {
 
                 if isLast {
                     VStack(spacing: 16) {
+                        Text(swedish ? "Kommun" : "Municipality")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Picker(selection: $settings.kommun,
                                label: Text(swedish ? "Kommun" : "Municipality")) {
                             Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
@@ -152,6 +155,7 @@ public struct GuidedTour: View {
                             }
                         }
                         .pickerStyle(.menu)
+                        .labelsHidden()
                         .accessibilityIdentifier("tour.municipality")
 
                         TextField(swedish ? "Hushållsnamn (valfritt)" : "Household name (optional)",
