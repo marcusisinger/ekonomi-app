@@ -22,14 +22,19 @@ public enum EconomyLocale {
 
     /// Presentation-only formatter for editable Budget items. The TextField
     /// binding still receives the parsed exact integer, not the rounded display.
-    public static let roundedBudgetItemFormatter: NumberFormatter = {
+    private static func makeBudgetItemFormatter(increment: Int) -> NumberFormatter {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.groupingSeparator = " "
         f.maximumFractionDigits = 0
-        f.roundingIncrement = 50
+        f.roundingIncrement = increment
         return f
-    }()
+    }
+
+    public static let roundedBudgetItemFormatter = makeBudgetItemFormatter(increment: 50)
+    public static let roundedBudgetItemFormatter10 = makeBudgetItemFormatter(increment: 10)
+    public static let roundedBudgetItemFormatter500 = makeBudgetItemFormatter(increment: 500)
+    public static let roundedBudgetItemFormatter5000 = makeBudgetItemFormatter(increment: 5000)
 
     public static func kr(_ value: Int) -> String {
         krFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
@@ -39,16 +44,39 @@ public enum EconomyLocale {
         krFormatter.string(from: NSNumber(value: value)) ?? "0"
     }
 
-    /// Round an overview amount to the nearest 50 kr without changing
-    /// the underlying budget or loan calculation.
+    private static func roundedToNearest(_ value: Int, increment: Int) -> Int {
+        Int((Double(value) / Double(increment)).rounded() * Double(increment))
+    }
+
+    /// Round an amount to the nearest 50 kr without changing the underlying
+    /// budget or loan calculation.
     public static func roundedToNearest50(_ value: Int) -> Int {
-        Int((Double(value) / 50).rounded() * 50)
+        roundedToNearest(value, increment: 50)
+    }
+
+    public static func roundedToNearest10(_ value: Int) -> Int {
+        roundedToNearest(value, increment: 10)
+    }
+
+    private static func roundingIncrement(for value: Int) -> Int {
+        let magnitude = value.magnitude
+        if magnitude < 50 { return 10 }
+        if magnitude < 1_000 { return 50 }
+        if magnitude < 10_000 { return 500 }
+        return 5_000
+    }
+
+    /// Round using the confirmed magnitude-based rule: below 50 kr uses 10 kr
+    /// increments, 50...999 kr uses 50 kr, 1 000...9 999 kr uses 500 kr, and
+    /// 10 000 kr or more uses 5 000 kr. Range selection uses absolute value.
+    public static func roundedForDisplay(_ value: Int) -> Int {
+        roundedToNearest(value, increment: roundingIncrement(for: value))
     }
 
     /// Budget amounts use the same display preference as Home. Stored
     /// subcategory values remain exact; only presented values change.
     public static func budgetAmount(_ value: Int, rounded: Bool) -> Int {
-        rounded ? roundedToNearest50(value) : value
+        rounded ? roundedForDisplay(value) : value
     }
 
     public static func budgetAmount(_ value: Int) -> Int {
@@ -63,14 +91,24 @@ public enum EconomyLocale {
         budgetKr(value, rounded: EconomyStore.shared.values.roundHomeAmounts)
     }
 
-    public static var budgetItemFormatter: NumberFormatter {
-        EconomyStore.shared.values.roundHomeAmounts ? roundedBudgetItemFormatter : krFormatter
+    public static func budgetItemFormatter(for value: Int, rounded: Bool) -> NumberFormatter {
+        guard rounded else { return krFormatter }
+        switch roundingIncrement(for: value) {
+        case 10: return roundedBudgetItemFormatter10
+        case 50: return roundedBudgetItemFormatter
+        case 500: return roundedBudgetItemFormatter500
+        default: return roundedBudgetItemFormatter5000
+        }
+    }
+
+    public static func budgetItemFormatter(for value: Int) -> NumberFormatter {
+        budgetItemFormatter(for: value, rounded: EconomyStore.shared.values.roundHomeAmounts)
     }
 
     /// Home overview amounts are approximate; the approximation marker keeps
     /// them distinct from exact figures in Budget and Loans.
     public static func approximateKr(_ value: Int) -> String {
-        "≈ \(kr(roundedToNearest50(value)))"
+        "≈ \(kr(roundedForDisplay(value)))"
     }
 
     public static func approximateKr(_ value: Double) -> String {
@@ -86,7 +124,7 @@ public enum EconomyLocale {
         swedish: Bool,
         suffix: String = "kr"
     ) -> String {
-        let amount = rounded ? roundedToNearest50(value) : value
+        let amount = rounded ? roundedForDisplay(value) : value
         let prefix = rounded ? "≈ " : ""
         guard abbreviated else {
             let formatted = kr(amount).replacingOccurrences(of: "-", with: "−")

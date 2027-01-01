@@ -81,12 +81,18 @@ struct SettingsView: View {
                      : "Turn off all tips in the app. Tips are enabled by default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Toggle(EconomyLocale.isSwedish ? "Avrunda belopp till närmaste 50 kr på Hem och Budget" : "Round Home and Budget amounts to nearest 50 kr",
+                Toggle(EconomyLocale.isSwedish ? "Avrunda belopp på Hem och Budget" : "Round amounts on Home and Budget",
                        isOn: Binding(
                         get: { EconomyStore.shared.values.roundHomeAmounts },
                         set: { EconomyStore.shared.setRoundHomeAmounts($0) }
                        ))
                     .accessibilityIdentifier("settings.roundHomeAmounts")
+                Text(EconomyLocale.isSwedish
+                     ? "Belopp avrundas till närmaste 10 kr under 50 kr, närmaste 50 kr för 50–999 kr, närmaste 500 kr för 1 000–9 999 kr och närmaste 5 000 kr för 10 000 kr+."
+                     : "Amounts round to the nearest 10 kr below 50 kr, nearest 50 kr for 50–999 kr, nearest 500 kr for 1,000–9,999 kr, and nearest 5,000 kr for 10,000 kr+.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings.roundingExplanation")
                 Toggle(EconomyLocale.isSwedish ? "Förkorta tusental på Hem" : "Abbreviate thousands on Home",
                        isOn: Binding(
                         get: { EconomyStore.shared.values.abbreviateHomeAmounts },

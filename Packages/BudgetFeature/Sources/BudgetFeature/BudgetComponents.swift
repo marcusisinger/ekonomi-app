@@ -353,7 +353,7 @@ struct SubcategoryRow: View {
                 TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
                     .focused(focusedSub, equals: subcategory)
                 Divider()
-                TextField("kr", value: $subcategory.value, formatter: EconomyLocale.budgetItemFormatter)
+                TextField("kr", value: $subcategory.value, formatter: EconomyLocale.budgetItemFormatter(for: subcategory.value))
                     .focused(focusedSub, equals: subcategory)
                     .fontWeight(.bold)
                     .multilineTextAlignment(.trailing)
