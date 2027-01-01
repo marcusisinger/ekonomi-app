@@ -3,22 +3,20 @@ import Foundation
 /// NumberFormatter subclass that rounds display values using Swift's
 /// away-from-zero tie behavior while leaving parsing untouched.
 private final class BudgetItemNumberFormatter: NumberFormatter, @unchecked Sendable {
-    private let increment: Int
-
-    init(increment: Int) {
-        self.increment = increment
+    override init() {
         super.init()
         numberStyle = .decimal
         groupingSeparator = " "
         maximumFractionDigits = 0
+        roundingIncrement = NSNumber(value: 50)
     }
 
     required init?(coder: NSCoder) {
-        increment = 50
         super.init(coder: coder)
     }
 
     override func string(from number: NSNumber) -> String? {
+        let increment = roundingIncrement?.intValue ?? 50
         let value = number.intValue
         let rounded = Int((Double(value) / Double(increment)).rounded() * Double(increment))
         return EconomyLocale.kr(rounded)
@@ -48,7 +46,9 @@ public enum EconomyLocale {
     /// Presentation-only formatter for editable Budget items. The TextField
     /// binding still receives the parsed exact integer, not the rounded display.
     private static func makeBudgetItemFormatter(increment: Int) -> NumberFormatter {
-        BudgetItemNumberFormatter(increment: increment)
+        let formatter = BudgetItemNumberFormatter()
+        formatter.roundingIncrement = NSNumber(value: increment)
+        return formatter
     }
 
     public static let roundedBudgetItemFormatter = makeBudgetItemFormatter(increment: 50)
