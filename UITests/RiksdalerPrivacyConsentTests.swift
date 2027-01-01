@@ -25,7 +25,7 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         app.terminate()
     }
 
-    func testSetupAndFirstLoanShortcut() throws {
+    func testSetupFields() throws {
         let app = launchTour()
         goToIncome(app)
         tapSharingToggle(app)
@@ -42,11 +42,8 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         householdName.tap()
         householdName.typeText("Testhushåll")
 
-        let addFirstLoan = app.buttons["tour.addFirstLoan"]
-        XCTAssertTrue(addFirstLoan.waitForExistence(timeout: 5))
-        addFirstLoan.tap()
-        XCTAssertTrue(app.buttons["cancel-loan-editor"].waitForExistence(timeout: 10),
-                      "The shortcut should open the first-loan editor")
+        XCTAssertFalse(app.buttons["tour.addFirstLoan"].exists,
+                       "Add Loan should not be part of onboarding")
         app.terminate()
     }
 
@@ -90,5 +87,9 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     private func waitForStep(_ app: XCUIApplication, _ index: Int) {
         XCTAssertTrue(app.staticTexts["tour.step.\(index)"].waitForExistence(timeout: 15),
                       "Tour step \(index) did not appear")
+        XCTAssertFalse(app.buttons["Show this tab"].exists,
+                       "Tour steps should not jump out to a tab")
+        XCTAssertFalse(app.buttons["Visa fliken"].exists,
+                       "Tour steps should not jump out to a tab")
     }
 }

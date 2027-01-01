@@ -44,11 +44,7 @@ public struct GuidedTour: View {
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
 
-    private let onAddFirstLoan: (() -> Void)?
-
-    public init(onAddFirstLoan: (() -> Void)? = nil) {
-        self.onAddFirstLoan = onAddFirstLoan
-    }
+    public init() {}
 
     private var swedish: Bool { economy.values.languageCode == "sv" }
 
@@ -78,8 +74,8 @@ public struct GuidedTour: View {
             TourStep(tab: nil, systemImage: "gearshape",
                      title: sv ? "Kom igång" : "Get started",
                      body: sv
-                         ? "Välj kommun för skatteräkningen och ge hushållet ett namn. Du kan också lägga till ditt första lån direkt."
-                         : "Choose a municipality for tax calculations and give your household a name. You can also add your first loan directly."),
+                         ? "Välj kommun för skatteräkningen och ge hushållet ett namn."
+                         : "Choose a municipality for tax calculations and give your household a name."),
         ]
     }
 
@@ -94,6 +90,22 @@ public struct GuidedTour: View {
 
     private var privacyURL: URL {
         URL(string: "https://marcusisinger.github.io/ekonomi-app/")!
+    }
+
+    private func setupField(icon: String, title: String, content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            content()
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.primary.opacity(0.06))
+                )
+        }
     }
 
     public var body: some View {
@@ -147,52 +159,45 @@ public struct GuidedTour: View {
                 }
 
                 if isLast {
-                    VStack(spacing: 16) {
-                        Text(swedish ? "Kommun" : "Municipality")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Picker(selection: $settings.kommun,
-                               label: Text(swedish ? "Kommun" : "Municipality")) {
-                            Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
-                            ForEach(CalcSettings.kommunlista(), id: \.self) { municipality in
-                                Text(municipality).tag(municipality)
+                    VStack(spacing: 18) {
+                        setupField(
+                            icon: "location",
+                            title: swedish ? "Kommun" : "Municipality"
+                        ) {
+                            Picker(selection: $settings.kommun,
+                                   label: Text(swedish ? "Kommun" : "Municipality")) {
+                                Text(swedish ? "Välj kommun" : "Choose municipality").tag("")
+                                ForEach(CalcSettings.kommunlista(), id: \.self) { municipality in
+                                    Text(municipality).tag(municipality)
+                                }
                             }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("tour.municipality")
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .accessibilityIdentifier("tour.municipality")
 
-                        TextField(swedish ? "Hushållsnamn (valfritt)" : "Household name (optional)",
-                                  text: Binding(
-                                    get: { householdStore.household.name },
-                                    set: { householdStore.renameHousehold(to: $0) }))
-                            .textFieldStyle(.roundedBorder)
-                            .accessibilityIdentifier("tour.householdName")
+                        Divider().opacity(0.15)
 
-                        Button {
-                            finish(jumpTo: .skuldfri)
-                            onAddFirstLoan?()
-                        } label: {
-                            Label(swedish ? "Lägg till första lån" : "Add a first loan",
-                                  systemImage: "plus")
-                                .frame(maxWidth: .infinity)
+                        setupField(
+                            icon: "house",
+                            title: swedish ? "Hushållsnamn (valfritt)" : "Household name (optional)"
+                        ) {
+                            TextField(swedish ? "T.ex. Hem" : "e.g. Home",
+                                      text: Binding(
+                                        get: { householdStore.household.name },
+                                        set: { householdStore.renameHousehold(to: $0) }))
+                                .textFieldStyle(.plain)
+                                .accessibilityIdentifier("tour.householdName")
                         }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("tour.addFirstLoan")
                     }
-                    .padding(.horizontal, 32)
-                }
-
-                if let tab = step.tab, tab != .overview {
-                    Button {
-                        finish(jumpTo: tab)
-                    } label: {
-                        Text(swedish ? "Visa fliken" : "Show this tab")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isSharingChoiceRequired)
-                    .padding(.horizontal, 32)
+                    .padding(18)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(Color.primary.opacity(0.055))
+                    )
+                    .padding(.horizontal, 24)
                 }
 
                 Spacer()
@@ -252,13 +257,12 @@ public struct GuidedTour: View {
         }
     }
 
-    private func finish(jumpTo tab: EconomyTab? = nil) {
+    private func finish() {
         // Skipping or finishing without an explicit choice must not grant consent.
         if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
             sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
         }
         hasShownOnboarding = true
-        if let tab { EconomyStore.shared.requestTab(tab) }
     }
 }
 #endif
