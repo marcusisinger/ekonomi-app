@@ -114,6 +114,10 @@ struct RootTabView: View {
             hasShownOnboarding = true
             referenceDataSharing = ReferenceDataSharing.declined.rawValue
         }
+        if CommandLine.arguments.contains("-EkAllowReferenceData") {
+            ReferenceDataSharing.set(.allowed)
+            referenceDataSharing = ReferenceDataSharing.allowed.rawValue
+        }
 #endif
         Task { @MainActor in
             AppIconSwitcher.shared.applySavedStyle(isPro: StoreManager.shared.isPro)

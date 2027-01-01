@@ -75,33 +75,8 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
     }
 
     func testClearTaxCacheShowsConfirmationWhenSharingAllowed() {
-        let app = launchSettings()
-        var sharing = app.switches["settings.referenceDataSharing"]
-        for _ in 0..<20 where !sharing.isHittable {
-            app.swipeUp()
-            sharing = app.switches["settings.referenceDataSharing"]
-            _ = sharing.waitForExistence(timeout: 0.2)
-        }
-        XCTAssertTrue(sharing.waitForExistence(timeout: 15))
-        XCTAssertTrue(sharing.isHittable)
-        var freshSharing = app.switches["settings.referenceDataSharing"]
-        if freshSharing.value as? String == "0" {
-            freshSharing = app.switches["settings.referenceDataSharing"]
-            freshSharing.tap()
-        }
-        let updatedSharing = app.switches["settings.referenceDataSharing"]
-        XCTAssertTrue(updatedSharing.waitForExistence(timeout: 5))
-        XCTAssertEqual(updatedSharing.value as? String, "1")
-
-        var taxRow = app.buttons["settings.taxRow"]
-        for _ in 0..<20 where !taxRow.isHittable {
-            app.swipeDown()
-            taxRow = app.buttons["settings.taxRow"]
-            _ = taxRow.waitForExistence(timeout: 0.2)
-        }
-        XCTAssertTrue(taxRow.waitForExistence(timeout: 15))
-        XCTAssertTrue(taxRow.isHittable)
-        taxRow.tap()
+        let app = launchSettings(allowReferenceData: true)
+        tapSettingsRow("settings.taxRow", in: app)
 
         var clearCache = app.buttons["settings.clearTaxCache"]
         for _ in 0..<20 where !clearCache.isHittable {
@@ -175,11 +150,14 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         app.terminate()
     }
 
-    private func launchSettings(reset: Bool = true) -> XCUIApplication {
+    private func launchSettings(reset: Bool = true, allowReferenceData: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-EkSkipOnboarding", "-EkSeed", "-EkPro", "-EkTab", "4",
         ]
+        if allowReferenceData {
+            app.launchArguments.append("-EkAllowReferenceData")
+        }
         if reset {
             app.launchArguments.insert("-EkReset", at: 0)
         }
