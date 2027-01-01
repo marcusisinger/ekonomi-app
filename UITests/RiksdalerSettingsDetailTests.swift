@@ -86,7 +86,16 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(sharing.isHittable)
         sharing.tap()
 
-        tapSettingsRow("settings.taxRow", in: app)
+        var taxRow = app.buttons["settings.taxRow"]
+        for _ in 0..<20 where !taxRow.isHittable {
+            app.swipeDown()
+            taxRow = app.buttons["settings.taxRow"]
+            _ = taxRow.waitForExistence(timeout: 0.2)
+        }
+        XCTAssertTrue(taxRow.waitForExistence(timeout: 15))
+        XCTAssertTrue(taxRow.isHittable)
+        taxRow.tap()
+
         var clearCache = app.buttons["settings.clearTaxCache"]
         for _ in 0..<20 where !clearCache.isHittable {
             app.swipeUp()
