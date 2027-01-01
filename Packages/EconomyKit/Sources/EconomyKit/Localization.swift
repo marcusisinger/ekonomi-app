@@ -13,6 +13,11 @@ private final class BudgetItemNumberFormatter: NumberFormatter, @unchecked Senda
         maximumFractionDigits = 0
     }
 
+    required init?(coder: NSCoder) {
+        increment = 50
+        super.init(coder: coder)
+    }
+
     override func string(from number: NSNumber) -> String? {
         let value = number.intValue
         let rounded = Int((Double(value) / Double(increment)).rounded() * Double(increment))
