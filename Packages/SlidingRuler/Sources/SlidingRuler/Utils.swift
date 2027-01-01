@@ -36,6 +36,22 @@ import AppKit
 #endif
 
 enum SlidingRulerPlatform {
+    static var labelColor: Color {
+        #if canImport(UIKit)
+        return Color(uiColor: .label)
+        #else
+        return Color(nsColor: .labelColor)
+        #endif
+    }
+
+    static var tertiaryLabelColor: Color {
+        #if canImport(UIKit)
+        return Color(uiColor: .tertiaryLabel)
+        #else
+        return Color(nsColor: .tertiaryLabelColor)
+        #endif
+    }
+
     static var screenScale: CGFloat {
         #if canImport(UIKit)
         return UIScreen.main.scale

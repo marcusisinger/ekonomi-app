@@ -33,7 +33,7 @@ import SwiftUI
 protocol NativeMarkedRulerCellView: MarkedRulerCellView { }
 extension NativeMarkedRulerCellView {
     var markColor: Color {
-        bounds.contains(mark) ? .init(.label) : .init(.tertiaryLabel)
+        bounds.contains(mark) ? SlidingRulerPlatform.labelColor : SlidingRulerPlatform.tertiaryLabelColor
     }
     var displayMark: String { numberFormatter?.string(for: mark) ?? "\(mark.approximated())" }
 

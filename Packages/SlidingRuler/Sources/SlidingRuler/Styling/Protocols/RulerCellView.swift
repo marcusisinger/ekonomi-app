@@ -57,11 +57,11 @@ extension RulerCellView {
         ZStack {
             scale
                 .equatable()
-                .foregroundColor(.init(.label))
+                .foregroundColor(SlidingRulerPlatform.labelColor)
                 .clipShape(maskShape)
             scale
                 .equatable()
-                .foregroundColor(.init(.tertiaryLabel))
+                .foregroundColor(SlidingRulerPlatform.tertiaryLabelColor)
         }
         .frame(width: cellWidth)
     }
