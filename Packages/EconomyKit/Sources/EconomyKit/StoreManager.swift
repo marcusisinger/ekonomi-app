@@ -168,7 +168,6 @@ public final class StoreManager: ObservableObject {
 
     /// Refresh entitlements when the seven-day trial ends, even if the app
     /// stays open. StoreKit does not emit a date-based expiry update itself.
-    @MainActor
     private func scheduleTrialExpiry() {
         trialExpiryTask?.cancel()
         guard let trialStartDate, !hasPurchased else { return }
