@@ -56,7 +56,7 @@ struct RootTabView: View {
                 // BudgetView.addDemoRowsIfNeeded; the rest stay unlinked so
                 // UI tests have free loans to link.
                 let demoPayments = Loan.demoLoans.compactMap { Loan.loanPayment(for: $0) }
-                let demoManualExpenses = 28_800
+                let demoManualExpenses = 17_300
                 let demoSavings = 3_500
                 let demoLinkedLoanPayment = Int((demoPayments.first?.monthly ?? 0).rounded())
                 let demoExpenses = -(demoManualExpenses + demoLinkedLoanPayment)
@@ -69,7 +69,7 @@ struct RootTabView: View {
                 $0.remainingDebt = demoCost.remainingDebt()
                 $0.budgetBalance = demoBudgetBalance
                 // Match BudgetView.addDemoRowsIfNeeded: 43 000 kr income,
-                // 28 800 kr manual expenses, plus the first linked loan.
+                // 17 300 kr manual expenses, plus the first linked loan.
                 $0.budgetIncome = 43_000
                 $0.budgetExpenses = demoExpenses
                 $0.budgetExpensesExcludingLoans = -demoManualExpenses

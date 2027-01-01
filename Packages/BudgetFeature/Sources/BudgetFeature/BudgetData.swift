@@ -73,9 +73,9 @@ enum BudgetData {
     /// loan schedule instead, so loans are never double-counted.
     static func expensesExcludingLoans(of categories: [Category]) -> Int {
         categories
-            .filter { $0.categoryType == .expense }
+            .filter { $0.categoryType == .expense && $0.source != .loan && $0.sourceLoanID == nil }
             .flatMap(\.subcategories)
-            .filter { !$0.isPaused && $0.source != .loan }
+            .filter { !$0.isPaused && $0.source != .loan && $0.sourceLoanID == nil }
             .reduce(0) { $0 - $1.value }
     }
 }

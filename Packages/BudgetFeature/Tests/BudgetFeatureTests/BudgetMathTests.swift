@@ -58,6 +58,26 @@ final class BudgetMathTests: XCTestCase {
         XCTAssertEqual(BudgetData.expensesExcludingLoans(of: categories), -4_000)
     }
 
+    func testExpensesExcludingLoansExcludesWholeCategoriesAndLegacyRows() {
+        let loanID = UUID()
+        let categories: [BudgetFeature.Category] = [
+            BudgetFeature.Category(
+                title: "Bostadslån",
+                subcategories: [BudgetFeature.Subcategory(name: "Legacy loan row", value: 12_000)],
+                categoryType: .expense,
+                source: .loan,
+                sourceLoanID: loanID),
+            BudgetFeature.Category(
+                title: "Hem",
+                subcategories: [
+                    BudgetFeature.Subcategory(name: "Legacy linked row", value: 3_000, sourceLoanID: loanID),
+                    BudgetFeature.Subcategory(name: "Mat", value: 4_000)
+                ],
+                categoryType: .expense)
+        ]
+        XCTAssertEqual(BudgetData.expensesExcludingLoans(of: categories), -4_000)
+    }
+
     func testBalanceAbsoluteAndFraction() {
         let balance = Balance(income: 30000, expenses: -24000)
         XCTAssertEqual(balance.absolute, 6000)

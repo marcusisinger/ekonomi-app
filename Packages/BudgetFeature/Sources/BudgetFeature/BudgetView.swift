@@ -102,8 +102,6 @@ public struct BudgetView: View {
                          color: Color.blue.rgbaColor,
                          title: "Hem",
                          subcategories: [
-                            Subcategory(name: "Ränta", value: 3000),
-                            Subcategory(name: "Amortering", value: 6000),
                             Subcategory(name: "Avgift Brf", value: 6000),
                             Subcategory(name: "El", value: 1500)
                          ]
@@ -120,7 +118,6 @@ public struct BudgetView: View {
                          color: Color.red.rgbaColor,
                          title: "Transport",
                          subcategories: [
-                            Subcategory(name: "Billån", value: 2500),
                             Subcategory(name: "Bensin", value: 800)
                          ]
                         ),
