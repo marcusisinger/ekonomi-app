@@ -12,10 +12,8 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
 
         // Turning the toggle on records an explicit allow choice.
         toggle.tap()
-        let enabledNext = app.buttons["tour.next"]
-        XCTAssertTrue(enabledNext.waitForExistence(timeout: 5))
-        XCTAssertTrue(enabledNext.isEnabled)
-        enabledNext.tap()
+        XCTAssertTrue(waitForNextEnabled(app), "Next should enable after consent")
+        tapNext(app)
         waitForStep(app, 2)
         app.terminate()
     }
@@ -66,9 +64,19 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     }
 
     private func tapNext(_ app: XCUIApplication) {
-        let next = app.buttons["tour.next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
-        next.tap()
+        XCTAssertTrue(waitForNextEnabled(app), "Next did not become enabled")
+        app.buttons["tour.next"].tap()
+    }
+
+    private func waitForNextEnabled(_ app: XCUIApplication) -> Bool {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            let next = app.buttons["tour.next"]
+            if next.waitForExistence(timeout: 0.1), next.isEnabled {
+                return true
+            }
+        }
+        return false
     }
 
     private func waitForStep(_ app: XCUIApplication, _ index: Int) {
