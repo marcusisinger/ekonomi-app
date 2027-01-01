@@ -15,6 +15,22 @@ private final class BudgetItemNumberFormatter: NumberFormatter, @unchecked Senda
         super.init(coder: coder)
     }
 
+    override func copy(with zone: NSZone?) -> Any {
+        // Foundation can otherwise return a plain NumberFormatter on Linux,
+        // losing this subclass's away-from-zero rounding behavior.
+        let formatter = BudgetItemNumberFormatter()
+        formatter.numberStyle = numberStyle
+        formatter.locale = locale
+        formatter.groupingSeparator = groupingSeparator
+        formatter.decimalSeparator = decimalSeparator
+        formatter.minimumFractionDigits = minimumFractionDigits
+        formatter.maximumFractionDigits = maximumFractionDigits
+        formatter.roundingIncrement = roundingIncrement
+        formatter.roundingBehavior = roundingBehavior
+        formatter.usesGroupingSeparator = usesGroupingSeparator
+        return formatter
+    }
+
     override func string(from number: NSNumber) -> String? {
         let increment = roundingIncrement?.intValue ?? 50
         let value = number.intValue
@@ -60,6 +76,7 @@ public enum EconomyLocale {
 
     public static let roundedBudgetItemFormatter = makeBudgetItemFormatter(increment: 50)
     public static let roundedBudgetItemFormatter10 = makeBudgetItemFormatter(increment: 10)
+    public static let roundedBudgetItemFormatter100 = makeBudgetItemFormatter(increment: 100)
     public static let roundedBudgetItemFormatter500 = makeBudgetItemFormatter(increment: 500)
     public static let roundedBudgetItemFormatter1000 = makeBudgetItemFormatter(increment: 1000)
     // Source compatibility for the earlier large-amount formatter name.
@@ -89,15 +106,14 @@ public enum EconomyLocale {
 
     private static func roundingIncrement(for value: Int) -> Int {
         let magnitude = value.magnitude
-        if magnitude < 50 { return 10 }
-        if magnitude < 1_000 { return 50 }
-        if magnitude < 10_000 { return 500 }
+        if magnitude < 1_000 { return 10 }
+        if magnitude < 10_000 { return 100 }
         return 1_000
     }
 
-    /// Round using the confirmed magnitude-based rule: below 50 kr uses 10 kr
-    /// increments, 50...999 kr uses 50 kr, 1 000...9 999 kr uses 500 kr, and
-    /// 10 000 kr or more uses 1 000 kr. Range selection uses absolute value.
+    /// Round using the confirmed magnitude-based rule: below 1 000 kr uses
+    /// 10 kr increments, 1 000...9 999 kr uses 100 kr, and 10 000 kr or more
+    /// uses 1 000 kr. Range selection uses absolute value.
     public static func roundedForDisplay(_ value: Int) -> Int {
         roundedToNearest(value, increment: roundingIncrement(for: value))
     }
@@ -124,8 +140,7 @@ public enum EconomyLocale {
         guard rounded else { return krFormatter }
         switch roundingIncrement(for: value) {
         case 10: return roundedBudgetItemFormatter10
-        case 50: return roundedBudgetItemFormatter
-        case 500: return roundedBudgetItemFormatter500
+        case 100: return roundedBudgetItemFormatter100
         default: return roundedBudgetItemFormatter1000
         }
     }
@@ -164,8 +179,8 @@ public enum EconomyLocale {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: swedish ? "sv_SE" : "en_US")
-        // A rounded 50 kr increment is 0.05 tkr, so compact form needs
-        // two decimal places instead of hiding the remainder.
+        // Rounded increments below 1 000 kr can be fractions of a thousand,
+        // so compact form keeps enough decimal places for the remainder.
         formatter.maximumFractionDigits = rounded ? 2 : 3
         formatter.groupingSeparator = " "
         let number = (formatter.string(from: NSNumber(value: thousands)) ?? kr(amount))
