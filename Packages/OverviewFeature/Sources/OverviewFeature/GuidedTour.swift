@@ -84,15 +84,6 @@ public struct GuidedTour: View {
         sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue &&
         !sharingToggleTouched
     }
-    private var sharingAllowed: Bool {
-        get { sharingChoice == EconomyKit.ReferenceDataSharing.allowed.rawValue }
-        set {
-            sharingChoice = newValue
-                ? EconomyKit.ReferenceDataSharing.allowed.rawValue
-                : EconomyKit.ReferenceDataSharing.declined.rawValue
-            sharingToggleTouched = true
-        }
-    }
 
     private var privacyURL: URL {
         URL(string: "https://marcusisinger.github.io/ekonomi-app/")!
@@ -129,8 +120,15 @@ public struct GuidedTour: View {
                                ? "Dela kommun och år för skattetabeller"
                                : "Share municipality and year for tax tables",
                                isOn: Binding(
-                                get: { sharingAllowed },
-                                set: { sharingAllowed = $0 }))
+                                get: {
+                                    sharingChoice == EconomyKit.ReferenceDataSharing.allowed.rawValue
+                                },
+                                set: {
+                                    sharingChoice = $0
+                                        ? EconomyKit.ReferenceDataSharing.allowed.rawValue
+                                        : EconomyKit.ReferenceDataSharing.declined.rawValue
+                                    sharingToggleTouched = true
+                                }))
                             .accessibilityIdentifier("tour.sharingToggle")
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
                             showPrivacy = true
