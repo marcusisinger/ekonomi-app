@@ -113,7 +113,7 @@ struct HouseholdSettingsView: View {
         let copy = copyCurrentDataToNewHousehold && sourceID != nil
         householdError = nil
         let household = householdStore.addHousehold(named: name)
-        if copy, let sourceID {
+        if copy, let sourceID, sourceID != household.id {
             do {
                 try HouseholdDataFiles.copyHouseholdData(from: sourceID, to: household.id, in: HouseholdDataFiles.documentDirectory)
             } catch {

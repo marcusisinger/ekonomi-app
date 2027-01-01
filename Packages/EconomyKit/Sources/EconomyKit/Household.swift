@@ -127,6 +127,17 @@ public final class HouseholdStore: ObservableObject {
 
     @discardableResult
     public func addHousehold(named name: String) -> Household {
+        if let index = households.firstIndex(where: {
+            $0.name.trimmingCharacters(in: .whitespaces).isEmpty && $0.members.isEmpty
+        }) {
+            households[index].name = name
+            households = households
+            selectedHouseholdID = households[index].id
+            defaults.set(households[index].id.uuidString, forKey: Self.selectedHouseholdKey)
+            save()
+            validateMemberPick()
+            return households[index]
+        }
         let household = Household(name: name)
         households.append(household)
         selectedHouseholdID = household.id
@@ -278,6 +289,16 @@ public final class HouseholdStore {
 
     @discardableResult
     public func addHousehold(named name: String) -> Household {
+        if let index = households.firstIndex(where: {
+            $0.name.trimmingCharacters(in: .whitespaces).isEmpty && $0.members.isEmpty
+        }) {
+            households[index].name = name
+            selectedHouseholdID = households[index].id
+            defaults.set(households[index].id.uuidString, forKey: Self.selectedHouseholdKey)
+            save()
+            validateMemberPick()
+            return households[index]
+        }
         let household = Household(name: name)
         households.append(household)
         selectedHouseholdID = household.id

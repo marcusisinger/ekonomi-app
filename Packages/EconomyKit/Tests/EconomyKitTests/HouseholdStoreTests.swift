@@ -24,6 +24,31 @@ final class HouseholdStoreTests: XCTestCase {
         XCTAssertTrue(store.household.members.isEmpty)
     }
 
+    func testFirstNamedHouseholdReusesEmptyPlaceholder() {
+        let store = HouseholdStore(defaults: defaults)
+        let placeholderID = store.household.id
+
+        let household = store.addHousehold(named: "Rudeboksvägen")
+
+        XCTAssertEqual(store.households.count, 1)
+        XCTAssertEqual(household.id, placeholderID)
+        XCTAssertEqual(store.household.name, "Rudeboksvägen")
+        XCTAssertEqual(store.selectedHouseholdID, placeholderID)
+    }
+
+    func testAddingHouseholdReusesPlaceholderFromExistingSave() throws {
+        let placeholder = Household(name: "")
+        let named = Household(name: "Rudeboksvägen")
+        defaults.set(try JSONEncoder().encode([placeholder, named]), forKey: "households")
+        let store = HouseholdStore(defaults: defaults)
+
+        let added = store.addHousehold(named: "Sommarstugan")
+
+        XCTAssertEqual(store.households.count, 2)
+        XCTAssertEqual(added.id, placeholder.id)
+        XCTAssertFalse(store.households.contains { $0.name.isEmpty })
+    }
+
     func testLegacySingleHouseholdMigrates() throws {
         let legacy = Household(name: "Gamla villan", members: [HouseholdMember(name: "Anna")])
         let data = try JSONEncoder().encode(legacy)
