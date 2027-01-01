@@ -1,30 +1,49 @@
 import XCTest
 
 final class RiksdalerPrivacyConsentTests: XCTestCase {
-    func testConsentTogglePreselectedAndWarnsWhenDisabled() throws {
+    func testConsentRequiresDecisionAndWarnsOnContinue() throws {
         let app = launchTour()
         goToIncome(app)
 
         let toggle = app.switches["tour.sharingToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.value as? String, "1",
-                       "Sharing should be preselected")
-        XCTAssertTrue(waitForNextEnabled(app),
-                      "Preselected consent should allow Next")
+        XCTAssertEqual(toggle.value as? String, "0",
+                       "Sharing must not be preselected")
+        XCTAssertFalse(app.buttons["tour.skip"].exists,
+                       "Skip must stay hidden before a decision")
 
-        tapSharingToggle(app)
-        let warning = app.staticTexts["tour.sharingWarning"]
-        XCTAssertTrue(warning.waitForExistence(timeout: 5),
-                      "Opting out should explain the salary limitation")
-        XCTAssertTrue(waitForNextEnabled(app),
-                      "Opting out should still allow continuing")
+        app.buttons["tour.next"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5),
+                      "Continue without a decision should show a warning")
+        XCTAssertTrue(app.alerts.firstMatch.buttons["tour.sharingWarningCancel"]
+            .waitForExistence(timeout: 5))
+        app.alerts.firstMatch.buttons["tour.sharingWarningCancel"].tap()
+        XCTAssertTrue(waitForAlertToDismiss(app))
+
+        app.buttons["tour.next"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.buttons["tour.sharingDecline"]
+            .waitForExistence(timeout: 5))
+        app.alerts.firstMatch.buttons["tour.sharingDecline"].tap()
+
+        XCTAssertTrue(app.buttons["tour.skip"].waitForExistence(timeout: 5),
+                      "Skip should appear after a decision")
+        XCTAssertTrue(app.staticTexts["tour.sharingWarning"].waitForExistence(timeout: 5),
+                      "Declining should explain the salary limitation")
         tapNext(app)
         waitForStep(app, 2)
         app.terminate()
     }
 
-    func testSkipStillDeclinesConsent() throws {
+    func testSkipAppearsAfterConsentDecision() throws {
         let app = launchTour()
+        goToIncome(app)
+        XCTAssertFalse(app.buttons["tour.skip"].exists,
+                       "Skip must stay hidden before a decision")
+
+        tapSharingToggle(app)
+        XCTAssertTrue(app.buttons["tour.skip"].waitForExistence(timeout: 5),
+                      "Skip should appear after an explicit choice")
         app.buttons["tour.skip"].tap()
         XCTAssertTrue(app.tabBars.element(boundBy: 0).waitForExistence(timeout: 15))
         app.terminate()
@@ -33,6 +52,7 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     func testSetupFields() throws {
         let app = launchTour()
         goToIncome(app)
+        tapSharingToggle(app) // Explicitly allow reference-data sharing.
         tapNext(app) // Income -> Budget
         waitForStep(app, 2)
         tapNext(app) // Budget -> Loans
@@ -82,6 +102,16 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         while Date() < deadline {
             let next = app.buttons["tour.next"]
             if next.waitForExistence(timeout: 0.1), next.isEnabled {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func waitForAlertToDismiss(_ app: XCUIApplication) -> Bool {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if !app.alerts.firstMatch.waitForExistence(timeout: 0.1) {
                 return true
             }
         }

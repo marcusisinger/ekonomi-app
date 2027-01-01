@@ -38,8 +38,9 @@ public struct GuidedTour: View {
     @AppStorage(EconomyKit.ReferenceDataSharing.storageKey) private var sharingChoice = EconomyKit.ReferenceDataSharing.undecided.rawValue
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
-    @State private var sharingAllowed = ReferenceDataSharing.current != .declined
+    @State private var sharingAllowed = ReferenceDataSharing.current == .allowed
     @State private var showPrivacy = false
+    @State private var showSharingWarning = false
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
 
@@ -136,7 +137,7 @@ public struct GuidedTour: View {
                             .onChange(of: sharingAllowed) { _, allowed in
                                 setSharingChoice(allowed)
                             }
-                        if !sharingAllowed {
+                        if sharingChoice == EconomyKit.ReferenceDataSharing.declined.rawValue {
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "exclamationmark.triangle")
                                     .font(.callout)
@@ -230,15 +231,17 @@ public struct GuidedTour: View {
                 }
 
                 HStack {
-                    Button(swedish ? "Hoppa över" : "Skip") {
-                        // Skipping the tour must not silently grant consent.
-                        if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
-                            setSharingChoice(false)
+                    if sharingChoice != EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                        Button(swedish ? "Hoppa över" : "Skip") {
+                            // Skipping the tour must not silently grant consent.
+                            if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                                setSharingChoice(false)
+                            }
+                            finish()
                         }
-                        finish()
+                        .tint(.secondary)
+                        .accessibilityIdentifier("tour.skip")
                     }
-                    .tint(.secondary)
-                    .accessibilityIdentifier("tour.skip")
                     Spacer()
                     if stepIndex > 0 {
                         Button(swedish ? "Tillbaka" : "Back") {
@@ -246,6 +249,10 @@ public struct GuidedTour: View {
                         }
                     }
                     Button {
+                        if isIncomeStep && sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
+                            showSharingWarning = true
+                            return
+                        }
                         if isLast { finish() } else { stepIndex += 1 }
                     } label: {
                         Text(isLast ? (swedish ? "Börja" : "Get started") : (swedish ? "Nästa" : "Next"))
@@ -263,6 +270,23 @@ public struct GuidedTour: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { EmptyView() }
             }
+            .alert(swedish ? "Välj delning av kommun och år" : "Choose whether to share municipality and year",
+                   isPresented: $showSharingWarning) {
+                Button(swedish ? "Tillåt delning" : "Allow sharing") {
+                    setSharingChoice(true)
+                }
+                .accessibilityIdentifier("tour.sharingAllow")
+                Button(swedish ? "Dela inte" : "Do not share") {
+                    setSharingChoice(false)
+                }
+                .accessibilityIdentifier("tour.sharingDecline")
+                Button(swedish ? "Avbryt" : "Cancel", role: .cancel) {}
+                .accessibilityIdentifier("tour.sharingWarningCancel")
+            } message: {
+                Text(swedish
+                     ? "Välj om du vill dela kommun och år för att hämta skattetabeller. Dina ekonomiska uppgifter stannar på enheten."
+                     : "Choose whether to share municipality and year to fetch tax tables. Your household financial data stays on this device.")
+            }
             #if os(iOS)
             .fullScreenCover(isPresented: $showPrivacy) {
                 TourSafariView(url: privacyURL)
@@ -272,16 +296,16 @@ public struct GuidedTour: View {
     }
 
     private func setSharingChoice(_ allowed: Bool) {
+        sharingAllowed = allowed
         let choice: EconomyKit.ReferenceDataSharing = allowed ? .allowed : .declined
         sharingChoice = choice.rawValue
         EconomyKit.ReferenceDataSharing.set(choice)
     }
 
     private func finish() {
-        // Continuing with the preselected switch records that choice. Skip
-        // handles an undecided choice separately and always declines it.
+        // A missing choice must never silently grant consent.
         if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
-            setSharingChoice(sharingAllowed)
+            setSharingChoice(false)
         }
         hasShownOnboarding = true
     }
