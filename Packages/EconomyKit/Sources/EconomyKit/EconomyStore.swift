@@ -34,7 +34,9 @@ public struct EconomyValues: Equatable, Sendable {
     public var languageCode: String = String(Locale.preferredLanguages.first?.prefix(2) ?? "en")
     /// Global tip visibility, persisted in UserDefaults and shared by Settings and Home.
     public var tipsEnabled: Bool = true
-    /// Home amounts are rounded for a quick overview; Budget and Loans stay exact.
+    /// Home and Budget summary amounts are rounded for a quick overview.
+    /// Budget editors and Loans stay exact. The property name is retained for
+    /// compatibility with the existing persisted preference key.
     public var roundHomeAmounts: Bool = true
     /// Use compact thousands on Home ("1 tkr" / "1k kr") instead of full amounts.
     public var abbreviateHomeAmounts: Bool = false

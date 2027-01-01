@@ -34,6 +34,16 @@ public enum EconomyLocale {
         Int((Double(value) / 50).rounded() * 50)
     }
 
+    /// Budget summaries use the same display preference as Home. The stored
+    /// subcategory values remain exact; only these presented totals change.
+    public static func budgetAmount(_ value: Int, rounded: Bool) -> Int {
+        rounded ? roundedToNearest50(value) : value
+    }
+
+    public static func budgetAmount(_ value: Int) -> Int {
+        budgetAmount(value, rounded: EconomyStore.shared.values.roundHomeAmounts)
+    }
+
     /// Home overview amounts are approximate; the approximation marker keeps
     /// them distinct from exact figures in Budget and Loans.
     public static func approximateKr(_ value: Int) -> String {

@@ -167,7 +167,7 @@ struct BalanceRow: View {
             Label {
                 VStack(alignment: .leading, spacing: 15) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(EconomyLocale.kr(balance.afterSavings)) kr")
+                        Text("\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.afterSavings))) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
                             .accessibilityIdentifier("budget-balance-amount")
@@ -179,8 +179,8 @@ struct BalanceRow: View {
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
                         Text(EconomyLocale.isSwedish
-                             ? "\(EconomyLocale.kr(balance.absolute)) kr inkl. sparande"
-                             : "\(EconomyLocale.kr(balance.absolute)) kr incl. savings")
+                             ? "\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.absolute))) kr inkl. sparande"
+                             : "\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.absolute))) kr incl. savings")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("budget-balance-footnote")
@@ -301,7 +301,7 @@ struct CategoryRow: View {
             .labelStyle(CustomLabelStyle())
 
         }
-        .badge(category.sum)
+        .badge(EconomyLocale.budgetAmount(category.sum))
     }
 }
 

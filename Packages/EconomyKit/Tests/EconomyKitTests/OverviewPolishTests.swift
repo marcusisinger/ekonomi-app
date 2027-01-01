@@ -14,6 +14,13 @@ final class OverviewPolishTests: XCTestCase {
         XCTAssertEqual(EconomyLocale.roundedToNearest50(-25), -50)
     }
 
+    func testBudgetSummariesUseTheSameFiftyKrPreference() {
+        XCTAssertEqual(EconomyLocale.budgetAmount(64_527, rounded: true), 64_550)
+        XCTAssertEqual(EconomyLocale.budgetAmount(-28_506, rounded: true), -28_500)
+        XCTAssertEqual(EconomyLocale.budgetAmount(-3_110, rounded: true), -3_100)
+        XCTAssertEqual(EconomyLocale.budgetAmount(64_527, rounded: false), 64_527)
+    }
+
     func testApproximateAmountIsMarked() {
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).hasPrefix("≈ "))
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("65 800"))
