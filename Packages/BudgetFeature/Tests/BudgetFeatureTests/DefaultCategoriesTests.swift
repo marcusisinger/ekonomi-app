@@ -67,4 +67,21 @@ final class DefaultCategoriesTests: XCTestCase {
         XCTAssertTrue(missing.contains { $0.key == "livsmedel" })
         XCTAssertFalse(missing.contains { $0.type == .income })
     }
+
+    func testInitialChoiceReusesExistingDefaultCategory() {
+        let food = DefaultCategories.category(for: DefaultCategories.def(forKey: "livsmedel")!)
+        let choice = DefaultCategories.initialChoice(
+            bankCategory: "Mat", payee: "Till Matkonto", type: .expense, existing: [food])
+        XCTAssertEqual(choice, food.id)
+    }
+
+    func testInitialChoiceReusesExistingGenericCategory() {
+        let other = DefaultCategories.category(for: DefaultCategories.def(forKey: "ovrigt")!)
+        let examples = [("Mat & dryck", "Till Matkonto"), ("Sparande & placeringar", "Till Närtid")]
+        for (bankCategory, payee) in examples {
+            let choice = DefaultCategories.initialChoice(
+                bankCategory: bankCategory, payee: payee, type: .expense, existing: [other])
+            XCTAssertEqual(choice, other.id)
+        }
+    }
 }

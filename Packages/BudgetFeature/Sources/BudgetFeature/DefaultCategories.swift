@@ -157,6 +157,32 @@ public enum DefaultCategories {
         def(forKey: type == .income ? "ovrig-inkomst" : "ovrigt")
     }
 
+    /// Resolve the initial category for an imported suggestion. Existing
+    /// categories are preferred, including defaults already in the budget;
+    /// otherwise return the sentinel offered by the picker.
+    public static func initialChoice(
+        bankCategory: String?,
+        payee: String,
+        type: CategoryType,
+        existing: [Category]
+    ) -> UUID? {
+        for candidate in [bankCategory, payee].compactMap({ $0 }) {
+            if let match = existing.first(where: {
+                $0.categoryType == type && titleMatches($0.title, candidate)
+            }) {
+                return match.id
+            }
+        }
+        guard let def = matching(bankCategory: bankCategory, payee: payee, type: type)
+                ?? generic(for: type) else { return nil }
+        if let match = existing.first(where: {
+            $0.categoryType == type && titleMatches($0.title, def.title)
+        }) {
+            return match.id
+        }
+        return sentinelID(forKey: def.key)
+    }
+
     /// A fresh, empty category carrying the default's identity.
     public static func category(for def: DefaultCategoryDef) -> Category {
         Category(symbol: def.symbol, color: def.color, title: def.title,

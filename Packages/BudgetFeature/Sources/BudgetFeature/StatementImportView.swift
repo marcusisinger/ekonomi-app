@@ -192,19 +192,15 @@ struct StatementImportView: View {
         }
     }
 
-    /// Initial picker choice for a suggestion: existing category by
-    /// folded title match, else a default sentinel, else nil (new).
+    /// Initial picker choice for a suggestion. The model resolves existing
+    /// categories before returning a default sentinel, so the selection always
+    /// has a corresponding row in the picker.
     static func initialChoice(for suggestion: StatementImport.Suggestion, in existing: [Category]) -> UUID? {
-        let type: CategoryType = suggestion.isIncome ? .income : .expense
-        for candidate in [suggestion.bankCategory, suggestion.payee].compactMap({ $0 }) {
-            if let match = existing.first(where: { $0.categoryType == type && DefaultCategories.titleMatches($0.title, candidate) }) {
-                return match.id
-            }
-        }
-        let def = DefaultCategories.matching(bankCategory: suggestion.bankCategory,
-                                             payee: suggestion.payee, type: type)
-            ?? DefaultCategories.generic(for: type)
-        return def.flatMap { DefaultCategories.sentinelID(forKey: $0.key) }
+        DefaultCategories.initialChoice(
+            bankCategory: suggestion.bankCategory,
+            payee: suggestion.payee,
+            type: suggestion.isIncome ? .income : .expense,
+            existing: existing)
     }
 
     /// Resolve the chosen target to an index in `updated`, creating
