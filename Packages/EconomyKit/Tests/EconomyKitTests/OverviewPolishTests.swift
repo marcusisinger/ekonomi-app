@@ -26,21 +26,23 @@ final class OverviewPolishTests: XCTestCase {
         XCTAssertEqual(EconomyLocale.roundedForDisplay(1_250), 1_500)
         XCTAssertEqual(EconomyLocale.roundedForDisplay(9_999), 10_000)
         XCTAssertEqual(EconomyLocale.roundedForDisplay(10_000), 10_000)
-        XCTAssertEqual(EconomyLocale.roundedForDisplay(12_500), 15_000)
-        XCTAssertEqual(EconomyLocale.roundedForDisplay(-12_500), -15_000)
-        XCTAssertEqual(EconomyLocale.roundedForDisplay(65_777), 65_000)
+        XCTAssertEqual(EconomyLocale.roundedForDisplay(12_500), 13_000)
+        XCTAssertEqual(EconomyLocale.roundedForDisplay(-12_500), -13_000)
+        XCTAssertEqual(EconomyLocale.roundedForDisplay(38_600), 39_000)
+        XCTAssertEqual(EconomyLocale.roundedForDisplay(65_777), 66_000)
     }
 
     func testBudgetSummariesUseMagnitudeBasedRounding() {
         XCTAssertEqual(EconomyLocale.budgetAmount(64_527, rounded: true), 65_000)
-        XCTAssertEqual(EconomyLocale.budgetAmount(-28_506, rounded: true), -30_000)
+        XCTAssertEqual(EconomyLocale.budgetAmount(-28_506, rounded: true), -29_000)
         XCTAssertEqual(EconomyLocale.budgetAmount(-3_110, rounded: true), -3_000)
         XCTAssertEqual(EconomyLocale.budgetAmount(64_527, rounded: false), 64_527)
         XCTAssertEqual(EconomyLocale.budgetAmount(21, rounded: true), 20)
         XCTAssertEqual(EconomyLocale.budgetAmount(-21, rounded: true), -20)
         XCTAssertEqual(EconomyLocale.budgetAmount(49, rounded: true), 50)
         XCTAssertEqual(EconomyLocale.budgetAmount(1_250, rounded: true), 1_500)
-        XCTAssertEqual(EconomyLocale.budgetAmount(12_500, rounded: true), 15_000)
+        XCTAssertEqual(EconomyLocale.budgetAmount(12_500, rounded: true), 13_000)
+        XCTAssertEqual(EconomyLocale.budgetAmount(38_600, rounded: true), 39_000)
     }
 
     func testBudgetItemFormatterRoundsOnlyPresentation() {
@@ -54,10 +56,11 @@ final class OverviewPolishTests: XCTestCase {
 
         let large = EconomyLocale.roundedBudgetItemFormatter500
         XCTAssertEqual(large.string(from: NSNumber(value: 1_250)), "1 500")
+        XCTAssertEqual(large.string(for: NSNumber(value: 1_250)), "1 500")
         XCTAssertEqual(large.number(from: "1250")?.intValue, 1_250)
 
-        let huge = EconomyLocale.roundedBudgetItemFormatter5000
-        XCTAssertEqual(huge.string(from: NSNumber(value: 12_500)), "15 000")
+        let huge = EconomyLocale.roundedBudgetItemFormatter1000
+        XCTAssertEqual(huge.string(from: NSNumber(value: 12_500)), "13 000")
         XCTAssertEqual(huge.number(from: "12500")?.intValue, 12_500)
 
         XCTAssertEqual(EconomyLocale.budgetKr(64_527, rounded: true), "65 000")
@@ -72,12 +75,13 @@ final class OverviewPolishTests: XCTestCase {
 
         XCTAssertEqual(copied.roundingIncrement?.intValue, 500)
         XCTAssertEqual(copied.string(from: NSNumber(value: 1_250)), "1 500")
+        XCTAssertEqual(copied.string(for: NSNumber(value: 1_250)), "1 500")
         XCTAssertEqual(copied.number(from: "1250")?.intValue, 1_250)
     }
 
     func testApproximateAmountIsMarked() {
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).hasPrefix("≈ "))
-        XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("65 000"))
+        XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("66 000"))
     }
 
     func testOverviewAmountCanUseExactOrRoundedFullAmounts() {
@@ -86,10 +90,10 @@ final class OverviewPolishTests: XCTestCase {
             "65 777 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(65_777, rounded: true, abbreviated: false, swedish: false),
-            "≈ 65 000 kr")
+            "≈ 66 000 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(-43_509, rounded: true, abbreviated: false, swedish: true),
-            "≈ −45 000 kr")
+            "≈ −44 000 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(21, rounded: true, abbreviated: false, swedish: false),
             "≈ 20 kr")
@@ -123,11 +127,11 @@ final class OverviewPolishTests: XCTestCase {
         XCTAssertEqual(
             EconomyLocale.overviewAmount(12_000, rounded: true, abbreviated: true, swedish: true,
                                          suffix: "kr/mån"),
-            "≈ 10 tkr/mån")
+            "≈ 12 tkr/mån")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(12_000, rounded: true, abbreviated: true, swedish: false,
                                          suffix: "kr/mo"),
-            "≈ 10k kr/mo")
+            "≈ 12k kr/mo")
     }
 
     func testDisplayPreferencesPersistAndReset() {

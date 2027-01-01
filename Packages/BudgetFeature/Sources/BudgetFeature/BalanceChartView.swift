@@ -8,6 +8,8 @@ import EconomyKit
 /// every slice with share and amount, and taps through to the category.
 /// The single-category variant is embedded in the category editor.
 struct BalanceView: View {
+    @StateObject private var economy = EconomyStoreModel()
+
     let category: Category?
     let categories: [Category]?
     let balance: Balance?
@@ -24,6 +26,7 @@ struct BalanceView: View {
     }
 
     private var swedish: Bool { EconomyLocale.isSwedish }
+    private var roundedAmounts: Bool { economy.values.roundHomeAmounts }
 
     var body: some View {
         if let category {
@@ -134,7 +137,7 @@ struct BalanceView: View {
                         .frame(height: 240)
                         .overlay {
                             VStack(spacing: 2) {
-                                Text("\(EconomyLocale.budgetKr(totalExpenses)) kr")
+                                Text("\(EconomyLocale.budgetKr(totalExpenses, rounded: roundedAmounts)) kr")
                                     .font(.title2).bold()
                                 Text(swedish ? "per månad" : "per month")
                                     .font(.caption)
@@ -354,7 +357,7 @@ struct BalanceView: View {
             .chartYAxis(.hidden)
             .frame(height: 220)
             .overlay {
-                Text("\(EconomyLocale.budgetKr(total)) kr")
+                Text("\(EconomyLocale.budgetKr(total, rounded: roundedAmounts)) kr")
                     .font(.title2).bold()
             }
 

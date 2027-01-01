@@ -88,8 +88,8 @@ struct SettingsView: View {
                        ))
                     .accessibilityIdentifier("settings.roundHomeAmounts")
                 Text(EconomyLocale.isSwedish
-                     ? "Belopp avrundas till närmaste 10 kr under 50 kr, närmaste 50 kr för 50–999 kr, närmaste 500 kr för 1 000–9 999 kr och närmaste 5 000 kr för 10 000 kr+."
-                     : "Amounts round to the nearest 10 kr below 50 kr, nearest 50 kr for 50–999 kr, nearest 500 kr for 1,000–9,999 kr, and nearest 5,000 kr for 10,000 kr+.")
+                     ? "Belopp avrundas till närmaste 10 kr under 50 kr, närmaste 50 kr för 50–999 kr, närmaste 500 kr för 1 000–9 999 kr och närmaste 1 000 kr för 10 000 kr+."
+                     : "Amounts round to the nearest 10 kr below 50 kr, nearest 50 kr for 50–999 kr, nearest 500 kr for 1,000–9,999 kr, and nearest 1,000 kr for 10,000 kr+.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings.roundingExplanation")

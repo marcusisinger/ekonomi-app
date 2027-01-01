@@ -21,6 +21,13 @@ private final class BudgetItemNumberFormatter: NumberFormatter, @unchecked Senda
         let rounded = Int((Double(value) / Double(increment)).rounded() * Double(increment))
         return EconomyLocale.kr(rounded)
     }
+
+    /// UIKit's TextField can use stringForObjectValue: directly instead of
+    /// calling string(from:). Route both paths through the same rounding.
+    override func string(for obj: Any?) -> String? {
+        guard let number = obj as? NSNumber else { return super.string(for: obj) }
+        return string(from: number)
+    }
 }
 
 /// Locale helpers shared across features (ported from loan-app).
@@ -54,7 +61,9 @@ public enum EconomyLocale {
     public static let roundedBudgetItemFormatter = makeBudgetItemFormatter(increment: 50)
     public static let roundedBudgetItemFormatter10 = makeBudgetItemFormatter(increment: 10)
     public static let roundedBudgetItemFormatter500 = makeBudgetItemFormatter(increment: 500)
-    public static let roundedBudgetItemFormatter5000 = makeBudgetItemFormatter(increment: 5000)
+    public static let roundedBudgetItemFormatter1000 = makeBudgetItemFormatter(increment: 1000)
+    // Source compatibility for the earlier large-amount formatter name.
+    public static let roundedBudgetItemFormatter5000 = roundedBudgetItemFormatter1000
 
     public static func kr(_ value: Int) -> String {
         krFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
@@ -83,12 +92,12 @@ public enum EconomyLocale {
         if magnitude < 50 { return 10 }
         if magnitude < 1_000 { return 50 }
         if magnitude < 10_000 { return 500 }
-        return 5_000
+        return 1_000
     }
 
     /// Round using the confirmed magnitude-based rule: below 50 kr uses 10 kr
     /// increments, 50...999 kr uses 50 kr, 1 000...9 999 kr uses 500 kr, and
-    /// 10 000 kr or more uses 5 000 kr. Range selection uses absolute value.
+    /// 10 000 kr or more uses 1 000 kr. Range selection uses absolute value.
     public static func roundedForDisplay(_ value: Int) -> Int {
         roundedToNearest(value, increment: roundingIncrement(for: value))
     }
@@ -117,7 +126,7 @@ public enum EconomyLocale {
         case 10: return roundedBudgetItemFormatter10
         case 50: return roundedBudgetItemFormatter
         case 500: return roundedBudgetItemFormatter500
-        default: return roundedBudgetItemFormatter5000
+        default: return roundedBudgetItemFormatter1000
         }
     }
 
