@@ -1,18 +1,23 @@
 import XCTest
 
 final class RiksdalerPrivacyConsentTests: XCTestCase {
-    func testFirstLaunchRequiresConsentToggle() throws {
+    func testConsentTogglePreselectedAndWarnsWhenDisabled() throws {
         let app = launchTour()
         goToIncome(app)
 
         let toggle = app.switches["tour.sharingToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["tour.next"].isEnabled,
-                       "Next must wait for an explicit sharing choice")
+        XCTAssertEqual(toggle.value as? String, "1",
+                       "Sharing should be preselected")
+        XCTAssertTrue(waitForNextEnabled(app),
+                      "Preselected consent should allow Next")
 
-        // Turning the toggle on records an explicit allow choice.
         tapSharingToggle(app)
-        XCTAssertTrue(waitForNextEnabled(app), "Next should enable after consent")
+        let warning = app.staticTexts["tour.sharingWarning"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5),
+                      "Opting out should explain the salary limitation")
+        XCTAssertTrue(waitForNextEnabled(app),
+                      "Opting out should still allow continuing")
         tapNext(app)
         waitForStep(app, 2)
         app.terminate()
@@ -28,7 +33,6 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     func testSetupFields() throws {
         let app = launchTour()
         goToIncome(app)
-        tapSharingToggle(app)
         tapNext(app) // Income -> Budget
         waitForStep(app, 2)
         tapNext(app) // Budget -> Loans

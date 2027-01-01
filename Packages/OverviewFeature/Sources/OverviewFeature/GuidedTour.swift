@@ -31,15 +31,14 @@ private struct TourStep {
 
 /// First-launch guided tour, shown once at app entry over the Hem tab.
 /// Replaces the two-step SalaryFeature onboarding and the SkuldfriFeature
-/// onboarding. Each step can jump straight to its tab; finishing (or
-/// skipping) marks `hasShownOnboarding`, and Settings can show it again.
+/// onboarding. Finishing (or skipping) marks `hasShownOnboarding`, and
+/// Settings can show it again.
 public struct GuidedTour: View {
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
     @AppStorage(EconomyKit.ReferenceDataSharing.storageKey) private var sharingChoice = EconomyKit.ReferenceDataSharing.undecided.rawValue
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
-    @State private var sharingAllowed = ReferenceDataSharing.current == .allowed
-    @State private var sharingToggleTouched = false
+    @State private var sharingAllowed = ReferenceDataSharing.current != .declined
     @State private var showPrivacy = false
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
@@ -82,12 +81,6 @@ public struct GuidedTour: View {
     private var step: TourStep { steps[stepIndex] }
     private var isLast: Bool { stepIndex == steps.count - 1 }
     private var isIncomeStep: Bool { step.tab == .salary }
-    private var isSharingChoiceRequired: Bool {
-        isIncomeStep &&
-        sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue &&
-        !sharingToggleTouched
-    }
-
     private var privacyURL: URL {
         URL(string: "https://marcusisinger.github.io/ekonomi-app/")!
     }
@@ -136,16 +129,29 @@ public struct GuidedTour: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Toggle(swedish
-                               ? "Dela kommun och år för skattetabeller"
-                               : "Share municipality and year for tax tables",
+                               ? "Dela kommun och år"
+                               : "Share municipality and year",
                                isOn: $sharingAllowed)
                             .accessibilityIdentifier("tour.sharingToggle")
                             .onChange(of: sharingAllowed) { _, allowed in
-                                sharingChoice = allowed
-                                    ? EconomyKit.ReferenceDataSharing.allowed.rawValue
-                                    : EconomyKit.ReferenceDataSharing.declined.rawValue
-                                sharingToggleTouched = true
+                                setSharingChoice(allowed)
                             }
+                        if !sharingAllowed {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.callout)
+                                    .foregroundStyle(.orange)
+                                Text(swedish
+                                     ? "Lön efter skatt fungerar inte korrekt utan skattetabeller. Slå på delningen för att hämta dem."
+                                     : "Salary after tax will not be calculated correctly without tax tables. Turn on sharing to fetch them.")
+                                    .font(.callout)
+                                    .foregroundStyle(.orange)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("tour.sharingWarning")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
                             #if os(iOS)
                             showPrivacy = true
@@ -227,7 +233,7 @@ public struct GuidedTour: View {
                     Button(swedish ? "Hoppa över" : "Skip") {
                         // Skipping the tour must not silently grant consent.
                         if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
-                            sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
+                            setSharingChoice(false)
                         }
                         finish()
                     }
@@ -240,17 +246,12 @@ public struct GuidedTour: View {
                         }
                     }
                     Button {
-                        if isSharingChoiceRequired {
-                            // Require an explicit choice before continuing.
-                            return
-                        }
                         if isLast { finish() } else { stepIndex += 1 }
                     } label: {
                         Text(isLast ? (swedish ? "Börja" : "Get started") : (swedish ? "Nästa" : "Next"))
                             .accessibilityIdentifier("tour.next")
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isSharingChoiceRequired)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
@@ -270,10 +271,17 @@ public struct GuidedTour: View {
         }
     }
 
+    private func setSharingChoice(_ allowed: Bool) {
+        let choice: EconomyKit.ReferenceDataSharing = allowed ? .allowed : .declined
+        sharingChoice = choice.rawValue
+        EconomyKit.ReferenceDataSharing.set(choice)
+    }
+
     private func finish() {
-        // Skipping or finishing without an explicit choice must not grant consent.
+        // Continuing with the preselected switch records that choice. Skip
+        // handles an undecided choice separately and always declines it.
         if sharingChoice == EconomyKit.ReferenceDataSharing.undecided.rawValue {
-            sharingChoice = EconomyKit.ReferenceDataSharing.declined.rawValue
+            setSharingChoice(sharingAllowed)
         }
         hasShownOnboarding = true
     }
