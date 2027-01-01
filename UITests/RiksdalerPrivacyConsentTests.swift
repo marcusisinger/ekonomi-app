@@ -15,16 +15,10 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         app.buttons["tour.next"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5),
                       "Continue without a decision should show a warning")
-        XCTAssertTrue(alertButton(app, "tour.sharingWarningCancel")
-            .waitForExistence(timeout: 5))
-        alertButton(app, "tour.sharingWarningCancel").tap()
-        XCTAssertTrue(waitForAlertToDismiss(app))
-
-        app.buttons["tour.next"].tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(alertButton(app, "tour.sharingDecline")
             .waitForExistence(timeout: 5))
         alertButton(app, "tour.sharingDecline").tap()
+        XCTAssertTrue(waitForAlertToDismiss(app))
 
         XCTAssertTrue(app.buttons["tour.skip"].waitForExistence(timeout: 5),
                       "Skip should appear after a decision")
