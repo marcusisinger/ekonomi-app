@@ -167,7 +167,7 @@ struct BalanceRow: View {
             Label {
                 VStack(alignment: .leading, spacing: 15) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.afterSavings))) kr")
+                        Text("\(EconomyLocale.budgetKr(balance.afterSavings)) kr")
                             .fontWeight(.bold)
                             .foregroundStyle(textColor)
                             .accessibilityIdentifier("budget-balance-amount")
@@ -179,8 +179,8 @@ struct BalanceRow: View {
                         .padding(.vertical, 3)
                     if balance.savings > 0 {
                         Text(EconomyLocale.isSwedish
-                             ? "\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.absolute))) kr inkl. sparande"
-                             : "\(EconomyLocale.kr(EconomyLocale.budgetAmount(balance.absolute))) kr incl. savings")
+                             ? "\(EconomyLocale.budgetKr(balance.absolute)) kr inkl. sparande"
+                             : "\(EconomyLocale.budgetKr(balance.absolute)) kr incl. savings")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("budget-balance-footnote")
@@ -342,7 +342,7 @@ struct SubcategoryRow: View {
                             ? "Den här personen har föräldrapenning kopplad i budgeten, så lönen räknas inte in just nu. Ta bort föräldrapenningen för att slå på lönen igen."
                             : "This person has parental leave linked in the budget, so their salary is not counted right now. Remove the parental leave link to turn the salary back on.")
                 }
-                Text("\(EconomyLocale.kr(subcategory.value)) kr")
+                Text("\(EconomyLocale.budgetKr(subcategory.value)) kr")
                     .fontWeight(.bold)
                     .foregroundStyle(subcategory.isPaused ? .secondary : .primary)
                 rowMenuButton
@@ -353,7 +353,7 @@ struct SubcategoryRow: View {
                 TextField(EconomyLocale.isSwedish ? "Beskrivning" : "Description", text: $subcategory.name)
                     .focused(focusedSub, equals: subcategory)
                 Divider()
-                TextField("kr", value: $subcategory.value, formatter: EconomyLocale.krFormatter)
+                TextField("kr", value: $subcategory.value, formatter: EconomyLocale.budgetItemFormatter)
                     .focused(focusedSub, equals: subcategory)
                     .fontWeight(.bold)
                     .multilineTextAlignment(.trailing)
@@ -472,7 +472,7 @@ struct CategoryEditor: View {
                     TextField(EconomyLocale.isSwedish ? "Ny kategori" : "New category", text: $category.title)
                         .font(.title2.weight(.semibold))
                     Spacer()
-                    Text("\(EconomyLocale.kr(category.sum)) kr")
+                    Text("\(EconomyLocale.budgetKr(category.sum)) kr")
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }

@@ -134,7 +134,7 @@ struct BalanceView: View {
                         .frame(height: 240)
                         .overlay {
                             VStack(spacing: 2) {
-                                Text("\(EconomyLocale.kr(totalExpenses)) kr")
+                                Text("\(EconomyLocale.budgetKr(totalExpenses)) kr")
                                     .font(.title2).bold()
                                 Text(swedish ? "per månad" : "per month")
                                     .font(.caption)
@@ -151,8 +151,8 @@ struct BalanceView: View {
 
                 if pausedTotal > 0 {
                     Text(swedish
-                         ? "Pausade rader räknas inte in: \(EconomyLocale.kr(pausedTotal)) kr"
-                         : "Paused rows are not counted: \(EconomyLocale.kr(pausedTotal)) kr")
+                         ? "Pausade rader räknas inte in: \(EconomyLocale.budgetKr(pausedTotal)) kr"
+                         : "Paused rows are not counted: \(EconomyLocale.budgetKr(pausedTotal)) kr")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)
@@ -187,13 +187,13 @@ struct BalanceView: View {
 
     private var contextLine: String {
         guard let balance, balance.income > 0 else {
-            return "\(EconomyLocale.kr(totalExpenses)) kr \(swedish ? "per månad · planerade utgifter" : "per month · planned expenses")"
+            return "\(EconomyLocale.budgetKr(totalExpenses)) kr \(swedish ? "per månad · planerade utgifter" : "per month · planned expenses")"
         }
-        let spent = "\(EconomyLocale.kr(-balance.expenses)) kr \(swedish ? "av" : "of") \(EconomyLocale.kr(balance.income)) kr \(swedish ? "inkomst" : "income")"
+        let spent = "\(EconomyLocale.budgetKr(-balance.expenses)) kr \(swedish ? "av" : "of") \(EconomyLocale.budgetKr(balance.income)) kr \(swedish ? "inkomst" : "income")"
         if balance.absolute >= 0 {
-            return "\(spent) · \(EconomyLocale.kr(balance.absolute)) kr \(swedish ? "kvar" : "left")"
+            return "\(spent) · \(EconomyLocale.budgetKr(balance.absolute)) kr \(swedish ? "kvar" : "left")"
         }
-        return "\(spent) · \(EconomyLocale.kr(-balance.absolute)) kr \(swedish ? "underskott" : "deficit")"
+        return "\(spent) · \(EconomyLocale.budgetKr(-balance.absolute)) kr \(swedish ? "underskott" : "deficit")"
     }
 
     /// One restrained, data-driven tip. Priority: deficit, thin
@@ -203,13 +203,13 @@ struct BalanceView: View {
         if let balance, balance.income > 0 {
             if balance.absolute < 0 {
                 return swedish
-                    ? "Utgifterna är \(EconomyLocale.kr(-balance.absolute)) kr högre än inkomsten — börja med de flexibla raderna."
-                    : "Expenses are \(EconomyLocale.kr(-balance.absolute)) kr above income — start with the flexible rows."
+                    ? "Utgifterna är \(EconomyLocale.budgetKr(-balance.absolute)) kr högre än inkomsten — börja med de flexibla raderna."
+                    : "Expenses are \(EconomyLocale.budgetKr(-balance.absolute)) kr above income — start with the flexible rows."
             }
             if Double(balance.absolute) / Double(balance.income) < 0.10 {
                 return swedish
-                    ? "Marginalen är liten: \(EconomyLocale.kr(balance.absolute)) kr kvar av \(EconomyLocale.kr(balance.income)) kr inkomst. Sikta på en buffert för oväntade utgifter."
-                    : "The margin is thin: \(EconomyLocale.kr(balance.absolute)) kr left of \(EconomyLocale.kr(balance.income)) kr income. Aim to keep a buffer for unexpected expenses."
+                    ? "Marginalen är liten: \(EconomyLocale.budgetKr(balance.absolute)) kr kvar av \(EconomyLocale.budgetKr(balance.income)) kr inkomst. Sikta på en buffert för oväntade utgifter."
+                    : "The margin is thin: \(EconomyLocale.budgetKr(balance.absolute)) kr left of \(EconomyLocale.budgetKr(balance.income)) kr income. Aim to keep a buffer for unexpected expenses."
             }
         }
         if let largest = slices.first, totalExpenses > 0,
@@ -226,8 +226,8 @@ struct BalanceView: View {
         }
         if totalExpenses > 0 && fixedAmount < totalExpenses {
             return swedish
-                ? "\(EconomyLocale.kr(totalExpenses - fixedAmount)) kr är flexibelt — där finns utrymme om du behöver justera."
-                : "\(EconomyLocale.kr(totalExpenses - fixedAmount)) kr is flexible — room to adjust if you need to."
+                ? "\(EconomyLocale.budgetKr(totalExpenses - fixedAmount)) kr är flexibelt — där finns utrymme om du behöver justera."
+                : "\(EconomyLocale.budgetKr(totalExpenses - fixedAmount)) kr is flexible — room to adjust if you need to."
         }
         return nil
     }
@@ -267,9 +267,9 @@ struct BalanceView: View {
                 .frame(height: 10)
 
                 HStack {
-                    Text("\(swedish ? "Fast (lån)" : "Fixed (loans)") \(EconomyLocale.kr(fixedAmount)) kr · \(percent(fixedAmount, of: totalExpenses))%")
+                    Text("\(swedish ? "Fast (lån)" : "Fixed (loans)") \(EconomyLocale.budgetKr(fixedAmount)) kr · \(percent(fixedAmount, of: totalExpenses))%")
                     Spacer()
-                    Text("\(swedish ? "Flexibelt" : "Flexible") \(EconomyLocale.kr(flexible)) kr")
+                    Text("\(swedish ? "Flexibelt" : "Flexible") \(EconomyLocale.budgetKr(flexible)) kr")
                         .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
@@ -309,7 +309,7 @@ struct BalanceView: View {
             Spacer()
             Text("\(percent(slice.amount, of: totalExpenses))%")
                 .foregroundStyle(.secondary)
-            Text("\(EconomyLocale.kr(slice.amount)) kr")
+            Text("\(EconomyLocale.budgetKr(slice.amount)) kr")
                 .fontWeight(.semibold)
         }
         .padding(.vertical, 8)
@@ -354,7 +354,7 @@ struct BalanceView: View {
             .chartYAxis(.hidden)
             .frame(height: 220)
             .overlay {
-                Text("\(EconomyLocale.kr(total)) kr")
+                Text("\(EconomyLocale.budgetKr(total)) kr")
                     .font(.title2).bold()
             }
 
@@ -368,7 +368,7 @@ struct BalanceView: View {
                         Spacer()
                         Text("\(percent(abs(subcat.value), of: total))%")
                             .foregroundStyle(.secondary)
-                        Text("\(EconomyLocale.kr(abs(subcat.value))) kr")
+                        Text("\(EconomyLocale.budgetKr(abs(subcat.value))) kr")
                     }
                     .padding(.vertical, 6)
                     if index < subcats.count - 1 {
@@ -379,8 +379,8 @@ struct BalanceView: View {
 
             if paused > 0 {
                 Text(swedish
-                     ? "Pausade rader räknas inte in: \(EconomyLocale.kr(paused)) kr"
-                     : "Paused rows are not counted: \(EconomyLocale.kr(paused)) kr")
+                     ? "Pausade rader räknas inte in: \(EconomyLocale.budgetKr(paused)) kr"
+                     : "Paused rows are not counted: \(EconomyLocale.budgetKr(paused)) kr")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

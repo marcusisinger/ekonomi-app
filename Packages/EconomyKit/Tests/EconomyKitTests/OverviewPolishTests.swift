@@ -21,6 +21,14 @@ final class OverviewPolishTests: XCTestCase {
         XCTAssertEqual(EconomyLocale.budgetAmount(64_527, rounded: false), 64_527)
     }
 
+    func testBudgetItemFormatterRoundsOnlyPresentation() {
+        let formatter = EconomyLocale.roundedBudgetItemFormatter
+        XCTAssertEqual(formatter.string(from: NSNumber(value: 64_527)), "64 550")
+        XCTAssertEqual(formatter.string(from: NSNumber(value: -28_506)), "-28 500")
+        XCTAssertEqual(formatter.number(from: "64527")?.intValue, 64_527)
+        XCTAssertEqual(EconomyLocale.budgetKr(64_527, rounded: true), "64 550")
+    }
+
     func testApproximateAmountIsMarked() {
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).hasPrefix("≈ "))
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("65 800"))

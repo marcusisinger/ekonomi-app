@@ -20,6 +20,17 @@ public enum EconomyLocale {
         return f
     }()
 
+    /// Presentation-only formatter for editable Budget items. The TextField
+    /// binding still receives the parsed exact integer, not the rounded display.
+    public static let roundedBudgetItemFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = " "
+        f.maximumFractionDigits = 0
+        f.roundingIncrement = 50
+        return f
+    }()
+
     public static func kr(_ value: Int) -> String {
         krFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
@@ -34,14 +45,26 @@ public enum EconomyLocale {
         Int((Double(value) / 50).rounded() * 50)
     }
 
-    /// Budget summaries use the same display preference as Home. The stored
-    /// subcategory values remain exact; only these presented totals change.
+    /// Budget amounts use the same display preference as Home. Stored
+    /// subcategory values remain exact; only presented values change.
     public static func budgetAmount(_ value: Int, rounded: Bool) -> Int {
         rounded ? roundedToNearest50(value) : value
     }
 
     public static func budgetAmount(_ value: Int) -> Int {
         budgetAmount(value, rounded: EconomyStore.shared.values.roundHomeAmounts)
+    }
+
+    public static func budgetKr(_ value: Int, rounded: Bool) -> String {
+        kr(budgetAmount(value, rounded: rounded))
+    }
+
+    public static func budgetKr(_ value: Int) -> String {
+        budgetKr(value, rounded: EconomyStore.shared.values.roundHomeAmounts)
+    }
+
+    public static var budgetItemFormatter: NumberFormatter {
+        EconomyStore.shared.values.roundHomeAmounts ? roundedBudgetItemFormatter : krFormatter
     }
 
     /// Home overview amounts are approximate; the approximation marker keeps
