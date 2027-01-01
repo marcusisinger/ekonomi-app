@@ -66,6 +66,9 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.taxRow")
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Allmänt" : "General")
+                    .accessibilityIdentifier("settings.generalSectionHeader")
             }
             Section {
                 Toggle(EconomyLocale.isSwedish ? "Visa tips" : "Show tips", isOn: Binding(
@@ -111,6 +114,9 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.appIconRow")
+            } header: {
+                Text(EconomyLocale.isSwedish ? "Visning" : "Display")
+                    .accessibilityIdentifier("settings.displaySectionHeader")
             }
             Section {
                 Button(EconomyLocale.isSwedish ? "Visa introduktionen igen" : "Show the tour again") {

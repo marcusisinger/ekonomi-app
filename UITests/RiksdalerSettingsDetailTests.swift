@@ -87,6 +87,21 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
                       "Disabled API button should explain the consent requirement")
     }
 
+    func testSettingsSectionTitlesArePresent() {
+        let app = launchSettings()
+        for identifier in ["settings.generalSectionHeader", "settings.displaySectionHeader"] {
+            var header = app.staticTexts[identifier]
+            for _ in 0..<20 where !header.exists {
+                app.swipeUp()
+                header = app.staticTexts[identifier]
+                _ = header.waitForExistence(timeout: 0.2)
+            }
+            XCTAssertTrue(header.waitForExistence(timeout: 15),
+                          "Missing Settings section header: \(identifier)")
+        }
+        app.terminate()
+    }
+
     func testPrivacyAndSupportLinksArePresent() {
         let app = launchSettings()
         for identifier in ["settings.privacyPolicy", "settings.support", "settings.eula"] {
