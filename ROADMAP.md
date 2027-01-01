@@ -1,11 +1,14 @@
 # Roadmap
 
-Status as of 2026-12-25. Sources: `docs/` reviews (2026-12-21 UX,
-2026-12-22 cohesiveness) and the ruler investigation. Both reviews
-predate several fixes that landed afterwards — items below are
-marked by their fixing commit, verified in code, not by review date.
+Status updated 2027-01-01. The original 2026-12-25 review sources are
+`docs/` reviews (2026-12-21 UX, 2026-12-22 cohesiveness) and the ruler
+investigation. Current v1.1 status is tracked in `docs/v1.1-tracker.md`.
+App Store Connect state still requires a manual check; code and Mac
+build status are verified separately.
 
-## v1.0 — submitted 2026-12-25 (awaiting review)
+## v1.0 — submitted 2026-12-25
+
+App Store Connect review state requires manual verification.
 
 Submitted to App Store review on 2026-12-25 (iOS app + Riksdaler
 Pro IAP). Remaining unchecked items below were deferred to v1.1;
@@ -16,10 +19,9 @@ see `docs/v1.1-tracker.md` for verified status of each.
       No `fastlane/`/`metadata/` in the repo and no ASC access from
       here — needs the user in App Store Connect. In-app strings were
       fixed in `6986451`.
-- [ ] Rename `SalaryInputView.swift` → `SalaryInput2.swift`.
-      Verified 2026-12-25: the file is alive — it contains
-      `SalaryInput2`, used by `NewContentView`. Not dead; rename
-      only. Tracked as v1.1 item 1.
+      Additional ASC checks from the 2026-12-31 audit: trial IAP,
+      Support URL, what's New, EULA, iPad support and privacy details.
+- [x] Rename `SalaryInputView.swift` → `SalaryInput2.swift` (627ebb9).
 - [x] Member picker in the top bar (3eb931c).
 - [x] Loan ränta/amortering split in manual categories (5e856f3).
 - [x] Barnbidrag same-month postings summed to 2× (395b912).
@@ -54,40 +56,38 @@ see `docs/v1.1-tracker.md` for verified status of each.
       `EconomyValues`.
 - [x] Onboarding consolidated (gap 5): single `GuidedTour` in
       `OverviewFeature`.
-- [ ] **One income model** (gap 3): needs re-scoping. Verified
-      2026-12-25: no `netSalaryMonthly` exists anywhere — the store
-      is already snapshot-only (`pendingIncomeSnapshots` in
-      EconomyStore). The live tax calc lives only in SalaryFeature
-      views. Check whether any real duplication remains before
-      building anything. Tracked as v1.1 item 4.
-- [ ] Surface tax-data "last fetched" in the Inkomst tab (gap 6).
-      Currently in Settings only.
-- [ ] **Pension savings estimate.** Public pension is
-      generalizable: 16 % inkomstpension + 2.5 % premiepension on
-      pensionable income, capped at 7.5 inkomstbasbelopp (IBB;
-      83 400 kr for 2026 — not prisbasbelopp). Pure math core
-      written 2026-12-25 (`PensionEstimate` in EconomyKit); UI not
-      yet built.
-      Company pension is not generalizable as a single rate — offer
-      presets (ITP 2 / KAP-KL age-banded rates) plus a custom %,
-      stored per member. Private pension (tilläggspension) is fully
-      individual: manual monthly amount only. Show the estimate as
-      an informational line on the Inkomst tab, not part of net pay.
-- [ ] **Future simulation (what-if projection).** Grow income and
-      expenses over N years by user-set inflation / salary-growth
-      assumptions and show how the monthly surplus evolves. Pure-math
-      projector in EconomyKit/SkuldfriCore (SkuldfriCore already
-      projects loan years), read-only scenario view. Frame as
-      "what-if", not a forecast. Depends on the one-income-model gap
-      closing first, so the income side has a single source of truth.
+- [x] **One income model** (gap 3): re-scoped and closed 2026-12-26.
+      The store is snapshot-only; no second income source of truth
+      remains. See `docs/v1.1-tracker.md`.
+- [x] Surface tax-data "last fetched" in the Inkomst tab (27da7c4).
+- [x] **Pension savings estimate.** Implemented in `PensionCard`
+      with public/company pension estimates and per-member presets.
+      Private pension is edited as a Budget `Sparande` row. See
+      `docs/v1.1-tracker.md` and commit `356c9ad`.
+- [x] **Future simulation (what-if projection).** Implemented as a
+      Hem card with income growth, expense inflation, loan schedules
+      and a year-by-year read-only view (d375a14).
 
 ## v1.1 (planning)
 
-Verified candidate list lives in `docs/v1.1-tracker.md` (re-verified
-against code 2026-12-25): rename `SalaryInputView`, "last fetched"
-in the Inkomst tab, pension savings estimate, one-income-model
-re-scope, future simulation (what-if projection), SlidingRuler
-macOS port. Nothing is locked yet.
+Detailed status lives in `docs/v1.1-tracker.md`. Items 1–5 are done;
+item 6, the SlidingRuler macOS port, remains deferred. No additional
+v1.1 scope is locked.
+
+## Completed since the 2026-12-25 roadmap
+- [x] Household placeholder and last-household behavior (9a87c78).
+- [x] CSV import category selection (f6617f7).
+- [x] Manual extra amortization and payoff savings (54a5f45).
+- [x] Pro expiry unlinks linked rows while preserving values
+      (7196fa0, 7e92fe4).
+- [x] API consent status, cache count and confirmation
+      (0a1dc87, dd9884f, 8b1098b).
+- [x] Settings section titles and Pro pattern gating
+      (70acf93, e72bb64).
+- [x] Referensränta removed from the API catalog and privacy pages
+      (7fcb190; gh-pages 560744f).
+- [x] Household deletion instructions in the published privacy policy
+      (gh-pages 182e4a4).
 
 ## Later / maybe
 
