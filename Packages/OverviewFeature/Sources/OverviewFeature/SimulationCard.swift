@@ -129,13 +129,15 @@ public struct FutureSimulationCard: View {
             Text(swedish ? "Dra för att utforska åren" : "Slide to explore years")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            // Ten-year cells and ten fractions give yearly ticks, with
+            // major ticks every 10 years and yearly snapping/haptics.
             SlidingRuler(
                 value: Binding(
                     get: { Double(settings.horizonYears) },
                     set: { settings.horizonYears = Int($0.rounded()) }
                 ),
                 in: 1...30,
-                step: 1,
+                step: 10,
                 snap: .fraction,
                 tick: .fraction,
                 formatter: NumberFormatter()
