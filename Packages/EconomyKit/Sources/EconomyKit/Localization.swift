@@ -28,16 +28,16 @@ public enum EconomyLocale {
         krFormatter.string(from: NSNumber(value: value)) ?? "0"
     }
 
-    /// Round an overview amount to the nearest 1 000 kr without changing
+    /// Round an overview amount to the nearest 50 kr without changing
     /// the underlying budget or loan calculation.
-    public static func roundedToThousand(_ value: Int) -> Int {
-        Int((Double(value) / 1_000).rounded() * 1_000)
+    public static func roundedToNearest50(_ value: Int) -> Int {
+        Int((Double(value) / 50).rounded() * 50)
     }
 
     /// Home overview amounts are approximate; the approximation marker keeps
     /// them distinct from exact figures in Budget and Loans.
     public static func approximateKr(_ value: Int) -> String {
-        "≈ \(kr(roundedToThousand(value)))"
+        "≈ \(kr(roundedToNearest50(value)))"
     }
 
     public static func approximateKr(_ value: Double) -> String {
@@ -53,7 +53,7 @@ public enum EconomyLocale {
         swedish: Bool,
         suffix: String = "kr"
     ) -> String {
-        let amount = rounded ? roundedToThousand(value) : value
+        let amount = rounded ? roundedToNearest50(value) : value
         let prefix = rounded ? "≈ " : ""
         guard abbreviated else {
             let formatted = kr(amount).replacingOccurrences(of: "-", with: "−")
@@ -64,7 +64,9 @@ public enum EconomyLocale {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: swedish ? "sv_SE" : "en_US")
-        formatter.maximumFractionDigits = rounded ? 0 : 3
+        // A rounded 50 kr increment is 0.05 tkr, so compact form needs
+        // two decimal places instead of hiding the remainder.
+        formatter.maximumFractionDigits = rounded ? 2 : 3
         formatter.groupingSeparator = " "
         let number = (formatter.string(from: NSNumber(value: thousands)) ?? kr(amount))
             .replacingOccurrences(of: "-", with: "−")

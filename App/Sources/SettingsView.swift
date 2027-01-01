@@ -81,7 +81,7 @@ struct SettingsView: View {
                      : "Turn off all tips in the app. Tips are enabled by default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Toggle(EconomyLocale.isSwedish ? "Avrunda belopp på Hem" : "Round amounts on Home",
+                Toggle(EconomyLocale.isSwedish ? "Avrunda belopp till närmaste 50 kr på Hem" : "Round Home amounts to nearest 50 kr",
                        isOn: Binding(
                         get: { EconomyStore.shared.values.roundHomeAmounts },
                         set: { EconomyStore.shared.setRoundHomeAmounts($0) }

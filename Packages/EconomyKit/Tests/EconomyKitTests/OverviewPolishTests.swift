@@ -2,18 +2,21 @@ import XCTest
 @testable import EconomyKit
 
 final class OverviewPolishTests: XCTestCase {
-    func testHomeRoundingUsesNearestThousandWithoutChangingSign() {
-        XCTAssertEqual(EconomyLocale.roundedToThousand(65_777), 66_000)
-        XCTAssertEqual(EconomyLocale.roundedToThousand(-43_509), -44_000)
-        XCTAssertEqual(EconomyLocale.roundedToThousand(18_268), 18_000)
-        XCTAssertEqual(EconomyLocale.roundedToThousand(22_268), 22_000)
-        XCTAssertEqual(EconomyLocale.roundedToThousand(499), 0)
-        XCTAssertEqual(EconomyLocale.roundedToThousand(500), 1_000)
+    func testHomeRoundingUsesNearestFiftyWithoutChangingSign() {
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(65_777), 65_800)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(-43_509), -43_500)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(18_268), 18_250)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(22_268), 22_250)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(499), 500)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(500), 500)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(24), 0)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(25), 50)
+        XCTAssertEqual(EconomyLocale.roundedToNearest50(-25), -50)
     }
 
     func testApproximateAmountIsMarked() {
         XCTAssertTrue(EconomyLocale.approximateKr(65_777).hasPrefix("≈ "))
-        XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("66"))
+        XCTAssertTrue(EconomyLocale.approximateKr(65_777).contains("65 800"))
     }
 
     func testOverviewAmountCanUseExactOrRoundedFullAmounts() {
@@ -22,10 +25,10 @@ final class OverviewPolishTests: XCTestCase {
             "65 777 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(65_777, rounded: true, abbreviated: false, swedish: false),
-            "≈ 66 000 kr")
+            "≈ 65 800 kr")
         XCTAssertEqual(
             EconomyLocale.overviewAmount(-43_509, rounded: true, abbreviated: false, swedish: true),
-            "≈ −44 000 kr")
+            "≈ −43 500 kr")
     }
 
     func testOverviewAmountAbbreviatesThousandsInBothLanguages() {
@@ -41,6 +44,12 @@ final class OverviewPolishTests: XCTestCase {
         XCTAssertEqual(
             EconomyLocale.overviewAmount(1_500, rounded: false, abbreviated: true, swedish: false),
             "1.5k kr")
+        XCTAssertEqual(
+            EconomyLocale.overviewAmount(1_250, rounded: true, abbreviated: true, swedish: true),
+            "≈ 1,25 tkr")
+        XCTAssertEqual(
+            EconomyLocale.overviewAmount(1_250, rounded: true, abbreviated: true, swedish: false),
+            "≈ 1.25k kr")
     }
 
     func testOverviewAmountKeepsMonthlySuffixInCompactForm() {
