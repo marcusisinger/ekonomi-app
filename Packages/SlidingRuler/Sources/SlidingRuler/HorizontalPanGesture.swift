@@ -203,7 +203,7 @@ private struct HorizontalPanGesture: NSViewRepresentable {
             return abs(velocity.x) > abs(velocity.y)
         }
 
-        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldReceive event: NSEvent) -> Bool {
+        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldReceive touch: NSTouch) -> Bool {
             beginTouch()
             return true
         }

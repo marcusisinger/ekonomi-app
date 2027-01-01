@@ -28,6 +28,7 @@
 //
 
 import CoreGraphics
+import Foundation
 
 enum Mechanic {
 
