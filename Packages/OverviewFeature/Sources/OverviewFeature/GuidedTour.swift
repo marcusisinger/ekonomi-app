@@ -36,6 +36,7 @@ public struct GuidedTour: View {
     @AppStorage(EconomyKit.ReferenceDataSharing.storageKey) private var sharingChoice = EconomyKit.ReferenceDataSharing.undecided.rawValue
     @Bindable private var settings = CalcSettings.shared
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @State private var sharingAllowed = ReferenceDataSharing.current == .allowed
     @State private var sharingToggleTouched = false
     @State private var showPrivacy = false
     @State private var stepIndex = 0
@@ -119,17 +120,14 @@ public struct GuidedTour: View {
                         Toggle(swedish
                                ? "Dela kommun och år för skattetabeller"
                                : "Share municipality and year for tax tables",
-                               isOn: Binding(
-                                get: {
-                                    sharingChoice == EconomyKit.ReferenceDataSharing.allowed.rawValue
-                                },
-                                set: {
-                                    sharingChoice = $0
-                                        ? EconomyKit.ReferenceDataSharing.allowed.rawValue
-                                        : EconomyKit.ReferenceDataSharing.declined.rawValue
-                                    sharingToggleTouched = true
-                                }))
+                               isOn: $sharingAllowed)
                             .accessibilityIdentifier("tour.sharingToggle")
+                            .onChange(of: sharingAllowed) { _, allowed in
+                                sharingChoice = allowed
+                                    ? EconomyKit.ReferenceDataSharing.allowed.rawValue
+                                    : EconomyKit.ReferenceDataSharing.declined.rawValue
+                                sharingToggleTouched = true
+                            }
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
                             showPrivacy = true
                         }
