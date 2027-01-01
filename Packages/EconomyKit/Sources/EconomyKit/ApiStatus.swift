@@ -4,13 +4,12 @@ import FoundationNetworking
 #endif
 
 /// Tracks connectivity and last-fetch state of the external APIs the app queries
-/// (Skatteverket tax tables, SCB statistics, Riksbank reference rate).
+/// (Skatteverket tax tables and SCB statistics).
 /// Feature code calls `record` after real fetches; the Settings screen reads it
 /// back and can run a lightweight reachability probe via `probe`.
 public enum ApiStatus {
     public static let skatteverket = "skatteverket"
     public static let scb = "scb"
-    public static let riksbank = "riksbank"
     public static let didChangeNotification = Notification.Name("EkApiStatusDidChange")
 
     private static func key(_ id: String, _ suffix: String) -> String {
