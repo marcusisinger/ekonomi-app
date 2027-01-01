@@ -48,6 +48,9 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
         XCTAssertTrue(clearCache.label.contains("Rensa cache") || clearCache.label.contains("Clear cache"),
                       "Cache button should use the shortened label")
+        let cacheCount = app.staticTexts["settings.clearTaxCacheCount"]
+        XCTAssertTrue(cacheCount.waitForExistence(timeout: 5),
+                      "The number of removable cached tax tables should be visible")
     }
 
     func testClearTaxCacheExplainsConsentRequirement() {

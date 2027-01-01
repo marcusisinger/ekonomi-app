@@ -73,7 +73,9 @@ final class TaxCacheFallbackTests: XCTestCase {
     func testClearedTaxCacheUsesLastGoodDataWhenSharingIsDeclined() async throws {
         try seedTaxCache()
 
+        XCTAssertEqual(Skatt.cachedTableCount(), 1)
         XCTAssertEqual(Skatt.clearCache(), 2)
+        XCTAssertEqual(Skatt.cachedTableCount(), 0)
         XCTAssertNil(UserDefaults.standard.data(forKey: tableCacheKey))
         XCTAssertNil(UserDefaults.standard.data(forKey: rowCacheKey))
         XCTAssertEqual(Skatt.cachedTabell(kommun: municipality, kyrka: true, år: year)?.0, tableNumber)

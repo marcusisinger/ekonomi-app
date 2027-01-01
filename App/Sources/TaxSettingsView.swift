@@ -14,6 +14,9 @@ struct TaxSettingsView: View {
     @State private var taxError: String? = nil
     @State private var taxDataPossibleStale = false
     @State private var showCacheClearNotice = false
+    @State private var showCacheClearedNotice = false
+    @State private var clearedTableCount = 0
+    @State private var cachedTableCount = Skatt.cachedTableCount()
     private let skatteverket = Skatt()
 
     private var currentYear: Int {
@@ -95,20 +98,26 @@ struct TaxSettingsView: View {
                 // one place for one flag, per member via CalcSettings.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
-                Button(EconomyLocale.isSwedish ? "Rensa cache" : "Clear cache") {
+                Button(EconomyLocale.isSwedish
+                       ? "Rensa cache (\(cachedTableCount))"
+                       : "Clear cache (\(cachedTableCount))") {
                     if ReferenceDataSharing.allowsReferenceDataRequests {
-                        Skatt.clearCache()
+                        clearedTableCount = Skatt.cachedTableCount()
+                        _ = Skatt.clearCache()
+                        cachedTableCount = Skatt.cachedTableCount()
                         settings.taxCacheRevision += 1
+                        showCacheClearedNotice = true
                     } else {
                         showCacheClearNotice = true
                     }
                 }
                 .accessibilityIdentifier("settings.clearTaxCache")
                 Text(EconomyLocale.isSwedish
-                     ? "Prova detta om lönedata inte fungerar korrekt. De sparade skatt-tabellerna tas bort och hämtas igen."
-                     : "Try this if salary data is not working correctly. The saved tax tables are removed and fetched again.")
+                     ? "Antal cachade skatt-tabeller som tas bort: \(cachedTableCount). De hämtas igen."
+                     : "Cached tax tables to remove: \(cachedTableCount). They are fetched again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings.clearTaxCacheCount")
                 NavigationLink(destination: ApiSettingsView()) {
                     HStack {
                         Text(EconomyLocale.isSwedish ? "API:er" : "APIs")
@@ -130,10 +139,30 @@ struct TaxSettingsView: View {
                  ? "Lön och föräldrapenning kan bara använda sparad data när delning är avstängd. Aktivera delning av kommun och år för att rensa cachen och hämta nya tabeller."
                  : "Salary and parental benefit can only use saved data while sharing is off. Enable sharing municipality and year to clear the cache and fetch new tables.")
         }
+        .alert(
+            EconomyLocale.isSwedish ? "Rensa cache" : "Clear cache",
+            isPresented: $showCacheClearedNotice
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(clearedTableCount == 0
+                 ? (EconomyLocale.isSwedish
+                    ? "Inga cachade skatt-tabeller hittades."
+                    : "No cached tax tables were found.")
+                 : (EconomyLocale.isSwedish
+                    ? "Antal rensade skatt-tabeller: \(clearedTableCount). De hämtas igen."
+                    : "Cached tax tables removed: \(clearedTableCount). They will be fetched again."))
+                .accessibilityIdentifier("settings.clearTaxCacheResult")
+        }
         .navigationTitle(EconomyLocale.isSwedish ? "Lön & skatt" : "Salary & tax")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            cachedTableCount = Skatt.cachedTableCount()
+        }
         .task(id: "\(settings.kommun)-\(effectiveKyrka)-\(settings.år)-\(householdStore.selectedMemberID?.uuidString ?? "none")-\(settings.taxCacheRevision)") {
             await refetchTax()
+            guard !Task.isCancelled else { return }
+            cachedTableCount = Skatt.cachedTableCount()
         }
     }
 

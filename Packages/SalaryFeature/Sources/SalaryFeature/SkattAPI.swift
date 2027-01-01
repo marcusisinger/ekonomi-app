@@ -65,10 +65,19 @@ public class Skatt: ObservableObject {
         "\(taxCachePrefix)kolumner.\(tabell)-\(år)"
     }
 
+    /// Number of active cached tax tables. Row entries are not counted as
+    /// separate tables; fallback entries are deliberately excluded.
+    public static func cachedTableCount() -> Int {
+        UserDefaults.standard.dictionaryRepresentation().keys.filter {
+            $0.hasPrefix("\(taxCachePrefix)tabell.")
+        }.count
+    }
+
     /// Remove every active cached tax-table and tax-row entry, leaving all
     /// other settings and household data intact. Keep the previous entries as
     /// a last-good fallback so a failed refresh cannot make salary or parental
-    /// benefit calculations disappear.
+    /// benefit calculations disappear. The return value counts all removed
+    /// active entries, including row entries.
     @discardableResult
     public static func clearCache() -> Int {
         let defaults = UserDefaults.standard
