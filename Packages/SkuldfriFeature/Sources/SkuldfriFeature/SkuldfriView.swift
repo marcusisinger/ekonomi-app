@@ -10,11 +10,14 @@ public struct SkuldfriView: View {
     @StateObject private var loanData = LoanData()
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    private let addFirstLoanRequest: Binding<Bool>?
 
-    public init() {}
+    public init(addFirstLoanRequest: Binding<Bool>? = nil) {
+        self.addFirstLoanRequest = addFirstLoanRequest
+    }
 
     public var body: some View {
-        LoanList(loanData: loanData, economy: economy)
+        LoanList(loanData: loanData, economy: economy, addFirstLoanRequest: addFirstLoanRequest)
             .task { loadLoans() }
             // Loans are stored per household; switching households reloads
             // the new household's loans and republishes their totals.

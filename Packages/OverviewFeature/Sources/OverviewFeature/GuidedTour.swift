@@ -44,7 +44,11 @@ public struct GuidedTour: View {
     @State private var stepIndex = 0
     @StateObject private var economy = EconomyStoreModel()
 
-    public init() {}
+    private let onAddFirstLoan: (() -> Void)?
+
+    public init(onAddFirstLoan: (() -> Void)? = nil) {
+        self.onAddFirstLoan = onAddFirstLoan
+    }
 
     private var swedish: Bool { economy.values.languageCode == "sv" }
 
@@ -167,6 +171,7 @@ public struct GuidedTour: View {
 
                         Button {
                             finish(jumpTo: .skuldfri)
+                            onAddFirstLoan?()
                         } label: {
                             Label(swedish ? "Lägg till första lån" : "Add a first loan",
                                   systemImage: "plus")

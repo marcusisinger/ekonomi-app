@@ -34,6 +34,7 @@ struct LoanList: View {
     @State private var showPaywall = false
     @ObservedObject private var store = StoreManager.shared
     @State private var newLoan = Loan()
+    var addFirstLoanRequest: Binding<Bool>? = nil
     @ObservedObject private var householdStore = HouseholdStore.shared
 
     @State private var year = 1.0  
@@ -151,6 +152,7 @@ struct LoanList: View {
                                 Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
                                     isAddingNewLoan = false
                                 }
+                                .accessibilityIdentifier("cancel-loan-editor")
                             }
                             ToolbarItem {
                                 Button {
@@ -182,13 +184,31 @@ struct LoanList: View {
                 }
             }
         }.navigationSplitViewStyle(.balanced)
-        .onAppear { prepareLoanFromTip() }
+        .onAppear {
+            prepareLoanFromTip()
+            if addFirstLoanRequest?.wrappedValue == true {
+                openFirstLoanEditor()
+            }
+        }
+        .onChange(of: addFirstLoanRequest?.wrappedValue ?? false) { _, requested in
+            if requested { openFirstLoanEditor() }
+        }
         .onChange(of: loanData.loans) { _, _ in prepareLoanFromTip() }
         .onChange(of: economy.values.pendingAmortizationSuggestion) { _, _ in prepareLoanFromTip() }
         .onChange(of: householdStore.selectedHouseholdID) { _, _ in
             preparedTipSuggestion = nil
             prepareLoanFromTip()
         }
+    }
+
+    private func openFirstLoanEditor() {
+        if loanData.loans.count >= 1 && !store.isPro {
+            showPaywall = true
+        } else {
+            newLoan = Loan(size: nil, interest: 3, years: 1)
+            isAddingNewLoan = true
+        }
+        addFirstLoanRequest?.wrappedValue = false
     }
 
     private func prepareLoanFromTip() {

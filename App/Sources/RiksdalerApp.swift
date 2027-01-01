@@ -147,6 +147,7 @@ struct RootTabView: View {
 #else
     @State private var showPaywall = false
 #endif
+    @State private var showFirstLoanEditor = false
     /// First-launch guided tour (over the Hem tab). Settings can show it again.
     @AppStorage("hasShownOnboarding") private var hasShownOnboarding = false
     @AppStorage(ReferenceDataSharing.storageKey) private var referenceDataSharing = ReferenceDataSharing.undecided.rawValue
@@ -162,7 +163,7 @@ struct RootTabView: View {
             BudgetView()
                 .tabItem { Label(EconomyLocale.isSwedish ? "Budget" : "Budget", systemImage: "chart.pie") }
                 .tag(2)
-            SkuldfriView()
+            SkuldfriView(addFirstLoanRequest: $showFirstLoanEditor)
                 .tabItem { Label(EconomyLocale.isSwedish ? "Lån" : "Loans", systemImage: "checkmark.seal") }
                 .tag(3)
             NavigationStack { SettingsView() }
@@ -173,7 +174,7 @@ struct RootTabView: View {
         .fullScreenCover(isPresented: Binding(
             get: { !hasShownOnboarding || referenceDataSharing == ReferenceDataSharing.undecided.rawValue },
             set: { if !$0 { hasShownOnboarding = true } }
-        )) { GuidedTour() }
+        )) { GuidedTour(onAddFirstLoan: { showFirstLoanEditor = true }) }
         .onAppear {
             EconomyStore.shared.selectHousehold(id: householdStore.selectedHouseholdID)
             // Hem reads budget totals from the shared store; publish them

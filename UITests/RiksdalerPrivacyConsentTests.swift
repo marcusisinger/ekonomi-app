@@ -45,8 +45,8 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         let addFirstLoan = app.buttons["tour.addFirstLoan"]
         XCTAssertTrue(addFirstLoan.waitForExistence(timeout: 5))
         addFirstLoan.tap()
-        XCTAssertTrue(app.buttons["add-loan-button"].waitForExistence(timeout: 5),
-                      "The shortcut should open the Loans tab")
+        XCTAssertTrue(app.buttons["cancel-loan-editor"].waitForExistence(timeout: 10),
+                      "The shortcut should open the first-loan editor")
         app.terminate()
     }
 
