@@ -36,14 +36,16 @@ final class RiksdalerHomePolishTests: XCTestCase {
         let applyButton = app.buttons["loan-apply-tip"]
         XCTAssertTrue(applyButton.waitForExistence(timeout: 15),
                       "tip did not open the prepared loan suggestion")
+        XCTAssertTrue(applyButton.isHittable)
+        applyButton.tap()
+        XCTAssertFalse(app.buttons["loan-apply-tip"].waitForExistence(timeout: 5),
+                       "suggestion card should clear after Apply")
+
         let extraField = extraAmortizationField()
         XCTAssertTrue(extraField.waitForExistence(timeout: 10),
                       "extra-amortization field missing")
         XCTAssertTrue(extraField.isHittable, "extra-amortization field is not hittable")
 
-        applyButton.tap()
-        XCTAssertFalse(app.buttons["loan-apply-tip"].waitForExistence(timeout: 5),
-                       "suggestion card should clear after Apply")
         let restoredField = extraAmortizationField()
         XCTAssertTrue(restoredField.waitForExistence(timeout: 10),
                       "loan editor did not survive applying the suggestion")
