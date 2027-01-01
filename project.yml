@@ -12,6 +12,8 @@ packages:
     path: Packages/BudgetFeature
   SkuldfriFeature:
     path: Packages/SkuldfriFeature
+  SlidingRuler:
+    path: Packages/SlidingRuler
   OverviewFeature:
     path: Packages/OverviewFeature
 settings:
@@ -56,6 +58,7 @@ targets:
       - package: SalaryFeature
       - package: BudgetFeature
       - package: SkuldfriFeature
+      - package: SlidingRuler
       - package: OverviewFeature
     info:
       path: App/Info.plist
