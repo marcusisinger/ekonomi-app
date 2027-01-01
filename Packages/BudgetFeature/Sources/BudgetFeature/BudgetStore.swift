@@ -125,7 +125,17 @@ public enum BudgetTotals {
     public static func publish(householdID: UUID?) {
         let data = CategoryData()
         data.load(householdID: householdID)
-        publish(categories: data.categories)
+        var categories = data.categories
+        if !StoreManager.shared.isPro {
+            // Freeze Pro links when the app reads a household in the free tier.
+            // Persist the unlinked rows so Home and Budget use the same values.
+            categories = unlinkingProRows(decouplingSalaryRows(categories))
+            if categories != data.categories {
+                data.categories = categories
+                data.save()
+            }
+        }
+        publish(categories: categories)
     }
 
     /// Publish the same snapshot whether the caller loaded categories from

@@ -191,6 +191,11 @@ struct RootTabView: View {
         }
         .onChange(of: store.isPro) { _, isPro in
             AppIconSwitcher.shared.applySavedStyle(isPro: isPro)
+            if !isPro {
+                // Trial expiry/revocation freezes the selected household's
+                // linked rows without deleting their current values.
+                BudgetTotals.publish(householdID: householdStore.selectedHouseholdID)
+            }
         }
         .onChange(of: householdStore.selectedHouseholdID) { _, householdID in
             // Switch household-owned values before publishing any totals.

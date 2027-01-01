@@ -15,6 +15,9 @@ public final class StoreManager: ObservableObject {
     private static let trialStartKey = "proTrialIAPStart"
 
     private let defaults: UserDefaults
+    #if canImport(StoreKit)
+    private var trialExpiryTask: Task<Void, Never>?
+    #endif
 
     @Published public private(set) var hasPurchased = false
     @Published public private(set) var isLoadingProducts = false
@@ -29,6 +32,7 @@ public final class StoreManager: ObservableObject {
         self.defaults = defaults
         trialStartDate = defaults.object(forKey: Self.trialStartKey) as? Date
         #if canImport(StoreKit)
+        Task { [weak self] in await self?.scheduleTrialExpiry() }
         Task { [weak self] in await self?.refreshEntitlements() }
         Task.detached { [weak self] in
             for await result in Transaction.updates {
@@ -159,6 +163,22 @@ public final class StoreManager: ObservableObject {
             trialStartDate = nil
             defaults.removeObject(forKey: Self.trialStartKey)
         }
+        scheduleTrialExpiry()
+    }
+
+    /// Refresh entitlements when the seven-day trial ends, even if the app
+    /// stays open. StoreKit does not emit a date-based expiry update itself.
+    @MainActor
+    private func scheduleTrialExpiry() {
+        trialExpiryTask?.cancel()
+        guard let trialStartDate, !hasPurchased else { return }
+        let remaining = ProTrial.duration - Date().timeIntervalSince(trialStartDate)
+        guard remaining > 0 else { return }
+        trialExpiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(remaining))
+            guard !Task.isCancelled else { return }
+            await self?.refreshEntitlements()
+        }
     }
 
     private func recordTrialStart(_ date: Date) {
@@ -167,6 +187,7 @@ public final class StoreManager: ObservableObject {
         if let trialStartDate, trialStartDate < date { return }
         trialStartDate = date
         defaults.set(date, forKey: Self.trialStartKey)
+        scheduleTrialExpiry()
     }
     #endif
 }

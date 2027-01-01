@@ -323,6 +323,40 @@ final class BudgetLinkedRowTests: XCTestCase {
         XCTAssertEqual(result[0].sum, 32_000)
     }
 
+    func testUnlinkingProRowsFreezesValuesAndRemovesLinks() {
+        let loanID = UUID()
+        let personID = UUID()
+        let linkedLoan = Category(title: "Bostadslån",
+                                  subcategories: [Subcategory(name: "Ränta", value: 2_500,
+                                                              source: .loan, sourceLoanID: loanID, part: .interest)],
+                                  categoryType: .expense, source: .loan, sourceLoanID: loanID)
+        let salary = Category(title: "Lön",
+                              subcategories: [Subcategory(name: "Marcus", value: 32_000,
+                                                          sourcePersonID: personID, onParentalLeave: true)],
+                              categoryType: .income)
+        let leave = Category(title: "Föräldrapenning",
+                             subcategories: [Subcategory(name: "Marcus", value: 12_000,
+                                                         source: .parentalLeave, sourcePersonID: personID)],
+                             categoryType: .income, source: .parentalLeave, sourcePersonID: personID)
+
+        let result = unlinkingProRows([linkedLoan, salary, leave])
+
+        XCTAssertNil(result[0].source)
+        XCTAssertNil(result[0].subcategories[0].source)
+        XCTAssertEqual(result[0].subcategories[0].value, 2_500)
+        XCTAssertFalse(result[1].subcategories[0].onParentalLeave)
+        XCTAssertEqual(result[1].subcategories[0].sourcePersonID, personID)
+        XCTAssertEqual(result[1].subcategories[0].value, 32_000)
+        XCTAssertNil(result[2].source)
+        XCTAssertNil(result[2].subcategories[0].source)
+        XCTAssertEqual(result[2].subcategories[0].value, 12_000)
+        XCTAssertFalse(isLinked(.loan, in: result))
+        XCTAssertFalse(isLinked(.parentalLeave, in: result))
+
+        let refreshed = applyingLinkedValues(result, to: EconomyValues(loanPaymentMonthly: 99_999))
+        XCTAssertEqual(refreshed[0].subcategories[0].value, 2_500)
+    }
+
     func testOldSavedDataWithoutSourceDecodesAsNil() throws {
         // Simulate a category saved before the `source` field existed:
         // encode one, strip the "source" key, then decode.

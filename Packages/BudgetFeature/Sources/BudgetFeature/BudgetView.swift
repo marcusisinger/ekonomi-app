@@ -14,6 +14,7 @@ public struct BudgetView: View {
     @StateObject private var categoryData = CategoryData()
     @StateObject private var economy = EconomyStoreModel()
     @ObservedObject private var householdStore = HouseholdStore.shared
+    @ObservedObject private var store = StoreManager.shared
     @State private var didAddDemoRows = false
 
     public init() {}
@@ -44,6 +45,9 @@ public struct BudgetView: View {
                     categoryData.categories = updated
                 }
             }
+            .onChange(of: store.isPro) { _, isPro in
+                if !isPro { loadCategories(firstLoad: false) }
+            }
     }
 
     /// Loads the selected household's categories and republish the balance.
@@ -52,8 +56,13 @@ public struct BudgetView: View {
     private func loadCategories(firstLoad: Bool) {
         categoryData.load(householdID: householdStore.selectedHouseholdID)
         // Freeze any pre-existing live salary link (see decouplingSalaryRows).
-        let decoupled = decouplingSalaryRows(categoryData.categories)
-        if decoupled != categoryData.categories { categoryData.categories = decoupled }
+        var prepared = decouplingSalaryRows(categoryData.categories)
+        if !store.isPro {
+            // Pro has expired or been revoked: keep the rows and their values,
+            // but remove the links so later store updates cannot change them.
+            prepared = unlinkingProRows(prepared)
+        }
+        if prepared != categoryData.categories { categoryData.categories = prepared }
         // Split old "Nettolön — Marcus" snapshot rows into type + person.
         let normalized = normalizingSnapshotRows(categoryData.categories)
         if normalized != categoryData.categories { categoryData.categories = normalized }

@@ -333,6 +333,24 @@ public func applyingLinkedValues(_ categories: [Category], to values: EconomyVal
     }
 }
 
+/// Freezes Pro-linked rows when Pro is no longer active. The rows, values,
+/// symbols and identifying metadata stay in place, but `source` is removed
+/// so `applyingLinkedValues` no longer updates them. Parental-leave pause
+/// flags are cleared because their link no longer exists; manual pauses stay.
+public func unlinkingProRows(_ categories: [Category]) -> [Category] {
+    categories.map { category in
+        var updated = category
+        updated.source = nil
+        updated.subcategories = updated.subcategories.map { subcategory in
+            var copy = subcategory
+            copy.source = nil
+            copy.onParentalLeave = false
+            return copy
+        }
+        return updated
+    }
+}
+
 /// Pauses a person's salary row while a parental-leave link exists for
 /// them — the toggle behind "add parental leave to budget": linking the
 /// benefit switches that person's salary off (kept stored, excluded from
