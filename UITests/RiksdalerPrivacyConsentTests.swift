@@ -16,7 +16,7 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
                        "Next must wait for an explicit sharing choice")
 
         // Turning the toggle on records an explicit allow choice.
-        toggle.tap()
+        tapSharingToggle(app)
         XCTAssertTrue(waitForNextEnabled(app), "Next should enable after consent")
         tapNext(app)
         waitForStep(app, 2)
@@ -33,7 +33,7 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     func testSetupAndFirstLoanShortcut() throws {
         let app = launchTour()
         goToIncome(app)
-        app.switches["tour.sharingToggle"].tap()
+        tapSharingToggle(app)
         tapNext(app) // Income -> Budget
         waitForStep(app, 2)
         tapNext(app) // Budget -> Loans
@@ -66,6 +66,14 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
     private func goToIncome(_ app: XCUIApplication) {
         tapNext(app) // Home -> Income
         waitForStep(app, 1)
+    }
+
+    private func tapSharingToggle(_ app: XCUIApplication) {
+        let toggle = app.switches["tour.sharingToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.isHittable)
+        // The accessibility frame covers the whole row; tap the switch itself.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
     }
 
     private func tapNext(_ app: XCUIApplication) {
