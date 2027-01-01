@@ -31,7 +31,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: B427YH677C
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "498"
+    CURRENT_PROJECT_VERSION: "499"
 targets:
   Riksdaler:
     type: application

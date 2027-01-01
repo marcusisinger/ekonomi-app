@@ -26,7 +26,6 @@ private final class BudgetItemNumberFormatter: NumberFormatter, @unchecked Senda
         formatter.minimumFractionDigits = minimumFractionDigits
         formatter.maximumFractionDigits = maximumFractionDigits
         formatter.roundingIncrement = roundingIncrement
-        formatter.roundingBehavior = roundingBehavior
         formatter.usesGroupingSeparator = usesGroupingSeparator
         return formatter
     }
