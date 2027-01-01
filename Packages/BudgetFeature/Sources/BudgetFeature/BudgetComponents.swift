@@ -444,6 +444,8 @@ struct SubcategoryRow: View {
 
 struct CategoryEditor: View {
     @Binding var category: Category
+    /// Existing categories keep their type; the add-category sheet opts in.
+    var allowsTypeEditing = false
     var onDeleteCategory: (() -> Void)? = nil
     /// Other categories, across all types, a row here may be moved to.
     var moveTargets: [Category] = []
@@ -481,14 +483,16 @@ struct CategoryEditor: View {
                 Text(EconomyLocale.isSwedish ? "Kategori" : "Category")
             }
 
-            Section(EconomyLocale.isSwedish ? "Typ" : "Type") {
-                Picker(EconomyLocale.isSwedish ? "Typ" : "Type", selection: $category.categoryType) {
-                    ForEach(CategoryType.allCases) { value in
-                        Text(value.displayName).tag(value)
+            if allowsTypeEditing {
+                Section(EconomyLocale.isSwedish ? "Typ" : "Type") {
+                    Picker(EconomyLocale.isSwedish ? "Typ" : "Type", selection: $category.categoryType) {
+                        ForEach(CategoryType.allCases) { value in
+                            Text(value.displayName).tag(value)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
-                .pickerStyle(.segmented)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             }
 
             Section {

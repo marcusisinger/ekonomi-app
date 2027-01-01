@@ -446,7 +446,7 @@ struct AddCategorySheet: View {
 
     var body: some View {
         NavigationStack {
-            CategoryEditor(category: $draft)
+            CategoryEditor(category: $draft, allowsTypeEditing: true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(EconomyLocale.isSwedish ? "Avbryt" : "Cancel") {
