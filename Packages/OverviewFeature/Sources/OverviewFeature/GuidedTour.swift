@@ -128,7 +128,9 @@ public struct GuidedTour: View {
                         Toggle(swedish
                                ? "Dela kommun och år för skattetabeller"
                                : "Share municipality and year for tax tables",
-                               isOn: $sharingAllowed)
+                               isOn: Binding(
+                                get: { sharingAllowed },
+                                set: { sharingAllowed = $0 }))
                             .accessibilityIdentifier("tour.sharingToggle")
                         Button(swedish ? "Läs integritetspolicyn" : "Read the privacy policy") {
                             showPrivacy = true
