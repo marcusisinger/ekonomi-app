@@ -337,19 +337,29 @@ public struct FkassaView: View {
             
             Divider()
             
-            HStack {
-                Text(EconomyLocale.isSwedish ? "Med ditt mönster" : "With your pattern")
-                Spacer()
-                Text("≈ \(kr(mönsterPerMånad)) \(Locale.current.currencySymbol ?? "kr")/\(EconomyLocale.isSwedish ? "mån" : "month")").bold()
+            if store.isPro {
+                HStack {
+                    Text(EconomyLocale.isSwedish ? "Med ditt mönster" : "With your pattern")
+                    Spacer()
+                    Text("≈ \(kr(mönsterPerMånad)) \(Locale.current.currencySymbol ?? "kr")/\(EconomyLocale.isSwedish ? "mån" : "month")").bold()
+                }
+                .font(.subheadline)
+
+                // Sekundära detaljer på en rad istället för tre rader
+                Text(EconomyLocale.isSwedish
+                     ? "Dagslön \(kr(dagslön)) kr · hemma \(svenskDecimal(månader)) mån · lön efter skatt \(kr(netto)) kr/mån"
+                     : "Daily rate \(kr(dagslön)) \(Locale.current.currencySymbol ?? "kr") · home \(svenskDecimal(månader)) months · salary after tax \(kr(netto)) \(Locale.current.currencySymbol ?? "kr")/month")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                // Without the Pro calendar, the pattern is only an assumed
+                // 7 days/week at 100%. Do not present it as the user's pattern.
+                Text(EconomyLocale.isSwedish
+                     ? "Dagslön \(kr(dagslön)) kr"
+                     : "Daily rate \(kr(dagslön)) \(Locale.current.currencySymbol ?? "kr")")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .font(.subheadline)
-            
-            // Sekundära detaljer på en rad istället för tre rader
-            Text(EconomyLocale.isSwedish
-                 ? "Dagslön \(kr(dagslön)) kr · hemma \(svenskDecimal(månader)) mån · lön efter skatt \(kr(netto)) kr/mån"
-                 : "Daily rate \(kr(dagslön)) \(Locale.current.currencySymbol ?? "kr") · home \(svenskDecimal(månader)) months · salary after tax \(kr(netto)) \(Locale.current.currencySymbol ?? "kr")/month")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
 
             Divider()
 
