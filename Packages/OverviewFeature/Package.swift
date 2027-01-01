@@ -12,14 +12,16 @@ let package = Package(
         .package(path: "../EconomyKit"),
         .package(path: "../BudgetFeature"),
         .package(path: "../SalaryFeature"),
-        .package(path: "../SkuldfriFeature")
+        .package(path: "../SkuldfriFeature"),
+        .package(path: "../SlidingRuler")
     ],
     targets: [
         .target(name: "OverviewFeature", dependencies: [
             "EconomyKit",
             "BudgetFeature",
             .product(name: "SalaryFeature", package: "salaryfeature"),
-            .product(name: "SkuldfriCore", package: "skuldfrifeature")
+            .product(name: "SkuldfriCore", package: "skuldfrifeature"),
+            .product(name: "SlidingRuler", package: "slidingruler")
         ]),
         .testTarget(name: "OverviewFeatureTests", dependencies: ["OverviewFeature"])
     ]

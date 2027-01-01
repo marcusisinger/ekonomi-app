@@ -1,6 +1,9 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import EconomyKit
+#if os(iOS)
+import SlidingRuler
+#endif
 
 func simulationErrorText(_ error: FutureSimulationError, swedish: Bool) -> String {
     switch error {
@@ -122,6 +125,26 @@ public struct FutureSimulationCard: View {
                     .foregroundStyle(.secondary)
             }
 
+            #if os(iOS)
+            Text(swedish ? "Dra för att utforska åren" : "Slide to explore years")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            SlidingRuler(
+                value: Binding(
+                    get: { Double(settings.horizonYears) },
+                    set: { settings.horizonYears = Int($0.rounded()) }
+                ),
+                in: 1...30,
+                step: 1,
+                snap: .fraction,
+                tick: .fraction,
+                formatter: NumberFormatter()
+            )
+            .accessibilityLabel(swedish ? "Prognosår" : "Forecast year")
+            .accessibilityValue("\(currentYear + settings.horizonYears)")
+            .accessibilityIdentifier("future-simulation-year-ruler")
+            #endif
+
             Text(assumptionsFootnote)
                 .font(.footnote).foregroundStyle(.secondary)
         }
@@ -231,8 +254,10 @@ struct SimulationSettingsSheet: View {
                             value: $settings.salaryGrowth, in: -5...10, step: 0.5)
                     Stepper("\(swedish ? "Inflation" : "Inflation"): \(percentText(settings.inflation))",
                             value: $settings.inflation, in: -2...10, step: 0.5)
+                    #if os(macOS)
                     Stepper("\(swedish ? "Horisont" : "Horizon"): \(settings.horizonYears) \(swedish ? "år" : "years")",
                             value: $settings.horizonYears, in: 1...30, step: 1)
+                    #endif
                     Text(swedish
                          ? "Lånebetalningar och kvarvarande skuld följer låneschemat i Lån-fliken."
                          : "Loan payments and remaining debt follow the loan schedule in the Loans tab.")
