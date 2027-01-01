@@ -45,8 +45,8 @@ struct TaxSettingsView: View {
                 }
                 if taxDataPossibleStale {
                     Text(EconomyLocale.isSwedish
-                         ? "Sparad skattdata kan vara föråldrad. Rensa skattcachen och hämta igen."
-                         : "Cached tax data may be stale. Clear the tax cache to fetch it again.")
+                         ? "Sparad skattdata kan vara föråldrad. Rensa cachen och hämta igen."
+                         : "Cached tax data may be stale. Clear the cache to fetch it again.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -95,7 +95,7 @@ struct TaxSettingsView: View {
                 // one place for one flag, per member via CalcSettings.
                 // Plain interpolation: a year must not be thousand-grouped ("2 026").
                 Stepper(EconomyLocale.isSwedish ? "Inkomstår: \(String(format: "%d", settings.år))" : "Income year: \(String(format: "%d", settings.år))", value: $settings.år, in: 2000...currentYear + 1)
-                Button(EconomyLocale.isSwedish ? "Rensa skattcache" : "Clear tax cache") {
+                Button(EconomyLocale.isSwedish ? "Rensa cache" : "Clear cache") {
                     if ReferenceDataSharing.allowsReferenceDataRequests {
                         Skatt.clearCache()
                         settings.taxCacheRevision += 1

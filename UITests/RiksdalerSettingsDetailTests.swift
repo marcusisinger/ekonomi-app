@@ -46,6 +46,8 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
 
         let clearCache = app.buttons["settings.clearTaxCache"]
         XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
+        XCTAssertTrue(clearCache.label.contains("Rensa cache") || clearCache.label.contains("Clear cache"),
+                      "Cache button should use the shortened label")
     }
 
     func testClearTaxCacheExplainsConsentRequirement() {
@@ -77,6 +79,12 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
 
         let testButton = app.buttons["api.testButton"]
         XCTAssertTrue(testButton.waitForExistence(timeout: 15))
+        XCTAssertFalse(testButton.isEnabled, "API testing requires reference-data consent")
+
+        let explanation = app.staticTexts["api.testExplanation"]
+        XCTAssertTrue(explanation.waitForExistence(timeout: 5))
+        XCTAssertTrue(explanation.label.contains("delning") || explanation.label.contains("sharing"),
+                      "Disabled API button should explain the consent requirement")
     }
 
     func testPrivacyAndSupportLinksArePresent() {
