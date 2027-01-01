@@ -84,7 +84,14 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         }
         XCTAssertTrue(sharing.waitForExistence(timeout: 15))
         XCTAssertTrue(sharing.isHittable)
-        sharing.tap()
+        var freshSharing = app.switches["settings.referenceDataSharing"]
+        if freshSharing.value as? String == "0" {
+            freshSharing = app.switches["settings.referenceDataSharing"]
+            freshSharing.tap()
+        }
+        let updatedSharing = app.switches["settings.referenceDataSharing"]
+        XCTAssertTrue(updatedSharing.waitForExistence(timeout: 5))
+        XCTAssertEqual(updatedSharing.value as? String, "1")
 
         var taxRow = app.buttons["settings.taxRow"]
         for _ in 0..<20 where !taxRow.isHittable {
