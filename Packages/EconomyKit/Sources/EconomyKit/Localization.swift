@@ -27,7 +27,7 @@ public enum EconomyLocale {
         f.numberStyle = .decimal
         f.groupingSeparator = " "
         f.maximumFractionDigits = 0
-        f.roundingIncrement = increment
+        f.roundingIncrement = NSNumber(value: increment)
         return f
     }
 
