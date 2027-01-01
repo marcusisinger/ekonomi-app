@@ -74,6 +74,38 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         app.terminate()
     }
 
+    func testClearTaxCacheShowsConfirmationWhenSharingAllowed() {
+        let app = launchSettings()
+        var sharing = app.switches["settings.referenceDataSharing"]
+        for _ in 0..<20 where !sharing.isHittable {
+            app.swipeUp()
+            sharing = app.switches["settings.referenceDataSharing"]
+            _ = sharing.waitForExistence(timeout: 0.2)
+        }
+        XCTAssertTrue(sharing.waitForExistence(timeout: 15))
+        XCTAssertTrue(sharing.isHittable)
+        sharing.tap()
+
+        tapSettingsRow("settings.taxRow", in: app)
+        var clearCache = app.buttons["settings.clearTaxCache"]
+        for _ in 0..<20 where !clearCache.isHittable {
+            app.swipeUp()
+            clearCache = app.buttons["settings.clearTaxCache"]
+            _ = clearCache.waitForExistence(timeout: 0.2)
+        }
+        XCTAssertTrue(clearCache.waitForExistence(timeout: 15))
+        XCTAssertTrue(clearCache.isHittable)
+        clearCache.tap()
+
+        let alert = app.alerts.element(boundBy: 0)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.label.contains("Rensa cache") || alert.label.contains("Clear cache"))
+        let ok = app.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 5))
+        ok.tap()
+        app.terminate()
+    }
+
     func testApiDetailOpens() {
         let app = launchSettings()
         tapSettingsRow("settings.taxRow", in: app)
