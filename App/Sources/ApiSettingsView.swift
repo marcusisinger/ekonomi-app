@@ -18,6 +18,7 @@ enum ApiCatalog {
 
 struct ApiSettingsView: View {
     @State private var statusRevision = 0
+    @AppStorage(ReferenceDataSharing.storageKey) private var referenceDataSharing = ReferenceDataSharing.undecided.rawValue
 
     var body: some View {
         List {
@@ -25,7 +26,7 @@ struct ApiSettingsView: View {
                 ForEach(ApiCatalog.endpoints) { endpoint in
                     NavigationLink(destination: ApiDetailView(endpoint: endpoint)) {
                         HStack {
-                            apiStatusDot(endpoint.id)
+                            apiStatusDot(endpoint.id, sharingAllowed: referenceDataSharing == ReferenceDataSharing.allowed.rawValue)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(endpoint.name)
                                 apiLastFetchedText(endpoint.id)
@@ -54,16 +55,18 @@ struct ApiSettingsView: View {
     }
 }
 
-func apiStatusDot(_ id: String) -> some View {
+func apiStatusDot(_ id: String, sharingAllowed: Bool) -> some View {
     Circle()
-        .fill(apiDotColor(id))
+        .fill(apiDotColor(id, sharingAllowed: sharingAllowed))
         .frame(width: 10, height: 10)
 }
 
-func apiDotColor(_ id: String) -> Color {
-    if ApiStatus.isOk(id) { return .green }
-    if ApiStatus.lastSuccess(id) != nil { return .red }
-    return .gray
+func apiDotColor(_ id: String, sharingAllowed: Bool) -> Color {
+    switch ApiStatus.state(id, sharingAllowed: sharingAllowed) {
+    case .reachable: return .green
+    case .failed: return .red
+    case .unknown, .notTested: return .gray
+    }
 }
 
 @ViewBuilder

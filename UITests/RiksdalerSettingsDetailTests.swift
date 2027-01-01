@@ -81,6 +81,11 @@ final class RiksdalerSettingsDetailTests: XCTestCase {
         XCTAssertTrue(testButton.waitForExistence(timeout: 15))
         XCTAssertFalse(testButton.isEnabled, "API testing requires reference-data consent")
 
+        let status = app.staticTexts["api.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("Okänd") || status.label.contains("Unknown"),
+                      "Consent-off status must not reuse a cached reachable result")
+
         let explanation = app.staticTexts["api.testExplanation"]
         XCTAssertTrue(explanation.waitForExistence(timeout: 5))
         XCTAssertTrue(explanation.label.contains("delning") || explanation.label.contains("sharing"),

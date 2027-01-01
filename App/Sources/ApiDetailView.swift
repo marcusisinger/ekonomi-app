@@ -16,8 +16,9 @@ struct ApiDetailView: View {
         List {
             Section {
                 HStack {
-                    apiStatusDot(endpoint.id)
+                    apiStatusDot(endpoint.id, sharingAllowed: canTest)
                     Text(statusLabel)
+                        .accessibilityIdentifier("api.status")
                 }
                 Text(endpoint.url)
                     .font(.caption)
@@ -66,13 +67,16 @@ struct ApiDetailView: View {
     }
 
     private var statusLabel: String {
-        if ApiStatus.isOk(endpoint.id) {
+        switch ApiStatus.state(endpoint.id, sharingAllowed: canTest) {
+        case .unknown:
+            return EconomyLocale.isSwedish ? "Okänd" : "Unknown"
+        case .reachable:
             return EconomyLocale.isSwedish ? "Tillgänglig" : "Reachable"
-        }
-        if ApiStatus.lastSuccess(endpoint.id) != nil {
+        case .failed:
             return EconomyLocale.isSwedish ? "Senaste test misslyckades" : "Last test failed"
+        case .notTested:
+            return EconomyLocale.isSwedish ? "Inte testad" : "Not tested"
         }
-        return EconomyLocale.isSwedish ? "Inte testad" : "Not tested"
     }
 }
 #endif

@@ -38,6 +38,22 @@ public enum ApiStatus {
         UserDefaults.standard.bool(forKey: key(id, "ok"))
     }
 
+    /// What the Settings UI should show. Without reference-data consent the
+    /// cached result is not a meaningful current status, even after success.
+    public enum State: Equatable {
+        case unknown
+        case reachable
+        case failed
+        case notTested
+    }
+
+    public static func state(_ id: String, sharingAllowed: Bool) -> State {
+        guard sharingAllowed else { return .unknown }
+        if isOk(id) { return .reachable }
+        if lastSuccess(id) != nil { return .failed }
+        return .notTested
+    }
+
     /// Lightweight reachability probe used by the Settings screen. It follows
     /// the same reference-data consent gate as real data fetches, and only a
     /// successful HTTP status counts as reachable.
