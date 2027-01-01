@@ -38,6 +38,10 @@ struct RootTabView: View {
             HouseholdDataFiles.deleteAllData()
             if let bundleID = Bundle.main.bundleIdentifier {
                 UserDefaults.standard.removePersistentDomain(forName: bundleID)
+                // @AppStorage values may already be cached before init runs.
+                // Reset them explicitly so -EkReset always shows the tour again.
+                hasShownOnboarding = false
+                referenceDataSharing = ReferenceDataSharing.undecided.rawValue
                 EconomyStore.shared.resetTipPreferences()
             }
         }
