@@ -28,6 +28,9 @@ public enum EconomyLocale {
         f.groupingSeparator = " "
         f.maximumFractionDigits = 0
         f.roundingIncrement = NSNumber(value: increment)
+        // NSNumberFormatterRoundAwayFromZero matches Swift's .rounded()
+        // behavior at exact halfway points such as 1 250 / 500.
+        f.roundingMode = NumberFormatter.RoundingMode(rawValue: 3)!
         return f
     }
 
