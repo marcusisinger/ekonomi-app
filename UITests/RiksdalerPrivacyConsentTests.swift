@@ -15,16 +15,16 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
         app.buttons["tour.next"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5),
                       "Continue without a decision should show a warning")
-        XCTAssertTrue(app.alerts.firstMatch.buttons["tour.sharingWarningCancel"]
+        XCTAssertTrue(alertButton(app, "tour.sharingWarningCancel")
             .waitForExistence(timeout: 5))
-        app.alerts.firstMatch.buttons["tour.sharingWarningCancel"].tap()
+        alertButton(app, "tour.sharingWarningCancel").tap()
         XCTAssertTrue(waitForAlertToDismiss(app))
 
         app.buttons["tour.next"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.alerts.firstMatch.buttons["tour.sharingDecline"]
+        XCTAssertTrue(alertButton(app, "tour.sharingDecline")
             .waitForExistence(timeout: 5))
-        app.alerts.firstMatch.buttons["tour.sharingDecline"].tap()
+        alertButton(app, "tour.sharingDecline").tap()
 
         XCTAssertTrue(app.buttons["tour.skip"].waitForExistence(timeout: 5),
                       "Skip should appear after a decision")
@@ -106,6 +106,10 @@ final class RiksdalerPrivacyConsentTests: XCTestCase {
             }
         }
         return false
+    }
+
+    private func alertButton(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.alerts.firstMatch.buttons.matching(identifier: identifier).firstMatch
     }
 
     private func waitForAlertToDismiss(_ app: XCUIApplication) -> Bool {
